@@ -7,7 +7,7 @@
 declare(strict_types=1);
 
 // Chế độ CSDL: 'sqlite' (chạy ngay không cần cài đặt MySQL), 'mysql', hoặc 'sqlsrv'
-define('DB_CONNECTION', getenv('DB_CONNECTION') ?: 'sqlsrv');
+define('DB_CONNECTION', getenv('DB_CONNECTION') ?: 'sqlite');
 
 // Cấu hình SQLite (tệp lưu trong thư mục database)
 define('DB_SQLITE_PATH', APP_ROOT . '/database/polymee.sqlite');
