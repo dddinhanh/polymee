@@ -3509,6 +3509,32 @@ table td .btn-fpt-sm {
     flex-shrink: 0 !important;
     padding: 10px 16px !important;
 }
+.polymee-modal-close {
+    margin-left: auto;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid #E5E7EB;
+    background: #F8FAFC;
+    color: #6B7280;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.polymee-modal-close:hover {
+    background: #F1F5F9;
+    border-color: #CBD5E1;
+    color: #111827;
+}
+.polymee-modal-close:focus-visible {
+    outline: 2px solid #EA580C;
+    outline-offset: 2px;
+}
 .modal-body {
     flex: 1 1 auto !important;
     min-height: 0 !important;

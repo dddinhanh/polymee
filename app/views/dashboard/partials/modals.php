@@ -1,17 +1,19 @@
 <div class="modal fade" id="createShiftModal" tabindex="-1" aria-labelledby="createShiftModalTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 shadow-lg" style="border-radius:22px; overflow:hidden;">
-            <div class="modal-header bg-white border-bottom" style="border-color: #F1F5F9 !important; padding: 18px 24px;">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="d-flex align-items-center justify-content-center flex-shrink-0" style="width: 44px; height: 44px; border-radius: 12px; background: #FFF1EB; color: #EA580C;">
+            <div class="modal-header bg-white border-bottom d-flex align-items-center justify-content-between gap-3" style="border-color: #F1F5F9 !important; padding: 16px 22px !important;">
+                <div class="d-flex align-items-center gap-3" style="min-width: 0;">
+                    <div class="d-flex align-items-center justify-content-center flex-shrink-0" style="width: 42px; height: 42px; border-radius: 12px; background: #FFF1EB; color: #EA580C;">
                         <i class="bi bi-calendar-plus fs-5"></i>
                     </div>
-                    <div>
-                        <h5 class="modal-title fw-bold mb-0 text-dark" id="createShiftModalTitle" style="font-size: 17px; letter-spacing: -0.01em;">Đặt Lịch Ca Trực Sự Kiện Mới</h5>
-                        <div class="text-muted" style="font-size: 12.5px;">Tạo ca trực trực tiếp lên bảng lịch và thiết lập mức thù lao.</div>
+                    <div style="min-width: 0;">
+                        <h5 class="modal-title fw-bold mb-0 text-dark" id="createShiftModalTitle" style="font-size: 16.5px; letter-spacing: -0.01em;">Đặt Lịch Ca Trực Sự Kiện Mới</h5>
+                        <div class="text-muted text-truncate" style="font-size: 12.5px;">Tạo ca trực trực tiếp lên bảng lịch và thiết lập mức thù lao.</div>
                     </div>
                 </div>
-                <button type="button" class="btn-close m-0 p-2 rounded-3" data-bs-dismiss="modal" aria-label="Close" style="background-color: #F8FAFC; border: 1px solid #E5E7EB; width: 32px; height: 32px; background-size: 11px;"></button>
+                <button type="button" class="polymee-modal-close" data-bs-dismiss="modal" aria-label="Đóng">
+                    <i class="bi bi-x-lg"></i>
+                </button>
             </div>
             <form id="createShiftForm" onsubmit="handleCreateShiftSubmit(event)">
                 <div class="modal-body p-4">
@@ -387,17 +389,19 @@
 <div class="modal fade" id="submitProofModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg" style="border-radius:22px; overflow:hidden;">
-            <div class="modal-header bg-white border-bottom" style="border-color: #F1F5F9 !important; padding: 18px 24px;">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="d-flex align-items-center justify-content-center flex-shrink-0" style="width: 44px; height: 44px; border-radius: 12px; background: #FFF1EB; color: #EA580C;">
+            <div class="modal-header bg-white border-bottom d-flex align-items-center justify-content-between gap-3" style="border-color: #F1F5F9 !important; padding: 16px 22px !important;">
+                <div class="d-flex align-items-center gap-3" style="min-width: 0;">
+                    <div class="d-flex align-items-center justify-content-center flex-shrink-0" style="width: 42px; height: 42px; border-radius: 12px; background: #FFF1EB; color: #EA580C;">
                         <i class="bi bi-patch-check fs-5" id="submitProofModalIcon"></i>
                     </div>
-                    <div>
-                        <h6 class="modal-title fw-bold mb-0 text-dark" id="submitProofModalTitle" style="font-size: 16.5px;">Nộp Minh Chứng Nghiệm Thu Sau Sự Kiện</h6>
-                        <div class="text-muted" style="font-size: 12.5px;" id="submitProofShiftInfo">Ca trực sự kiện</div>
+                    <div style="min-width: 0;">
+                        <h6 class="modal-title fw-bold mb-0 text-dark" id="submitProofModalTitle" style="font-size: 16px;">Nộp Minh Chứng Nghiệm Thu Sau Sự Kiện</h6>
+                        <div class="text-muted text-truncate" style="font-size: 12.5px;" id="submitProofShiftInfo">Ca trực sự kiện</div>
                     </div>
                 </div>
-                <button type="button" class="btn-close m-0 p-2 rounded-3" data-bs-dismiss="modal" aria-label="Close" style="background-color: #F8FAFC; border: 1px solid #E5E7EB; width: 32px; height: 32px; background-size: 11px;"></button>
+                <button type="button" class="polymee-modal-close" data-bs-dismiss="modal" aria-label="Đóng">
+                    <i class="bi bi-x-lg"></i>
+                </button>
             </div>
             <form id="submitProofForm" onsubmit="handleProofSubmit(event)">
                 <input type="hidden" name="assignment_id" id="submitProofAssignmentId" value="">
