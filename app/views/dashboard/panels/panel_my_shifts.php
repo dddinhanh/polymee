@@ -4,7 +4,7 @@
                 <div class="row g-2.5 mb-2 flex-shrink-0">
                     <div class="col-12 col-sm-6 col-xl-3">
                         <div class="saas-card saas-kpi-card p-2.5 d-flex align-items-center gap-2.5">
-                            <div class="saas-kpi-icon" style="background:#EFF6FF; color:#2563EB;">
+                            <div class="saas-kpi-icon" style="background:#F4F4F5; color:#1D1D1F;">
                                 <i class="bi bi-calendar3 fs-5"></i>
                             </div>
                             <div>
@@ -15,7 +15,7 @@
                     </div>
                     <div class="col-12 col-sm-6 col-xl-3">
                         <div class="saas-card saas-kpi-card p-2.5 d-flex align-items-center gap-2.5">
-                            <div class="saas-kpi-icon" style="background:#FEF3C7; color:#D97706;">
+                            <div class="saas-kpi-icon">
                                 <i class="bi bi-layers fs-5"></i>
                             </div>
                             <div>
@@ -26,7 +26,7 @@
                     </div>
                     <div class="col-12 col-sm-6 col-xl-3">
                         <div class="saas-card saas-kpi-card p-2.5 d-flex align-items-center gap-2.5">
-                            <div class="saas-kpi-icon" style="background:#F0FDF4; color:#16A34A;">
+                            <div class="saas-kpi-icon">
                                 <i class="bi bi-check2-circle fs-5"></i>
                             </div>
                             <div>
@@ -37,7 +37,7 @@
                     </div>
                     <div class="col-12 col-sm-6 col-xl-3">
                         <div class="saas-card saas-kpi-card p-2.5 d-flex align-items-center gap-2.5">
-                            <div class="saas-kpi-icon" style="background:#FAF5FF; color:#9333EA;">
+                            <div class="saas-kpi-icon">
                                 <i class="bi bi-wallet2 fs-5"></i>
                             </div>
                             <div>
@@ -271,7 +271,7 @@
                             <button type="button" class="btn btn-light border flex-1 rounded-pill fw-medium py-2 text-muted" onclick="triggerToast('Đã gửi phản hồi')" style="font-size: 12.5px;">
                                 <i class="bi bi-file-earmark-text me-1"></i> Yêu cầu bổ sung
                             </button>
-                            <button type="button" class="btn btn-primary flex-1 rounded-pill fw-bold py-2" onclick="triggerToast('Hồ sơ đã được nghiệm thu thành công!')" style="font-size: 12.5px; background: #2563EB;">
+                            <button type="button" class="btn btn-studio-obsidian flex-1 rounded-pill fw-semibold py-2" onclick="triggerToast('Hồ sơ đã được nghiệm thu thành công!')" style="height: 36px; font-size: 12.5px;">
                                 <i class="bi bi-check-lg me-1"></i> Duyệt
                             </button>
                         </div>

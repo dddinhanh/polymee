@@ -9,7 +9,7 @@
                         <button type="button" class="cal-view-btn" onclick="filterExploreJobs('reception', this)"><i class="bi bi-people me-1"></i>Lễ tân & Đón tiếp</button>
                         <button type="button" class="cal-view-btn" onclick="filterExploreJobs('logistics', this)"><i class="bi bi-box-seam me-1"></i>Hậu cần & Setup</button>
                     </div>
-                    <span class="badge rounded-pill fw-semibold px-3 py-1.5" style="background: #EFF6FF; color: #2563EB; font-size: 12px; border: 1px solid #BFDBFE;">
+                    <span class="badge rounded-pill fw-semibold px-3 py-1.5" style="background: #F4F4F5; color: #1D1D1F; font-size: 12px; border: 1px solid rgba(17,17,17,0.07);">
                         <i class="bi bi-briefcase-fill me-1"></i><?= count($shifts ?? []) ?> ca trực sẵn sàng
                     </span>
                 </div>
@@ -43,7 +43,7 @@
                             </div>
                             <div class="d-flex align-items-center gap-2">
                                 <button type="button" class="btn btn-sm btn-light border rounded-pill flex-1 fw-medium" onclick="openShiftDrawer(3)" style="font-size: 12px;">Chi tiết</button>
-                                <button type="button" class="btn btn-sm btn-primary rounded-pill flex-1 fw-bold" onclick="registerShift(3, 1)" style="font-size: 12px; background: #2563EB;">Đăng ký ca</button>
+                                <button type="button" class="btn btn-sm btn-studio-obsidian rounded-pill flex-1 fw-semibold" onclick="registerShift(3, 1)" style="height: 32px; font-size: 12px;">Đăng ký ca</button>
                             </div>
                         </div>
                     </div>
@@ -74,7 +74,7 @@
                             </div>
                             <div class="d-flex align-items-center gap-2">
                                 <button type="button" class="btn btn-sm btn-light border rounded-pill flex-1 fw-medium" onclick="openShiftDrawer(12)" style="font-size: 12px;">Chi tiết</button>
-                                <button type="button" class="btn btn-sm btn-primary rounded-pill flex-1 fw-bold" onclick="registerShift(12, 5)" style="font-size: 12px; background: #2563EB;">Đăng ký ca</button>
+                                <button type="button" class="btn btn-sm btn-studio-obsidian rounded-pill flex-1 fw-semibold" onclick="registerShift(12, 5)" style="height: 32px; font-size: 12px;">Đăng ký ca</button>
                             </div>
                         </div>
                     </div>
@@ -105,7 +105,7 @@
                             </div>
                             <div class="d-flex align-items-center gap-2">
                                 <button type="button" class="btn btn-sm btn-light border rounded-pill flex-1 fw-medium" onclick="openShiftDrawer(5)" style="font-size: 12px;">Chi tiết</button>
-                                <button type="button" class="btn btn-sm btn-primary rounded-pill flex-1 fw-bold" onclick="registerShift(5, 2)" style="font-size: 12px; background: #2563EB;">Đăng ký ca</button>
+                                <button type="button" class="btn btn-sm btn-studio-obsidian rounded-pill flex-1 fw-semibold" onclick="registerShift(5, 2)" style="height: 32px; font-size: 12px;">Đăng ký ca</button>
                             </div>
                         </div>
                     </div>
@@ -136,7 +136,7 @@
                             </div>
                             <div class="d-flex align-items-center gap-2">
                                 <button type="button" class="btn btn-sm btn-light border rounded-pill flex-1 fw-medium" onclick="openShiftDrawer(7)" style="font-size: 12px;">Chi tiết</button>
-                                <button type="button" class="btn btn-sm btn-primary rounded-pill flex-1 fw-bold" onclick="registerShift(7, 3)" style="font-size: 12px; background: #2563EB;">Đăng ký ca</button>
+                                <button type="button" class="btn btn-sm btn-studio-obsidian rounded-pill flex-1 fw-semibold" onclick="registerShift(7, 3)" style="height: 32px; font-size: 12px;">Đăng ký ca</button>
                             </div>
                         </div>
                     </div>
@@ -167,7 +167,7 @@
                             </div>
                             <div class="d-flex align-items-center gap-2">
                                 <button type="button" class="btn btn-sm btn-light border rounded-pill flex-1 fw-medium" onclick="openShiftDrawer(8)" style="font-size: 12px;">Chi tiết</button>
-                                <button type="button" class="btn btn-sm btn-primary rounded-pill flex-1 fw-bold" onclick="registerShift(8, 4)" style="font-size: 12px; background: #2563EB;">Đăng ký ca</button>
+                                <button type="button" class="btn btn-sm btn-studio-obsidian rounded-pill flex-1 fw-semibold" onclick="registerShift(8, 4)" style="height: 32px; font-size: 12px;">Đăng ký ca</button>
                             </div>
                         </div>
                     </div>
@@ -198,7 +198,7 @@
                             </div>
                             <div class="d-flex align-items-center gap-2">
                                 <button type="button" class="btn btn-sm btn-light border rounded-pill flex-1 fw-medium" onclick="openShiftDrawer(15)" style="font-size: 12px;">Chi tiết</button>
-                                <button type="button" class="btn btn-sm btn-primary rounded-pill flex-1 fw-bold" onclick="registerShift(15, 7)" style="font-size: 12px; background: #2563EB;">Đăng ký ca</button>
+                                <button type="button" class="btn btn-sm btn-studio-obsidian rounded-pill flex-1 fw-semibold" onclick="registerShift(15, 7)" style="height: 32px; font-size: 12px;">Đăng ký ca</button>
                             </div>
                         </div>
                     </div>

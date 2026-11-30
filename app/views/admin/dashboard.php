@@ -31,7 +31,7 @@ declare(strict_types=1);
                     <i class="fa-solid fa-calendar"></i>
                 </div>
             </div>
-            <div class="text-3xl font-extrabold text-slate-900"><?= number_format($stats['total_events'] ?? 0) ?></div>
+            <div class="text-3xl font-bold text-slate-900"><?= number_format($stats['total_events'] ?? 0) ?></div>
             <div class="text-[11px] text-slate-500 mt-1">Đang hoạt động trong kỳ</div>
         </div>
 
@@ -42,7 +42,7 @@ declare(strict_types=1);
                     <i class="fa-solid fa-clock"></i>
                 </div>
             </div>
-            <div class="text-3xl font-extrabold text-slate-900"><?= number_format($stats['total_shifts'] ?? 0) ?></div>
+            <div class="text-3xl font-bold text-slate-900"><?= number_format($stats['total_shifts'] ?? 0) ?></div>
             <div class="text-[11px] text-slate-500 mt-1">Các khung giờ CTV</div>
         </div>
 
@@ -53,7 +53,7 @@ declare(strict_types=1);
                     <i class="fa-solid fa-chart-pie"></i>
                 </div>
             </div>
-            <div class="text-3xl font-extrabold text-emerald-600"><?= $stats['fill_rate_percent'] ?? 0 ?>%</div>
+            <div class="text-3xl font-bold text-emerald-600"><?= $stats['fill_rate_percent'] ?? 0 ?>%</div>
             <div class="text-[11px] text-slate-500 mt-1">Chỉ tiêu nhân sự tuyển dụng</div>
         </div>
 
@@ -64,7 +64,7 @@ declare(strict_types=1);
                     <i class="fa-solid fa-users"></i>
                 </div>
             </div>
-            <div class="text-3xl font-extrabold text-purple-600"><?= number_format($stats['active_collaborators'] ?? 0) ?></div>
+            <div class="text-3xl font-bold text-purple-600"><?= number_format($stats['active_collaborators'] ?? 0) ?></div>
             <div class="text-[11px] text-slate-500 mt-1">Sinh viên tham gia điều phối</div>
         </div>
     </div>

@@ -48,7 +48,8 @@ declare(strict_types=1);
     </script>
     
     <!-- Custom CSS -->
-    <link rel="stylesheet" href="/assets/css/style.css">
+    <?php $pubDirHeader = realpath(__DIR__ . '/../../../public') ?: (__DIR__ . '/../../../public'); ?>
+    <link rel="stylesheet" href="/assets/css/style.css?v=<?= @filemtime($pubDirHeader . '/assets/css/style.css') ?: 1 ?>">
 </head>
 <body class="flex flex-col min-h-screen text-slate-800 antialiased selection:bg-orange-500 selection:text-white">
 
@@ -93,29 +94,26 @@ if (!empty($pageHeading)) {
             <!-- Right: Action Controls & Nav Links -->
             <div class="flex items-center gap-2.5 sm:gap-3 flex-shrink-0">
                 <!-- Nav Links Desktop -->
-                <nav class="hidden md:flex items-center gap-1.5 mr-1">
-                    <a href="/dashboard" class="px-3.5 py-2 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors shadow-xs flex items-center gap-1.5" style="height: 38px;">
+                <nav class="hidden md:flex items-center gap-1 mr-1">
+                    <a href="/dashboard" class="px-3.5 rounded-full text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 transition-colors flex items-center gap-1.5" style="height: 36px;">
                         <i class="fa-solid fa-calendar-week text-xs"></i>
-                        <span>Bảng Lịch (Dashboard)</span>
+                        <span>Bảng lịch</span>
                     </a>
-                    <a href="/" class="px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:text-orange-600 hover:bg-orange-50 transition-colors flex items-center gap-1.5" style="height: 38px;">
-                        <i class="fa-solid fa-compass text-slate-400"></i>
-                        <span>Sự Kiện</span>
+                    <a href="/" class="px-3 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors flex items-center gap-1.5" style="height: 36px;">
+                        <span>Sự kiện</span>
                     </a>
-                    <a href="/shift/myShifts" class="px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:text-orange-600 hover:bg-orange-50 transition-colors flex items-center gap-1.5" style="height: 38px;">
-                        <i class="fa-solid fa-calendar-days text-slate-400"></i>
-                        <span>Công Việc Của Tôi</span>
+                    <a href="/shift/myShifts" class="px-3 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors flex items-center gap-1.5" style="height: 36px;">
+                        <span>Công việc của tôi</span>
                     </a>
                     <?php if (($currentUser['role_name'] ?? '') === 'Admin' || (int)($currentUser['role_id'] ?? 0) === 1): ?>
-                    <a href="/admin/dashboard" class="px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:text-orange-600 hover:bg-orange-50 transition-colors flex items-center gap-1.5" style="height: 38px;">
-                        <i class="fa-solid fa-chart-line text-slate-400"></i>
-                        <span>Quản Trị</span>
+                    <a href="/admin/dashboard" class="px-3 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors flex items-center gap-1.5" style="height: 36px;">
+                        <span>Quản trị</span>
                     </a>
                     <?php endif; ?>
                 </nav>
 
                 <!-- Trợ lý AI -->
-                <button type="button" onclick="toggleAiWidget()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-xs transition-colors flex-shrink-0" style="height: 38px;">
+                <button type="button" onclick="toggleAiWidget()" class="inline-flex items-center gap-1.5 px-3 rounded-full bg-white hover:bg-slate-50 text-slate-900 text-xs font-semibold border border-slate-200 transition-colors flex-shrink-0" style="height: 36px;">
                     <i class="fa-regular fa-comment-dots text-xs"></i>
                     <span class="hidden sm:inline">Trợ lý AI</span>
                 </button>
@@ -134,7 +132,7 @@ if (!empty($pageHeading)) {
                     </button>
 
                     <!-- Dropdown Content -->
-                    <div id="demoUserMenu" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-50">
+                    <div id="demoUserMenu" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-slate-200 py-2 z-50">
                         <div class="px-4 py-2 border-b border-slate-100">
                             <p class="text-xs font-bold text-slate-800 leading-tight block truncate"><?= htmlspecialchars($currentUser['full_name']) ?></p>
                             <p class="text-[10px] text-slate-500 mt-0.5 truncate"><?= htmlspecialchars($currentUser['email'] ?? '') ?></p>

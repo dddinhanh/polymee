@@ -30,9 +30,10 @@ $ctvRoster = array_values(array_filter($allUsers ?? [], fn($u) => in_array((int)
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
     <!-- PolyMee Design-Engineered Stylesheet (design-taste-frontend-v1) -->
-    <link rel="stylesheet" href="/assets/css/style.css">
-
-    <link rel="stylesheet" href="/assets/css/dashboard.css">
+    <?php $pubDir = realpath(__DIR__ . '/../../../public') ?: (__DIR__ . '/../../../public'); ?>
+    <link rel="stylesheet" href="/assets/css/style.css?v=<?= @filemtime($pubDir . '/assets/css/style.css') ?: 1 ?>">
+    <link rel="stylesheet" href="/assets/css/dashboard.css?v=<?= @filemtime($pubDir . '/assets/css/dashboard.css') ?: 1 ?>">
+    <link rel="stylesheet" href="/assets/css/studio_theme.css?v=<?= @filemtime($pubDir . '/assets/css/studio_theme.css') ?: 1 ?>">
 </head>
 <body>
 
@@ -68,10 +69,13 @@ $ctvRoster = array_values(array_filter($allUsers ?? [], fn($u) => in_array((int)
 
 <?php require __DIR__ . '/partials/modals.php'; ?>
 
+<div id="studioPillToast" class="studio-pill-toast" role="status" aria-live="polite"></div>
+
 <!-- Bootstrap 5.3.3 JS Bundle -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
     window.POLYMEE_CSRF_TOKEN = <?= json_encode($csrfToken ?? '', JSON_UNESCAPED_UNICODE) ?>;
+    window.POLYMEE_CAN_MANAGE_SHIFTS = <?= !empty($perms['canCreateShift']) ? 'true' : 'false' ?>;
     const rawShifts = <?= json_encode($shifts, JSON_UNESCAPED_UNICODE) ?>;
     const rawEvents = <?= json_encode($events, JSON_UNESCAPED_UNICODE) ?>;
     const rawAccountingList = <?= json_encode($accountingList, JSON_UNESCAPED_UNICODE) ?>;
@@ -83,6 +87,8 @@ $ctvRoster = array_values(array_filter($allUsers ?? [], fn($u) => in_array((int)
     const currentUser = <?= json_encode($currentUser, JSON_UNESCAPED_UNICODE) ?>;
     const userPermissions = <?= json_encode($perms, JSON_UNESCAPED_UNICODE) ?>;
 </script>
-<script src="/assets/js/dashboard.js"></script>
+<script src="/assets/js/dashboard.js?v=<?= @filemtime($pubDir . '/assets/js/dashboard.js') ?: 1 ?>"></script>
+<script src="/assets/js/reports_analytics.js?v=<?= @filemtime($pubDir . '/assets/js/reports_analytics.js') ?: 1 ?>"></script>
+<script src="/assets/js/studio_motion.js?v=<?= @filemtime($pubDir . '/assets/js/studio_motion.js') ?: 1 ?>"></script>
 </body>
 </html>

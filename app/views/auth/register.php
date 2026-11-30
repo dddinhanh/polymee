@@ -155,7 +155,7 @@
                 <img src="/assets/images/fpt_polytechnic_logo.png" alt="FPT Polytechnic" style="height: 24px; width: auto; object-fit: contain;">
             </div>
             <div class="vr mx-1" style="height: 22px; opacity: 0.25;"></div>
-            <span class="fw-bolder fs-5 tracking-tight" style="color: var(--ux-ink);">Poly<strong style="color:var(--ux-accent);">Mee</strong></span>
+            <span class="fw-bold fs-5 tracking-tight" style="color: var(--ux-ink);">Poly<strong style="color:var(--ux-accent);">Mee</strong></span>
         </a>
         <div class="d-flex align-items-center gap-2">
 
@@ -176,7 +176,7 @@
                         <img src="/assets/images/fpt_polytechnic_logo.png" alt="FPT Polytechnic" style="height: 22px; width: auto; object-fit: contain;">
                     </div>
                     <div>
-                        <h4 class="fw-bolder mb-0.5" style="color: var(--ux-ink); font-size: 1.15rem;">Đăng Ký Cộng Tác Viên FPT Polytechnic</h4>
+                        <h4 class="fw-bold mb-0.5" style="color: var(--ux-ink); font-size: 1.15rem;">Đăng Ký Cộng Tác Viên FPT Polytechnic</h4>
                         <p class="small mb-0" style="color: var(--ux-ink-3);">Tạo hồ sơ nhận thù lao quyết toán và đăng ký ca trực sự kiện</p>
                     </div>
                 </div>

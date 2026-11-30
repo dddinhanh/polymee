@@ -18,7 +18,7 @@ declare(strict_types=1);
 </div>
 
 <!-- Floating AI Chat Window -->
-<div id="aiChatDialog" class="hidden fixed bottom-6 right-6 z-50 w-full sm:w-96 max-w-[calc(100vw-2rem)] h-[560px] bg-white rounded-2xl shadow-xl border border-slate-200 flex flex-col overflow-hidden">
+<div id="aiChatDialog" class="hidden fixed bottom-6 right-6 z-50 w-full sm:w-96 max-w-[calc(100vw-2rem)] h-[560px] bg-white rounded-2xl shadow-lg border border-slate-200 flex flex-col overflow-hidden">
     
     <!-- Chat Header -->
     <div class="bg-slate-50 p-3.5 text-slate-900 flex items-center justify-between border-b border-slate-200">
@@ -70,7 +70,7 @@ declare(strict_types=1);
                 <i class="fa-regular fa-comment-dots"></i>
             </div>
             <div class="bg-slate-50 p-3 rounded-xl rounded-tl-sm border border-slate-200 shadow-2xs max-w-[85%] text-slate-800 space-y-1.5">
-                <p>Xin chào <strong><?= htmlspecialchars($currentUser['full_name']) ?></strong>! Tôi là Trợ lý PolyMee.</p>
+                <p>Xin chào <strong><?= htmlspecialchars($currentUser['full_name']) ?></strong>. Tôi là Trợ lý PolyMee.</p>
                 <p class="text-slate-600">Tôi có thể hỗ trợ bạn:</p>
                 <ul class="list-disc list-inside space-y-0.5 text-slate-600 pl-1">
                     <li>Tra cứu nhiệm vụ và ca trực sự kiện.</li>

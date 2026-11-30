@@ -8,7 +8,7 @@
                         </button>
                         <div class="d-flex align-items-center gap-2.5">
                             <h4 class="fw-bold mb-0 text-dark" style="font-size: 18px; letter-spacing: -0.3px;" id="proofScreenTitle">Chi tiết nghiệm thu</h4>
-                            <span class="badge rounded-pill" style="background: #F3E8FF; color: #9333EA; font-size: 12px; font-weight: 600; padding: 4px 10px;">
+                            <span class="badge rounded-pill" style="background: #F4F4F5; color: #52525B; font-size: 12px; font-weight: 600; padding: 4px 10px;">
                                 <i class="bi bi-gear-fill me-1"></i>Hậu cần
                             </span>
                         </div>
@@ -35,13 +35,13 @@
                     <!-- Card Trái: Thông tin CTV & Sự kiện -->
                     <div class="card rounded-3 shadow-xs p-3.5" style="border: 1px solid #E2E8F0 !important; background: #FFFFFF;">
                         <div class="d-flex align-items-center gap-3 mb-2.5">
-                            <div class="rounded-circle text-white fw-bold d-flex align-items-center justify-content-center" style="width: 44px; height: 44px; background: #0284C7; font-size: 18px; flex-shrink: 0;">
+                            <div class="rounded-circle fw-bold d-flex align-items-center justify-content-center" style="width: 44px; height: 44px; background: #F4F4F5; color: #1D1D1F; border: 1px solid rgba(17,17,17,0.08); font-size: 18px; flex-shrink: 0;">
                                 H
                             </div>
                             <div>
                                 <div class="d-flex align-items-center gap-2">
                                     <h6 class="fw-bold mb-0 text-dark" style="font-size: 15px;">Hoàng Minh Luân</h6>
-                                    <span class="badge" style="background: rgba(37, 99, 235, 0.1); color: #2563EB; font-size: 11px; padding: 2px 7px;">◆ CTV</span>
+                                    <span class="badge" style="background: #F4F4F5; color: #52525B; font-size: 11px; padding: 2px 7px;">◆ CTV</span>
                                 </div>
                                 <div class="text-muted small mt-0.5" style="font-size: 12px;">PI03015 • hoangminhluan@fpt.edu.vn</div>
                             </div>
@@ -312,7 +312,7 @@
                                 <button type="button" class="btn btn-sm btn-light border rounded-pill px-3 py-1.5 fw-medium text-dark" onclick="navigateToPage('my-shifts')" style="font-size: 12.5px;">
                                     Hủy
                                 </button>
-                                <button type="button" class="btn btn-sm btn-primary rounded-pill px-3.5 py-1.5 fw-bold d-inline-flex align-items-center gap-1.5" onclick="submitStudentProofDecision()" style="background: #2563EB; font-size: 12.5px;">
+                                <button type="button" class="btn btn-sm btn-studio-obsidian rounded-pill px-3.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5" onclick="submitStudentProofDecision()" style="height: 34px; font-size: 12.5px;">
                                     <i class="bi bi-check-lg"></i> Xác nhận
                                 </button>
                             </div>

@@ -24,7 +24,7 @@ foreach ($shifts as $s) {
                 </div>
                 <div>
                     <div class="flex items-center gap-2">
-                        <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900"><?= htmlspecialchars($currentUser['full_name']) ?></h1>
+                        <h1 class="text-xl sm:text-2xl font-bold text-slate-900"><?= htmlspecialchars($currentUser['full_name']) ?></h1>
                         <span class="px-2 py-0.5 rounded text-xs font-bold bg-orange-100 text-orange-700">CTV FPoly</span>
                     </div>
                     <p class="text-xs text-slate-500 mt-1">
@@ -38,11 +38,11 @@ foreach ($shifts as $s) {
             <div class="flex items-center gap-4 border-t sm:border-t-0 sm:border-l border-slate-100 pt-4 sm:pt-0 sm:pl-6">
                 <div class="text-center sm:text-right">
                     <span class="text-xs text-slate-500 block font-semibold">Số ca trực</span>
-                    <span class="text-2xl font-extrabold text-slate-900 tabular-nums"><?= count($shifts) ?></span>
+                    <span class="text-2xl font-bold text-slate-900 tabular-nums"><?= count($shifts) ?></span>
                 </div>
                 <div class="text-center sm:text-right">
                     <span class="text-xs text-slate-500 block font-semibold">Điểm tích cực</span>
-                    <span class="text-2xl font-extrabold text-amber-600 tabular-nums">+<?= $totalPoints ?></span>
+                    <span class="text-2xl font-bold text-amber-600 tabular-nums">+<?= $totalPoints ?></span>
                 </div>
             </div>
         </div>
@@ -67,7 +67,7 @@ foreach ($shifts as $s) {
                     <i class="fa-regular fa-calendar-xmark"></i>
                 </div>
                 <h3 class="text-base font-bold text-slate-800 mb-1">Bạn chưa đăng ký ca trực nào</h3>
-                <p class="text-xs text-slate-500 mb-4 max-w-sm mx-auto">Hãy tham gia ngay các sự kiện của FPT Polytechnic để tích lũy kinh nghiệm thực tế và cộng điểm tích cực uy tín nhé!</p>
+                <p class="text-xs text-slate-500 mb-4 max-w-sm mx-auto">Hãy tham gia ngay các sự kiện của FPT Polytechnic để tích lũy kinh nghiệm thực tế và cộng điểm tích cực.</p>
                 <a href="/" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-fpoly-primary text-white text-xs font-bold hover:bg-fpoly-hover transition shadow-sm">
                     <i class="fa-solid fa-calendar-plus"></i>
                     <span>Xem danh sách sự kiện</span>

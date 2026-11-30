@@ -1,14 +1,4 @@
             <section class="spa-panel" id="panelEvents" style="display:none !important; flex-direction: column;">
-                <?php if (!empty($perms['canCreateShift'])): ?>
-                <!-- Action Bar Nút Tạo Sự Kiện -->
-                <div class="d-flex justify-content-end align-items-center mb-2.5 flex-shrink-0">
-                    <button type="button" class="btn btn-fpt-primary shadow-xs d-inline-flex align-items-center gap-1.5" onclick="openCreateShiftModal()" style="padding: 7px 16px; border-radius: 9px; font-size: 13px; font-weight: 600; height: 38px;">
-                        <i class="bi bi-plus-lg"></i>
-                        <span>Tạo sự kiện</span>
-                    </button>
-                </div>
-                <?php endif; ?>
-
                 <!-- 2. 2-COLUMN MAIN CONTENT (LEFT: EVENT LIST, RIGHT: CALENDAR & OVERVIEW) -->
                 <div class="row g-3 flex-1 overflow-hidden" style="min-height: 0;">
                     
@@ -33,11 +23,11 @@
 
                             <!-- Search & Dropdown Bộ môn -->
                             <div class="d-flex align-items-center gap-2">
-                                <div class="input-group input-group-sm" style="width: 200px;">
-                                    <span class="input-group-text bg-white border-end-0 text-muted" style="border-radius: 8px 0 0 8px; padding-left: 9px; padding-right: 4px;">
+                                <div class="input-group input-group-sm" style="width: 210px;">
+                                    <span class="input-group-text bg-white border-end-0 text-muted" style="padding-left: 10px; padding-right: 6px;">
                                         <i class="bi bi-search" style="font-size: 11.5px;"></i>
                                     </span>
-                                    <input type="text" class="form-control form-control-sm border-start-0 ps-1" id="eventSearchInput" placeholder="Tìm tên sự kiện..." oninput="handleEventFilterChange()" style="border-radius: 0 8px 8px 0; font-size: 12px;">
+                                    <input type="text" class="form-control form-control-sm border-start-0 ps-1" id="eventSearchInput" placeholder="Tìm tên sự kiện..." oninput="handleEventFilterChange()" style="font-size: 12px;">
                                 </div>
                                 <select class="form-select form-select-sm" id="eventDeptSelect" onchange="handleEventFilterChange()" style="width: 140px; border-radius: 8px; font-size: 12px; cursor: pointer;">
                                     <option value="">Bộ môn</option>
@@ -60,7 +50,8 @@
                                 $dayNum = date('d', strtotime($e['start_time']));
                                 $monthNum = date('m', strtotime($e['start_time']));
                                 $dept = $e['department'] ?? 'Chung';
-                                $isEventEnded = strtotime($e['end_time']) < time();
+                                $demoRefTime = (time() > strtotime('2026-11-28 23:59:59')) ? strtotime('2026-11-21 00:00:00') : time();
+                                $isEventEnded = strtotime($e['end_time']) < $demoRefTime;
                                 
                                 // Phân màu Bộ môn chuẩn FPoly
                                 $deptColor = '#0284C7'; // Mặc định Sky
@@ -165,7 +156,7 @@
                             <h6 class="fw-bold text-dark mb-2" style="font-size: 12.5px;">Tổng quan tháng</h6>
                             <div class="d-flex align-items-center justify-content-around py-1">
                                 <div class="text-center flex-fill">
-                                    <div class="fw-bolder text-dark num-tabular" style="font-size: 24px; line-height: 1.1;" id="statTotalEventsCount"><?= count($events) ?></div>
+                                    <div class="fw-bold text-dark num-tabular" style="font-size: 24px; line-height: 1.1;" id="statTotalEventsCount"><?= count($events) ?></div>
                                     <div class="text-muted fw-medium" style="font-size: 11px; margin-top: 3px;">Sự kiện</div>
                                 </div>
                                 <div style="width: 1px; height: 32px; background: #E2E8F0;"></div>
@@ -174,7 +165,7 @@
                                     $totalShiftsSum = array_sum(array_column($events, 'total_shifts'));
                                     if ($totalShiftsSum === 0) $totalShiftsSum = count($shifts);
                                     ?>
-                                    <div class="fw-bolder num-tabular" style="font-size: 24px; line-height: 1.1; color: #EA580C;" id="statTotalShiftsCount"><?= $totalShiftsSum ?></div>
+                                    <div class="fw-bold num-tabular" style="font-size: 24px; line-height: 1.1; color: #EA580C;" id="statTotalShiftsCount"><?= $totalShiftsSum ?></div>
                                     <div class="text-muted fw-medium" style="font-size: 11px; margin-top: 3px;">Ca trực</div>
                                 </div>
                             </div>

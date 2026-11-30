@@ -91,12 +91,12 @@
         overflow: hidden;
     }
 
-    /* Left Column: Chuẩn Nền Màu Xám Apple & Hệ Thống (#F4F4F6) */
+    /* Left Column: Nền trắng kem ấm áp với Ambient Motion */
     .auth-hero-pane {
         flex: 1.1;
-        background: #F4F4F6 !important;
-        border-right: 1px solid rgba(0, 0, 0, 0.08);
-        padding: 36px 44px;
+        background: #FAF8F5 !important;
+        border-right: 1px solid rgba(0, 0, 0, 0.07);
+        padding: 28px 40px;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
@@ -104,6 +104,306 @@
         max-height: 100vh;
         overflow: hidden;
         position: relative;
+        isolation: isolate;
+    }
+
+    [data-bs-theme="dark"] .auth-hero-pane {
+        background: #18181B !important;
+        border-right-color: rgba(255, 255, 255, 0.08);
+    }
+
+    .auth-hero-content {
+        position: relative;
+        z-index: 2;
+    }
+
+    /* =========================================================
+       AMBIENT MOTION LAYER (60 FPS GPU-Composited)
+       ========================================================= */
+    .ambient-stage {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+        z-index: 0;
+    }
+
+    .ambient-gradient-wash {
+        position: absolute;
+        inset: -15%;
+        background:
+            radial-gradient(60% 50% at 18% 22%, rgba(234, 88, 12, 0.06) 0%, transparent 70%),
+            radial-gradient(50% 45% at 82% 78%, rgba(251, 146, 60, 0.055) 0%, transparent 72%);
+        animation: ambientGradientDrift 22s ease-in-out infinite alternate;
+        will-change: transform, opacity;
+    }
+
+    .ambient-parallax-layer {
+        position: absolute;
+        inset: 0;
+        transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        will-change: transform;
+    }
+
+    .ambient-ribbon {
+        position: absolute;
+        border-radius: 999px;
+        background: linear-gradient(90deg, rgba(234, 88, 12, 0) 0%, rgba(234, 88, 12, 0.065) 50%, rgba(251, 146, 60, 0) 100%);
+        will-change: transform;
+    }
+
+    .ambient-ribbon-1 {
+        width: 560px;
+        height: 120px;
+        top: 8%;
+        left: -120px;
+        transform: rotate(-14deg);
+        animation: ribbonDriftOne 19s ease-in-out infinite alternate;
+    }
+
+    .ambient-ribbon-2 {
+        width: 480px;
+        height: 96px;
+        bottom: 14%;
+        right: -90px;
+        transform: rotate(12deg);
+        background: linear-gradient(90deg, rgba(251, 146, 60, 0) 0%, rgba(234, 88, 12, 0.05) 50%, rgba(234, 88, 12, 0) 100%);
+        animation: ribbonDriftTwo 24s ease-in-out infinite alternate;
+    }
+
+    .ambient-shape {
+        position: absolute;
+        border-radius: 50%;
+        will-change: transform;
+    }
+
+    .ambient-shape-1 {
+        width: 320px;
+        height: 320px;
+        top: -90px;
+        right: -70px;
+        border: 1px solid rgba(234, 88, 12, 0.09);
+        background: radial-gradient(circle, rgba(234, 88, 12, 0.035) 0%, transparent 70%);
+        animation: shapeFloatSlow 20s ease-in-out infinite alternate;
+    }
+
+    .ambient-shape-2 {
+        width: 210px;
+        height: 210px;
+        bottom: 60px;
+        left: -60px;
+        border: 1px solid rgba(15, 23, 42, 0.05);
+        background: radial-gradient(circle, rgba(251, 146, 60, 0.04) 0%, transparent 72%);
+        animation: shapeFloatSlow 17s ease-in-out infinite alternate-reverse;
+    }
+
+    @keyframes ambientGradientDrift {
+        0%   { transform: translate3d(0, 0, 0) scale(1); opacity: 0.9; }
+        100% { transform: translate3d(2%, -2%, 0) scale(1.04); opacity: 1; }
+    }
+
+    @keyframes ribbonDriftOne {
+        0%   { transform: translate3d(-16px, 0, 0) rotate(-14deg); }
+        100% { transform: translate3d(28px, 16px, 0) rotate(-11deg); }
+    }
+
+    @keyframes ribbonDriftTwo {
+        0%   { transform: translate3d(18px, 8px, 0) rotate(12deg); }
+        100% { transform: translate3d(-24px, -14px, 0) rotate(15deg); }
+    }
+
+    @keyframes shapeFloatSlow {
+        0%   { transform: translate3d(0, 0, 0); }
+        100% { transform: translate3d(14px, -16px, 0); }
+    }
+
+    /* =========================================================
+       ANIMATED EVENT TIMELINE (LEFT HERO)
+       ========================================================= */
+    .event-timeline-box {
+        position: relative;
+        z-index: 2;
+        max-width: 540px;
+        padding: 14px 16px 12px;
+        border-radius: 16px;
+        background: #FFFFFF;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+    }
+
+    [data-bs-theme="dark"] .event-timeline-box {
+        background: rgba(39, 39, 42, 0.72);
+        border-color: rgba(255, 255, 255, 0.09);
+    }
+
+    .timeline-header-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 14px;
+        font-size: 11.5px;
+        color: var(--ux-ink-3);
+        font-weight: 600;
+    }
+
+    .timeline-track-wrap {
+        position: relative;
+        padding-top: 10px;
+    }
+
+    .timeline-track-bg {
+        position: absolute;
+        top: 15px;
+        left: 24px;
+        right: 24px;
+        height: 2px;
+        background: rgba(234, 88, 12, 0.14);
+        border-radius: 2px;
+    }
+
+    .timeline-track-progress {
+        position: absolute;
+        top: 15px;
+        left: 24px;
+        right: 24px;
+        height: 2px;
+        background: #EA580C;
+        border-radius: 2px;
+        transform-origin: left center;
+        transform: scaleX(0);
+        animation: timelineDraw 750ms cubic-bezier(0.16, 1, 0.3, 1) 120ms forwards;
+    }
+
+    @keyframes timelineDraw {
+        to { transform: scaleX(1); }
+    }
+
+    .timeline-steps-grid {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .timeline-step-item {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        opacity: 0;
+        transform: translate3d(0, 10px, 0);
+        animation: timelineNodeEnter 620ms cubic-bezier(0.16, 1, 0.3, 1) var(--stagger, 120ms) forwards;
+    }
+
+    @keyframes timelineNodeEnter {
+        to {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
+        }
+    }
+
+    .timeline-dot {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        background: #FFFFFF;
+        border: 2.5px solid #EA580C;
+        margin-bottom: 10px;
+        position: relative;
+        z-index: 2;
+        transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), background-color 200ms ease;
+    }
+
+    .timeline-card {
+        width: 100%;
+        padding: 8px 6px;
+        border-radius: 10px;
+        background: #FFFFFF;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+        cursor: default;
+        position: relative;
+        animation: cardFloat var(--float-dur, 7.5s) ease-in-out var(--float-delay, 0s) infinite alternate;
+        transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), border-color 220ms ease, box-shadow 220ms ease;
+        will-change: transform;
+    }
+
+    [data-bs-theme="dark"] .timeline-card {
+        background: #27272A;
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    @keyframes cardFloat {
+        0%   { transform: translate3d(0, 0, 0); }
+        100% { transform: translate3d(0, -4px, 0); }
+    }
+
+    .timeline-step-item:hover .timeline-dot {
+        background: #EA580C;
+        transform: scale(1.2);
+    }
+
+    .timeline-step-item:hover .timeline-card {
+        animation-play-state: paused;
+        transform: translate3d(0, -4px, 0);
+        border-color: rgba(234, 88, 12, 0.35);
+        box-shadow: 0 6px 14px rgba(15, 23, 42, 0.07);
+    }
+
+    .timeline-card-title {
+        font-size: 11.5px;
+        font-weight: 700;
+        color: var(--ux-ink);
+        line-height: 1.25;
+    }
+
+    .timeline-card-time {
+        font-size: 10px;
+        color: var(--ux-ink-3);
+        font-variant-numeric: tabular-nums;
+        margin-top: 2px;
+    }
+
+    .timeline-tooltip {
+        position: absolute;
+        bottom: calc(100% + 8px);
+        left: 50%;
+        transform: translate3d(-50%, 4px, 0);
+        width: 175px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: #0F172A;
+        color: #F8FAFC;
+        font-size: 11px;
+        line-height: 1.4;
+        text-align: left;
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
+        opacity: 0;
+        pointer-events: none;
+        z-index: 20;
+        transition: opacity 180ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .timeline-step-item:first-child .timeline-tooltip {
+        left: 0;
+        transform: translate3d(0, 4px, 0);
+    }
+    .timeline-step-item:last-child .timeline-tooltip {
+        left: auto;
+        right: 0;
+        transform: translate3d(0, 4px, 0);
+    }
+
+    .timeline-step-item:hover .timeline-tooltip,
+    .timeline-step-item:focus-within .timeline-tooltip {
+        opacity: 1;
+        transform: translate3d(-50%, 0, 0);
+    }
+    .timeline-step-item:first-child:hover .timeline-tooltip,
+    .timeline-step-item:first-child:focus-within .timeline-tooltip,
+    .timeline-step-item:last-child:hover .timeline-tooltip,
+    .timeline-step-item:last-child:focus-within .timeline-tooltip {
+        transform: translate3d(0, 0, 0);
     }
 
     .auth-form-pane {
@@ -117,6 +417,7 @@
         max-height: 100vh;
         overflow-y: auto;
         position: relative;
+        z-index: 3;
     }
 
     @media (max-width: 992px) {
@@ -142,6 +443,31 @@
         padding: 24px 26px;
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
         position: relative;
+        opacity: 0;
+        transform: translate3d(0, 12px, 0);
+        animation: cardEntrance 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes cardEntrance {
+        to {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
+        }
+    }
+
+    @keyframes alertSlideIn {
+        from {
+            opacity: 0;
+            transform: translate3d(0, -6px, 0);
+        }
+        to {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
+        }
+    }
+
+    .auth-alert-animated {
+        animation: alertSlideIn 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
     [data-bs-theme="dark"] .login-glass-card {
@@ -159,7 +485,7 @@
         background: #FFFFFF;
         border: 1px solid rgba(0, 0, 0, 0.06);
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
-        transition: all 0.2s var(--ux-spring);
+        transition: transform 200ms var(--ux-spring), border-color 200ms ease, box-shadow 200ms ease, background-color 200ms ease;
     }
 
     .feature-pill:hover {
@@ -198,7 +524,7 @@
         text-decoration: none;
         color: var(--ux-ink);
         box-sizing: border-box;
-        transition: all 0.18s var(--ux-spring);
+        transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
         margin: 1px 0;
     }
 
@@ -261,14 +587,56 @@
         border: 1px solid var(--ux-line);
         color: var(--ux-ink);
         font-size: 13.5px;
-        transition: all 0.18s var(--ux-spring);
+        transition: border-color 200ms ease, background-color 200ms ease, box-shadow 200ms ease;
     }
 
     .form-control:focus {
-        background-color: var(--ux-surface-3);
+        background-color: var(--ux-surface);
         border-color: var(--ux-accent);
-        color: #FFFFFF;
-        box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.25);
+        color: var(--ux-ink);
+        box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.14);
+    }
+
+    .btn-login-submit {
+        transition: background-color 200ms ease, transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms ease;
+    }
+    .btn-login-submit:hover:not(:disabled) {
+        transform: translateY(-1px);
+    }
+    .btn-login-submit:active:not(:disabled) {
+        transform: translateY(0) scale(0.99);
+    }
+    .btn-login-submit:disabled {
+        opacity: 0.78;
+        cursor: wait;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .ambient-gradient-wash,
+        .ambient-ribbon,
+        .ambient-shape,
+        .timeline-track-progress,
+        .timeline-step-item,
+        .timeline-card,
+        .login-glass-card,
+        .auth-alert-animated {
+            animation: none !important;
+            opacity: 1 !important;
+            transform: none !important;
+        }
+        .timeline-track-progress {
+            transform: scaleX(1) !important;
+        }
+        .ambient-parallax-layer,
+        .timeline-card,
+        .timeline-dot,
+        .timeline-tooltip,
+        .form-control,
+        .btn-login-submit,
+        .feature-pill,
+        .demo-account-pill {
+            transition-duration: 0.01ms !important;
+        }
     }
 
     .input-group-text {
@@ -294,24 +662,35 @@
     <div class="auth-split-wrapper">
 
         <!-- Left Column: Hero Identity Showcase -->
-        <div class="auth-hero-pane">
-            <div>
+        <div class="auth-hero-pane" id="authHeroPane">
+            <!-- Background Ambient Motion Layer -->
+            <div class="ambient-stage" aria-hidden="true">
+                <div class="ambient-gradient-wash"></div>
+                <div class="ambient-parallax-layer" id="ambientParallaxLayer">
+                    <div class="ambient-ribbon ambient-ribbon-1"></div>
+                    <div class="ambient-ribbon ambient-ribbon-2"></div>
+                    <div class="ambient-shape ambient-shape-1"></div>
+                    <div class="ambient-shape ambient-shape-2"></div>
+                </div>
+            </div>
+
+            <div class="auth-hero-content">
                 <!-- School Brand & Identity -->
-                <div class="d-flex align-items-center justify-content-between mb-5">
+                <div class="d-flex align-items-center justify-content-between mb-4">
                     <div class="d-flex align-items-center gap-3">
                         <div class="d-inline-flex align-items-center justify-content-center p-1 rounded-3" style="height: 44px; border: none !important; box-shadow: none !important; background: transparent;">
                             <img src="/assets/images/fpt_polytechnic_logo.png" alt="FPT Polytechnic" style="height: 28px; width: auto; object-fit: contain;">
                         </div>
                         <div class="vr" style="height: 26px; opacity: 0.3; background-color: var(--ux-line-2);"></div>
-                        <span class="fw-bolder fs-4 tracking-tight" style="color: var(--ux-ink);">Poly<strong style="color: var(--ux-accent);">Mee</strong></span>
+                        <span class="fw-bold fs-4 tracking-tight" style="color: var(--ux-ink);">Poly<strong style="color: var(--ux-accent);">Mee</strong></span>
                     </div>
-                    <span class="badge rounded-pill num-tabular" style="background: rgba(234, 88, 12, 0.15); color: #FB923C; border: 1px solid rgba(234, 88, 12, 0.3); font-size: 11px; padding: 6px 12px;">
-                        <i class="bi bi-cpu-fill me-1"></i> AI Powered Hub
+                    <span class="badge rounded-pill" style="background: rgba(15, 23, 42, 0.05); color: var(--ux-ink-2); border: 1px solid rgba(15, 23, 42, 0.08); font-size: 11px; font-weight: 500; padding: 6px 12px;">
+                        FPT Polytechnic • Đồng Nai
                     </span>
                 </div>
 
                 <!-- Hero Headline -->
-                <h1 class="display-6 fw-bolder mb-3" style="letter-spacing: -0.03em; line-height: 1.2;">
+                <h1 class="display-6 fw-bold mb-3" style="letter-spacing: -0.025em; line-height: 1.2;">
                     Nền Tảng Điều Phối Sự Kiện & <span style="color: var(--ux-accent);">Nghiệm Thu Thù Lao CTV</span>
                 </h1>
                 <p class="mb-4" style="color: var(--ux-ink-3); font-size: 15px; max-width: 520px; line-height: 1.6;">
@@ -319,7 +698,7 @@
                 </p>
 
                 <!-- 4 Core Engine Showcases (3 Màu Chuẩn Logo FPT: Cam, Xanh Lá, Xanh Dương) -->
-                <div class="d-flex flex-column gap-3 mb-5" style="max-width: 540px;">
+                <div class="d-flex flex-column gap-2.5 mb-4" style="max-width: 540px;">
                     <div class="feature-pill" style="border-left: 3.5px solid #EA580C !important;">
                         <div class="feature-icon-box" style="color: #EA580C; background: rgba(234, 88, 12, 0.12);">
                             <i class="bi bi-shield-check"></i>
@@ -350,10 +729,64 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Animated Event Timeline -->
+                <div class="event-timeline-box" aria-label="Tiến trình điều phối sự kiện">
+                    <div class="timeline-header-row">
+                        <span>Luồng điều phối sự kiện trực tiếp</span>
+                        <span class="num-tabular font-monospace" style="font-size: 10.5px; color: #EA580C;">5 chặng vận hành</span>
+                    </div>
+                    <div class="timeline-track-wrap">
+                        <div class="timeline-track-bg"></div>
+                        <div class="timeline-track-progress"></div>
+                        <div class="timeline-steps-grid">
+                            <div class="timeline-step-item" style="--stagger: 120ms;" tabindex="0">
+                                <div class="timeline-dot"></div>
+                                <div class="timeline-card" style="--float-dur: 7.2s; --float-delay: 0s;">
+                                    <div class="timeline-card-title">Workshop</div>
+                                    <div class="timeline-card-time">08:00</div>
+                                </div>
+                                <div class="timeline-tooltip"><strong>Workshop</strong><br>Đón tiếp diễn giả &amp; check-in sinh viên tại sảnh.</div>
+                            </div>
+                            <div class="timeline-step-item" style="--stagger: 240ms;" tabindex="0">
+                                <div class="timeline-dot"></div>
+                                <div class="timeline-card" style="--float-dur: 8.4s; --float-delay: 0.6s;">
+                                    <div class="timeline-card-title">Hậu cần</div>
+                                    <div class="timeline-card-time">09:30</div>
+                                </div>
+                                <div class="timeline-tooltip"><strong>Hậu cần</strong><br>Setup âm thanh, micro &amp; điều phối khu vực sự kiện.</div>
+                            </div>
+                            <div class="timeline-step-item" style="--stagger: 360ms;" tabindex="0">
+                                <div class="timeline-dot"></div>
+                                <div class="timeline-card" style="--float-dur: 7.8s; --float-delay: 1.2s;">
+                                    <div class="timeline-card-title">Tổng duyệt</div>
+                                    <div class="timeline-card-time">13:00</div>
+                                </div>
+                                <div class="timeline-tooltip"><strong>Tổng duyệt</strong><br>Chạy thử kịch bản ánh sáng, slide &amp; kiểm tra xung đột ca.</div>
+                            </div>
+                            <div class="timeline-step-item" style="--stagger: 480ms;" tabindex="0">
+                                <div class="timeline-dot"></div>
+                                <div class="timeline-card" style="--float-dur: 8.8s; --float-delay: 0.3s;">
+                                    <div class="timeline-card-title">Media</div>
+                                    <div class="timeline-card-time">15:00</div>
+                                </div>
+                                <div class="timeline-tooltip"><strong>Media</strong><br>Ghi hình, chụp ảnh hiện trường &amp; bàn giao link Drive.</div>
+                            </div>
+                            <div class="timeline-step-item" style="--stagger: 600ms;" tabindex="0">
+                                <div class="timeline-dot"></div>
+                                <div class="timeline-card" style="--float-dur: 6.8s; --float-delay: 0.9s;">
+                                    <div class="timeline-card-title">Chung kết</div>
+                                    <div class="timeline-card-time">18:30</div>
+                                </div>
+                                <div class="timeline-tooltip"><strong>Chung kết</strong><br>Vận hành cao điểm, nghiệm thu &amp; xuất hợp đồng điện tử.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- Footer Ticker -->
-            <div class="pt-4 border-top d-flex align-items-center justify-content-between" style="border-color: var(--ux-line) !important; font-size: 12px; color: var(--ux-ink-3);">
+            <div class="auth-hero-content pt-3 border-top d-flex align-items-center justify-content-between" style="border-color: var(--ux-line) !important; font-size: 12px; color: var(--ux-ink-3);">
                 <div class="d-flex align-items-center gap-3">
                     <span class="d-flex align-items-center gap-1.5"><span class="rounded-circle d-inline-block" style="width: 7px; height: 7px; background: #10B981;"></span> Hệ Thống Hoạt Động 100%</span>
                     <span>•</span>
@@ -375,7 +808,7 @@
                         </div>
                         <div class="vr" style="height: 24px; opacity: 0.25;"></div>
                         <div>
-                            <h4 class="fw-bolder mb-0" style="color: var(--ux-ink); font-size: 19px;">Đăng Nhập PolyMee</h4>
+                            <h4 class="fw-bold mb-0" style="color: var(--ux-ink); font-size: 19px;">Đăng Nhập PolyMee</h4>
                             <p class="small mb-0" style="color: var(--ux-ink-3); font-size: 11.5px;">Cổng điều phối sự kiện FPT Polytechnic</p>
                         </div>
                     </div>
@@ -384,7 +817,7 @@
 
                 <!-- Flash Notification -->
                 <?php if (isset($_GET['deleted'])): ?>
-                <div class="alert alert-info py-2.5 px-3 small rounded-3 d-flex align-items-center justify-content-between mb-3" role="alert">
+                <div class="alert alert-info auth-alert-animated py-2.5 px-3 small rounded-3 d-flex align-items-center justify-content-between mb-3" role="alert">
                     <div class="d-flex align-items-center gap-2">
                         <i class="bi bi-info-circle-fill"></i>
                         <span>Tài khoản của bạn đã được xóa thành công khỏi hệ thống PolyMee.</span>
@@ -393,7 +826,7 @@
                 </div>
                 <?php endif; ?>
                 <?php if (!empty($flash)): ?>
-                <div class="alert <?= $flash['type'] === 'success' ? 'alert-success' : ($flash['type'] === 'info' ? 'alert-info' : 'alert-danger') ?> py-2.5 px-3 small rounded-3 d-flex align-items-center justify-content-between mb-3" role="alert">
+                <div class="alert <?= $flash['type'] === 'success' ? 'alert-success' : ($flash['type'] === 'info' ? 'alert-info' : 'alert-danger') ?> auth-alert-animated py-2.5 px-3 small rounded-3 d-flex align-items-center justify-content-between mb-3" role="alert">
                     <div class="d-flex align-items-center gap-2">
                         <i class="bi <?= $flash['type'] === 'success' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill' ?>"></i>
                         <span><?= $flash['message'] ?></span>
@@ -452,7 +885,7 @@
                         <a href="javascript:void(0)" onclick="alert('Vui lòng liên hệ Phòng CTSV FPT Polytechnic để cấp lại mật khẩu.')" class="text-decoration-none fw-semibold" style="color: var(--ux-accent);">Quên mật khẩu?</a>
                     </div>
 
-                    <button type="submit" class="btn-fpt-primary w-100 py-2.5">
+                    <button type="submit" id="loginSubmitBtn" class="btn-fpt-primary btn-login-submit w-100 py-2.5">
                         <i class="bi bi-box-arrow-in-right me-1.5"></i> Đăng Nhập Vào Hệ Thống
                     </button>
                 </form>
@@ -472,16 +905,16 @@
                     </div>
 
                     <div class="demo-account-list d-flex flex-column gap-2">
-                        <a href="/auth/quickLogin/5" class="demo-account-pill">
+                        <a href="/auth/quickLogin/3" class="demo-account-pill">
                             <div class="avatar-circle bg-primary-subtle text-primary">PA</div>
                             <div class="flex-grow-1">
                                 <div class="fw-bold small lh-1">Đinh Nguyễn Phương Anh</div>
-                                <small style="font-size: 11px; color: var(--ux-ink-3);">PI03084 • Role: <strong style="color: var(--ux-ink-2);">CTV Media & Nhiếp Ảnh</strong></small>
+                                <small style="font-size: 11px; color: var(--ux-ink-3);">PI03084 • Role: <strong style="color: var(--ux-ink-2);">CTV Media &amp; Nhiếp Ảnh</strong></small>
                             </div>
                             <i class="bi bi-chevron-right small" style="color: var(--ux-ink-3);"></i>
                         </a>
 
-                        <a href="/auth/quickLogin/1" class="demo-account-pill">
+                        <a href="/auth/quickLogin/4" class="demo-account-pill">
                             <div class="avatar-circle bg-emerald-subtle text-success">ĐM</div>
                             <div class="flex-grow-1">
                                 <div class="fw-bold small lh-1">Lê Đức Mạnh</div>
@@ -490,7 +923,7 @@
                             <i class="bi bi-chevron-right small" style="color: var(--ux-ink-3);"></i>
                         </a>
 
-                        <a href="/auth/quickLogin/3" class="demo-account-pill">
+                        <a href="/auth/quickLogin/2" class="demo-account-pill">
                             <div class="avatar-circle bg-warning-subtle text-warning-emphasis">GV</div>
                             <div class="flex-grow-1">
                                 <div class="fw-bold small lh-1">Thầy Phan Hoàng Khải</div>
@@ -499,28 +932,28 @@
                             <i class="bi bi-chevron-right small" style="color: var(--ux-ink-3);"></i>
                         </a>
 
-                        <a href="/auth/quickLogin/4" class="demo-account-pill">
+                        <a href="/auth/quickLogin/13" class="demo-account-pill">
                             <div class="avatar-circle bg-info-subtle text-info-emphasis">HC</div>
                             <div class="flex-grow-1">
                                 <div class="fw-bold small lh-1">ThS. Phạm Hồng Sơn</div>
-                                <small style="font-size: 11px; color: var(--ux-ink-3);">HC0001 • Role: <strong style="color: var(--ux-ink-2);">Cán Bộ Hành Chính (Ký Duyệt & CSVC)</strong></small>
+                                <small style="font-size: 11px; color: var(--ux-ink-3);">HC0001 • Role: <strong style="color: var(--ux-ink-2);">Cán Bộ Hành Chính (Ký Duyệt &amp; CSVC)</strong></small>
                             </div>
                             <i class="bi bi-chevron-right small" style="color: var(--ux-ink-3);"></i>
                         </a>
 
-                        <a href="/auth/quickLogin/4" class="demo-account-pill">
+                        <a href="/auth/quickLogin/8" class="demo-account-pill">
                             <div class="avatar-circle bg-info-subtle text-info-emphasis">HC</div>
                             <div class="flex-grow-1">
                                 <div class="fw-bold small lh-1">Lê Đình Tuấn</div>
-                                <small style="font-size: 11px; color: var(--ux-ink-3);">HC0201 • Role: <strong style="color: var(--ux-ink-2);">Cán Bộ Hành Chính (CSVC & Thiết Bị)</strong></small>
+                                <small style="font-size: 11px; color: var(--ux-ink-3);">HC0201 • Role: <strong style="color: var(--ux-ink-2);">Cán Bộ Hành Chính (CSVC &amp; Thiết Bị)</strong></small>
                             </div>
                             <i class="bi bi-chevron-right small" style="color: var(--ux-ink-3);"></i>
                         </a>
 
-                        <a href="/auth/quickLogin/2" class="demo-account-pill">
+                        <a href="/auth/quickLogin/1" class="demo-account-pill">
                             <div class="avatar-circle bg-danger-subtle text-danger">AD</div>
                             <div class="flex-grow-1">
-                                <div class="fw-bold small lh-1">Quản Trị Viên (Admin)</div>
+                                <div class="fw-bold small lh-1">Quản Trị Viên Hệ Thống</div>
                                 <small style="font-size: 11px; color: var(--ux-ink-3);">ADMIN001 • Role: <strong style="color: var(--ux-ink-2);">Quản Trị Toàn Hệ Thống</strong></small>
                             </div>
                             <i class="bi bi-chevron-right small" style="color: var(--ux-ink-3);"></i>
@@ -573,6 +1006,47 @@
     }
 
     initAuthTheme();
+
+    // Subtle Desktop Mouse Parallax for Ambient Background
+    (function () {
+        const hero = document.getElementById('authHeroPane');
+        const layer = document.getElementById('ambientParallaxLayer');
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!hero || !layer || reduced) return;
+
+        let rafId = null;
+        let targetX = 0, targetY = 0;
+
+        hero.addEventListener('mousemove', function (e) {
+            if (window.innerWidth <= 992) return;
+            const rect = hero.getBoundingClientRect();
+            const nx = (e.clientX - rect.left) / rect.width - 0.5;
+            const ny = (e.clientY - rect.top) / rect.height - 0.5;
+            targetX = nx * -16;
+            targetY = ny * -12;
+            if (!rafId) {
+                rafId = requestAnimationFrame(function () {
+                    layer.style.transform = 'translate3d(' + targetX.toFixed(1) + 'px, ' + targetY.toFixed(1) + 'px, 0)';
+                    rafId = null;
+                });
+            }
+        }, { passive: true });
+
+        hero.addEventListener('mouseleave', function () {
+            layer.style.transform = 'translate3d(0, 0, 0)';
+        });
+    })();
+
+    // Login Form Loading Micro-interaction
+    (function () {
+        const form = document.getElementById('loginForm');
+        const btn = document.getElementById('loginSubmitBtn');
+        if (!form || !btn) return;
+        form.addEventListener('submit', function () {
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Đang xác thực...';
+        });
+    })();
     </script>
 
 </body>
