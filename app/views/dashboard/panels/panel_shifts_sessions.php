@@ -1,16 +1,6 @@
-            <section id="panelShiftsSessions" style="display:none !important; flex-direction: column;" class="spa-panel fade-in-up">
+
+<section id="panelShiftsSessions" style="display:none !important; flex-direction: column;" class="spa-panel fade-in-up">
                 <div class="saas-card flex-1 overflow-hidden d-flex flex-column h-100">
-                    <div class="saas-card-header flex-shrink-0 d-flex flex-wrap align-items-center justify-content-between gap-3 p-3 border-bottom">
-                        <div>
-                            <h3 class="fw-bold mb-0 text-dark" style="font-size: 16px;">Buổi Hoạt Động & Ca Trực Phân Rã</h3>
-                            <small class="text-muted">Quản lý nhu cầu CTV, thời gian và phân công từng buổi hoạt động</small>
-                        </div>
-                        <div class="d-flex align-items-center gap-2">
-                            <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" onclick="openCreateShiftModal()">
-                                <i class="bi bi-plus-lg me-1"></i> Tạo Ca Mới
-                            </button>
-                        </div>
-                    </div>
                     <div class="p-3 border-bottom bg-light flex-shrink-0 d-flex flex-wrap gap-2 align-items-center">
                         <div class="flex-grow-1" style="min-width: 200px;">
                             <input type="text" id="shiftSessionSearch" class="form-control form-control-sm" placeholder="Tìm theo tên ca, sự kiện, địa điểm..." oninput="filterShiftsSessionsTable()">
@@ -47,7 +37,7 @@
                                 $quota = (int)($s['quota'] ?? 4);
                                 $assigned = (int)($s['quota_assigned'] ?? 2);
                                 ?>
-                                <tr onclick="openShiftDrawer(<?= $s['id'] ?>)">
+                                <tr data-shift-type="<?= htmlspecialchars($sType) ?>" onclick="openShiftDrawer(<?= $s['id'] ?>)">
                                     <td>
                                         <strong class="text-dark d-block"><?= htmlspecialchars($s['name']) ?></strong>
                                         <small class="text-muted"><?= htmlspecialchars($s['notes'] ?? 'Phục vụ chương trình') ?></small>

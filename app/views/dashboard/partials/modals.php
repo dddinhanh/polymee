@@ -1,15 +1,17 @@
 <div class="modal fade" id="createShiftModal" tabindex="-1" aria-labelledby="createShiftModalTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 shadow-lg" style="border-radius:22px; overflow:hidden;">
-            <div class="modal-header text-white" style="background:var(--ux-accent); padding:18px 24px;">
-                <div class="d-flex align-items-center gap-2">
-                    <i class="bi bi-calendar-plus-fill fs-5"></i>
+            <div class="modal-header bg-white border-bottom" style="border-color: #F1F5F9 !important; padding: 18px 24px;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center justify-content-center flex-shrink-0" style="width: 44px; height: 44px; border-radius: 12px; background: #FFF1EB; color: #EA580C;">
+                        <i class="bi bi-calendar-plus fs-5"></i>
+                    </div>
                     <div>
-                        <h5 class="modal-title fw-bold mb-0" id="createShiftModalTitle">Đặt Lịch Ca Trực Sự Kiện Mới</h5>
-                        <small style="opacity:0.9;">Tạo ca trực trực tiếp lên Bảng Lịch & Thiết lập mức thù lao kế toán</small>
+                        <h5 class="modal-title fw-bold mb-0 text-dark" id="createShiftModalTitle" style="font-size: 17px; letter-spacing: -0.01em;">Đặt Lịch Ca Trực Sự Kiện Mới</h5>
+                        <div class="text-muted" style="font-size: 12.5px;">Tạo ca trực trực tiếp lên bảng lịch và thiết lập mức thù lao.</div>
                     </div>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn-close m-0 p-2 rounded-3" data-bs-dismiss="modal" aria-label="Close" style="background-color: #F8FAFC; border: 1px solid #E5E7EB; width: 32px; height: 32px; background-size: 11px;"></button>
             </div>
             <form id="createShiftForm" onsubmit="handleCreateShiftSubmit(event)">
                 <div class="modal-body p-4">
@@ -196,229 +198,153 @@
      MODAL DUYỆT MINH CHỨNG – HẬU CẦN (PIXEL-PERFECT THEO MOCKUP IMAGE 9)
      ========================================================= -->
 <div class="modal fade" id="modalVerifyFacilityProof" tabindex="-1" aria-hidden="true" style="z-index: 1090;">
-    <div class="modal-dialog modal-dialog-centered modal-xl" style="max-width: 1240px;">
-        <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden; background: #FFFFFF;">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl" style="max-width: 1180px;">
+        <div class="modal-content">
             
             <!-- Modal Header -->
-            <div class="modal-header border-0 pb-1 px-4 pt-3.5 d-flex align-items-start justify-content-between">
-                <div class="d-flex align-items-center gap-2.5">
-                    <div class="d-inline-flex align-items-center justify-content-center rounded-3 bg-primary-subtle text-primary" style="width: 32px; height: 32px;">
-                        <i class="bi bi-shield-check fs-5"></i>
-                    </div>
-                    <div>
-                        <h5 class="fw-bold mb-0 text-dark" style="font-size: 19px; letter-spacing: -0.015em;">Duyệt minh chứng – Hậu cần</h5>
-                        <p class="text-muted mb-0" style="font-size: 13px;">Kiểm tra minh chứng, đối chiếu tiêu chí và quyết định nghiệm thu.</p>
-                    </div>
+            <div class="modal-header px-4 py-3 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2.5 min-w-0">
+                    <h5 class="fw-bold mb-0 text-dark text-truncate" id="vfModalTitle" style="font-size: 16px; letter-spacing: -0.01em;">Kiểm tra & Duyệt minh chứng</h5>
+                    <span class="badge rounded-pill fw-medium" id="vfJobCategoryBadge" style="background: #F4F4F5; color: #52525B; font-size: 11.5px; padding: 4px 10px;">Hậu cần</span>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
 
-            <!-- Modal Body (3-Column Layout chuẩn Mockup Image 9) -->
-            <div class="modal-body px-4 pt-2 pb-4">
-                <div class="row g-3">
+            <!-- Modal Body -->
+            <div class="modal-body p-0">
+                <div class="row g-0">
                     
-                    <!-- CỘT 1: DANH SÁCH CTV NGHIỆM THU (Mockup Image 9) -->
-                    <div class="col-12 col-lg-3 border-end pe-3" id="vfCtvSidebarCol">
+                    <!-- CỘT 1: DANH SÁCH CTV NGHIỆM THU -->
+                    <div class="col-12 col-lg-3 border-end p-3 d-flex flex-column" id="vfCtvSidebarCol" style="border-color: var(--fpt-slate-border) !important;">
                         <div class="d-flex align-items-center justify-content-between mb-2">
-                            <h6 class="fw-bold text-dark mb-0" style="font-size: 14.5px;">Nghiệm thu</h6>
+                            <span class="fw-semibold text-dark" style="font-size: 13px;">Danh sách CTV</span>
                         </div>
                         <div class="input-group input-group-sm mb-2.5">
-                            <span class="input-group-text bg-white border-end-0 text-muted" style="border-color: #E2E8F0;"><i class="bi bi-search" style="font-size: 11px;"></i></span>
-                            <input type="text" class="form-control border-start-0 ps-1" placeholder="Tìm kiếm CTV..." id="vfCtvSearchInput" oninput="filterVfCtvList(this.value)" style="border-color: #E2E8F0; font-size: 12px;">
+                            <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search" style="font-size: 11px;"></i></span>
+                            <input type="text" class="form-control border-start-0 ps-1" placeholder="Tìm CTV..." id="vfCtvSearchInput" oninput="filterVfCtvList(this.value)" style="font-size: 12px;">
                         </div>
-                        <div class="text-muted small fw-semibold mb-2" style="font-size: 11.5px;">Sinh viên / CTV</div>
-                        <div class="d-flex flex-column gap-1 overflow-y-auto" style="max-height: 520px;" id="vfCtvListContainer">
-                            <!-- Nạp động qua JS: Hoàng Minh Luân (Active), Nguyễn Thư Kỳ, Trần Gia Bảo, Lê Minh Tâm... -->
+                        <div class="d-flex flex-column gap-1 overflow-y-auto" style="max-height: 400px;" id="vfCtvListContainer">
+                            <!-- Nạp động qua JS -->
                         </div>
                     </div>
 
-                    <!-- CỘT 2: THÔNG TIN CHI TIẾT, 8 ẢNH & MÔ TẢ (Mockup Image 9) -->
-                    <div class="col-12 col-lg-5 ps-3 pe-3 border-end d-flex flex-column">
-                        <!-- TOP CARD: Thông tin CTV & Sự kiện -->
-                        <div class="proof-modal-card p-2.5 mb-2.5 d-flex flex-wrap align-items-center justify-content-between gap-2">
-                            <!-- Left: CTV Info -->
+                    <!-- CỘT 2: THÔNG TIN, GALLERY GỌN & MÔ TẢ -->
+                    <div class="col-12 col-lg-5 p-3.5 border-end d-flex flex-column gap-3" style="border-color: var(--fpt-slate-border) !important;">
+                        <!-- Thông tin CTV & Sự kiện (Flat hairline, không lồng card) -->
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2.5 border-bottom" style="border-color: var(--fpt-slate-border) !important;">
                             <div class="d-flex align-items-center gap-2.5">
-                                <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0" id="vfCtvAvatar" style="width: 40px; height: 40px; background: #FFEDD5; color: #C2410C; font-size: 16px;">
+                                <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0" id="vfCtvAvatar" style="width: 36px; height: 36px; background: #F4F4F5; color: #111111; font-size: 14px;">
                                     H
                                 </div>
                                 <div>
-                                    <div class="d-flex align-items-center gap-1.5 mb-0.5">
-                                        <span class="fw-bold text-dark" id="vfCtvName" style="font-size: 14px;">Hoàng Minh Luận</span>
-                                        <span class="badge" style="background: #EFF6FF; color: #2563EB; border: 1px solid #DBEAFE; font-size: 9.5px; font-weight: 600; padding: 2px 5px;">
-                                            ◆ CTV
-                                        </span>
+                                    <div class="d-flex align-items-center gap-1.5">
+                                        <span class="fw-semibold text-dark" id="vfCtvName" style="font-size: 13.5px;">Hoàng Minh Luận</span>
+                                        <span class="badge rounded-pill" style="background: #F4F4F5; color: #52525B; font-size: 10.5px; font-weight: 500;">CTV</span>
                                     </div>
-                                    <div class="text-muted small" id="vfCtvMeta" style="font-size: 11.5px;">
+                                    <div class="text-muted" id="vfCtvMeta" style="font-size: 11.5px;">
                                         PI03015 • hoangminhluan@fpt.edu.vn
                                     </div>
                                 </div>
                             </div>
-
-                            <!-- Right: Event & Shift Meta -->
                             <div class="d-flex flex-column gap-0.5 text-end" style="font-size: 11.5px;">
-                                <div class="text-dark">
-                                    <span class="text-muted me-1"><i class="bi bi-calendar-event me-1"></i>Sự kiện:</span>
-                                    <strong id="vfEventTitle" class="text-truncate d-inline-block align-bottom" style="max-width: 170px;">Chung kết Khởi nghiệp</strong>
-                                </div>
-                                <div class="text-dark">
-                                    <span class="text-muted me-1"><i class="bi bi-layers me-1"></i>Ca trực:</span>
-                                    <span id="vfShiftName" class="fw-medium text-truncate d-inline-block align-bottom" style="max-width: 170px;">Ca 2: Kỹ thuật</span>
-                                </div>
-                                <div class="text-dark">
-                                    <span class="text-muted me-1"><i class="bi bi-clock me-1"></i>Thời gian:</span>
-                                    <span id="vfShiftTime">18/11/2026, 13:00–17:00</span>
-                                </div>
+                                <div class="text-dark fw-semibold text-truncate" id="vfEventTitle" style="max-width: 190px;">Chung kết Khởi nghiệp</div>
+                                <div class="text-muted text-truncate" id="vfShiftName" style="max-width: 190px;">Ca 2: Kỹ thuật</div>
+                                <div class="text-muted num-tabular" id="vfShiftTime">18/11/2026, 13:00–17:00</div>
                             </div>
                         </div>
 
-                        <!-- Tabs: Minh chứng (8) & Trao đổi -->
-                        <div class="d-flex align-items-center gap-3 border-bottom mb-2.5 pb-0.5" style="border-color: #E2E8F0 !important;">
-                            <button type="button" class="btn btn-link text-decoration-none px-0 py-1.5 fw-semibold text-primary d-inline-flex align-items-center gap-1.5" style="border-bottom: 2.5px solid #2563EB; border-radius: 0; font-size: 13px;">
-                                <i class="bi bi-images"></i>
-                                <span>Minh chứng (8)</span>
-                            </button>
-                            <button type="button" class="btn btn-link text-decoration-none px-0 py-1.5 text-muted d-inline-flex align-items-center gap-1.5" style="font-size: 13px;" onclick="showToast('Chức năng Trao đổi & Lịch sử đang đồng bộ với kênh Chat BTC', 'info')">
-                                <i class="bi bi-chat-left-text"></i>
-                                <span>Trao đổi & Lịch sử</span>
-                            </button>
-                        </div>
-
-                        <!-- Header Ảnh minh chứng (8) -->
-                        <div class="d-flex align-items-center justify-content-between mb-2">
-                            <h6 class="fw-bold mb-0 text-dark" style="font-size: 13.5px;">Ảnh minh chứng (8)</h6>
-                            <div class="d-flex align-items-center gap-2">
-                                <button type="button" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 px-2.5 py-1" style="font-size: 11px; border-radius: 6px;" onclick="downloadAllProofPhotos()">
-                                    <i class="bi bi-download"></i>
-                                    <span>Tải xuống tất cả</span>
-                                </button>
-                                <button type="button" class="btn btn-sm btn-outline-secondary px-2 py-1" style="font-size: 11px; border-radius: 6px;" onclick="expandProofFullscreen()" title="Xem toàn màn hình">
-                                    <i class="bi bi-arrows-fullscreen"></i>
-                                </button>
+                        <!-- Gallery Ảnh minh chứng (Gọn: 4 ảnh mặc định + nút xem thêm) -->
+                        <div>
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="fw-semibold text-dark" style="font-size: 13px;">Ảnh minh chứng (<span id="vfPhotoCount">8</span>)</span>
+                                <div class="d-flex align-items-center gap-1.5">
+                                    <button type="button" class="btn btn-sm btn-light border px-2 py-1" id="vfToggleGalleryBtn" onclick="toggleVfGalleryExpand()" style="font-size: 11.5px; border-radius: 7px;">
+                                        Xem tất cả (8)
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-light border px-2 py-1" onclick="downloadAllProofPhotos()" title="Tải xuống tất cả" style="font-size: 11.5px; border-radius: 7px;">
+                                        <i class="bi bi-download"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-light border px-2 py-1" onclick="expandProofFullscreen()" title="Xem toàn màn hình" style="font-size: 11.5px; border-radius: 7px;">
+                                        <i class="bi bi-arrows-fullscreen"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="proof-photo-grid is-compact" id="vfPhotoGrid">
+                                <div class="proof-photo-item" onclick="openProofZoomModal(0)"><img src="https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=600&auto=format&fit=crop&q=80" alt="Kỹ thuật âm thanh"></div>
+                                <div class="proof-photo-item" onclick="openProofZoomModal(1)"><img src="https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=600&auto=format&fit=crop&q=80" alt="Đèn spotlight"></div>
+                                <div class="proof-photo-item" onclick="openProofZoomModal(2)"><img src="https://images.unsplash.com/photo-1475721027785-f74eccf877e2?w=600&auto=format&fit=crop&q=80" alt="Sân khấu Chung kết"></div>
+                                <div class="proof-photo-item" onclick="openProofZoomModal(3)"><img src="https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=600&auto=format&fit=crop&q=80" alt="Laptop điều khiển"></div>
+                                <div class="proof-photo-item" onclick="openProofZoomModal(4)"><img src="https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=600&auto=format&fit=crop&q=80" alt="Server rack"></div>
+                                <div class="proof-photo-item" onclick="openProofZoomModal(5)"><img src="https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&auto=format&fit=crop&q=80" alt="Bàn mixer âm thanh"></div>
+                                <div class="proof-photo-item" onclick="openProofZoomModal(6)"><img src="https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&auto=format&fit=crop&q=80" alt="Setup hội trường"></div>
+                                <div class="proof-photo-item" onclick="openProofZoomModal(7)"><img src="https://images.unsplash.com/photo-1511578314322-379afb476865?w=600&auto=format&fit=crop&q=80" alt="Khán phòng"></div>
                             </div>
                         </div>
 
-                        <!-- 8-Photo Grid (4 cols x 2 rows) -->
-                        <div class="proof-photo-grid mb-2.5" id="vfPhotoGrid">
-                            <!-- 8 ảnh chuẩn Mockup -->
-                            <div class="proof-photo-item" onclick="openProofZoomModal(0)"><img src="https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=600&auto=format&fit=crop&q=80" alt="Kỹ thuật âm thanh"></div>
-                            <div class="proof-photo-item" onclick="openProofZoomModal(1)"><img src="https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=600&auto=format&fit=crop&q=80" alt="Đèn spotlight"></div>
-                            <div class="proof-photo-item" onclick="openProofZoomModal(2)"><img src="https://images.unsplash.com/photo-1475721027785-f74eccf877e2?w=600&auto=format&fit=crop&q=80" alt="Sân khấu Chung kết"></div>
-                            <div class="proof-photo-item" onclick="openProofZoomModal(3)"><img src="https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=600&auto=format&fit=crop&q=80" alt="Laptop điều khiển"></div>
-                            <div class="proof-photo-item" onclick="openProofZoomModal(4)"><img src="https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=600&auto=format&fit=crop&q=80" alt="Server rack"></div>
-                            <div class="proof-photo-item" onclick="openProofZoomModal(5)"><img src="https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&auto=format&fit=crop&q=80" alt="Bàn mixer âm thanh"></div>
-                            <div class="proof-photo-item" onclick="openProofZoomModal(6)"><img src="https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&auto=format&fit=crop&q=80" alt="Setup hội trường"></div>
-                            <div class="proof-photo-item" onclick="openProofZoomModal(7)"><img src="https://images.unsplash.com/photo-1511578314322-379afb476865?w=600&auto=format&fit=crop&q=80" alt="Khán phòng"></div>
-                        </div>
-
-                        <!-- Mô tả công việc từ CTV -->
-                        <div class="rounded-3 p-2.5 mt-auto" style="background: #F0F9FF; border: 1px solid #BAE6FD;">
-                            <div class="fw-semibold text-primary d-flex align-items-center gap-1.5 mb-1" style="font-size: 12px; color: #0284C7 !important;">
-                                <i class="bi bi-info-circle-fill"></i>
-                                <span>Mô tả công việc (từ CTV)</span>
-                            </div>
-                            <p class="mb-0 text-dark" id="vfProofDescription" style="font-size: 11.5px; line-height: 1.4; color: #334155 !important;">
+                        <!-- Mô tả công việc gọn (Neutral hairline surface, không nền xanh) -->
+                        <div class="pt-2.5 border-top" style="border-color: var(--fpt-slate-border) !important;">
+                            <div class="fw-semibold text-muted mb-1" style="font-size: 11.5px;">Mô tả công việc từ CTV</div>
+                            <p class="mb-0 text-dark" id="vfProofDescription" style="font-size: 12.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
                                 Hỗ trợ lắp đặt, vận hành hệ thống âm thanh và trình chiếu cho chương trình. Có mặt từ 12:30, kiểm tra thiết bị, điều chỉnh âm lượng trong suốt thời gian diễn ra sự kiện và thu dọn sau chương trình.
                             </p>
                         </div>
                     </div>
 
-                    <!-- CỘT 3: TIÊU CHÍ NGHIỆM THU & QUYẾT ĐỊNH (Mockup Image 9) -->
-                    <div class="col-12 col-lg-4 ps-3 d-flex flex-column justify-content-between">
+                    <!-- CỘT 3: TIÊU CHÍ NGHIỆM THU & QUYẾT ĐỊNH -->
+                    <div class="col-12 col-lg-4 p-3.5 d-flex flex-column gap-3">
+                        <!-- Checklist tiêu chí (Không nền xanh, tiêu chí ngắn gọn, hướng dẫn dài vào tooltip) -->
                         <div>
-                            <!-- Card 1: Tiêu chí nghiệm thu – Hậu cần -->
-                            <div class="proof-modal-card p-3 mb-2.5">
-                                <div class="d-flex align-items-center gap-2 mb-2">
-                                    <i class="bi bi-card-checklist text-primary" style="font-size: 14.5px;"></i>
-                                    <strong class="text-dark" style="font-size: 13px;">Tiêu chí nghiệm thu – Hậu cần</strong>
-                                </div>
-                                <div class="d-flex flex-column gap-1.5">
-                                    <!-- Tiêu chí 1 -->
-                                    <div class="proof-criteria-item is-checked" onclick="toggleCriteriaCheck(this)">
-                                        <div class="proof-criteria-check"><i class="bi bi-check-lg"></i></div>
-                                        <div style="font-size: 12px; line-height: 1.35; color: #0F172A;">
-                                            Có mặt và tham gia đúng thời gian ca trực
-                                        </div>
-                                    </div>
-                                    <!-- Tiêu chí 2 -->
-                                    <div class="proof-criteria-item is-checked" onclick="toggleCriteriaCheck(this)">
-                                        <div class="proof-criteria-check"><i class="bi bi-check-lg"></i></div>
-                                        <div>
-                                            <div style="font-size: 12px; line-height: 1.35; color: #0F172A;">
-                                                Thực hiện đúng nhiệm vụ được phân công
-                                            </div>
-                                            <div class="text-muted" style="font-size: 10.5px;">
-                                                (ví dụ: âm thanh, trình chiếu, hậu trường, hỗ trợ sân khấu,...)
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <!-- Tiêu chí 3 -->
-                                    <div class="proof-criteria-item is-checked" onclick="toggleCriteriaCheck(this)">
-                                        <div class="proof-criteria-check"><i class="bi bi-check-lg"></i></div>
-                                        <div style="font-size: 12px; line-height: 1.35; color: #0F172A;">
-                                            Ảnh minh chứng rõ ràng, có bối cảnh tại sự kiện
-                                        </div>
-                                    </div>
-                                    <!-- Tiêu chí 4 -->
-                                    <div class="proof-criteria-item" onclick="toggleCriteriaCheck(this)">
-                                        <div class="proof-criteria-check"><i class="bi bi-check-lg" style="display:none;"></i></div>
-                                        <div class="d-flex align-items-center gap-1" style="font-size: 12px; line-height: 1.35; color: #334155;">
-                                            <span>Đảm bảo tác phong làm việc, phối hợp với BTC</span>
-                                            <i class="bi bi-info-circle text-muted" style="font-size: 11px;" title="Tuân thủ quy tắc ứng xử và trang phục"></i>
-                                        </div>
-                                    </div>
-                                </div>
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="fw-semibold text-dark" id="vfCriteriaHeading" style="font-size: 13px;">Tiêu chí nghiệm thu</span>
+                                <span class="text-muted" style="font-size: 11px;"><span class="text-danger">*</span> Bắt buộc khi duyệt</span>
                             </div>
-
-                            <!-- Card 2: Quyết định nghiệm thu -->
-                            <div class="proof-modal-card p-3">
-                                <div class="d-flex align-items-center gap-2 mb-2">
-                                    <i class="bi bi-shield-check text-primary" style="font-size: 14.5px;"></i>
-                                    <strong class="text-dark" style="font-size: 13px;">Quyết định nghiệm thu</strong>
-                                </div>
-
-                                <!-- Option 1: Duyệt nghiệm thu -->
-                                <div class="proof-decision-box is-selected" id="vfOptApprove" onclick="selectProofDecision('approve')">
-                                    <div class="proof-radio-circle"></div>
-                                    <div>
-                                        <strong class="d-block text-dark" style="font-size: 12.5px;">Duyệt nghiệm thu</strong>
-                                        <span class="text-muted" style="font-size: 11px;">Minh chứng đáp ứng đầy đủ tiêu chí.</span>
-                                    </div>
-                                </div>
-
-                                <!-- Option 2: Yêu cầu bổ sung -->
-                                <div class="proof-decision-box" id="vfOptRequestMore" onclick="selectProofDecision('request_more')">
-                                    <div class="proof-radio-circle"></div>
-                                    <div>
-                                        <strong class="d-block text-dark" style="font-size: 12.5px;">Yêu cầu bổ sung</strong>
-                                        <span class="text-muted" style="font-size: 11px;">Minh chứng chưa đủ, cần CTV bổ sung thêm.</span>
-                                    </div>
-                                </div>
-
-                                <!-- Textarea Lý do / Ghi chú -->
-                                <div class="mt-2">
-                                    <label class="form-label mb-1 text-dark fw-semibold" style="font-size: 11.5px;">
-                                        Lý do / Ghi chú <span class="text-danger" id="vfNoteAsterisk" style="display:none;">*</span>
-                                    </label>
-                                    <textarea class="form-control" id="vfDecisionNote" rows="2" placeholder="Nhập ghi chú cho CTV (nếu có)..." maxlength="500" oninput="updateDecisionNoteCounter()" style="font-size: 11.5px; border-radius: 8px; resize: none;"></textarea>
-                                    <div class="text-end text-muted mt-1" style="font-size: 10.5px;">
-                                        <span id="vfNoteCharCount">0</span> / 500
-                                    </div>
-                                </div>
+                            <div class="d-flex flex-column gap-1" id="vfCriteriaList">
+                                <!-- Render động theo job thực tế qua JS -->
                             </div>
                         </div>
 
-                        <!-- Footer Actions -->
-                        <div class="d-flex align-items-center justify-content-end gap-2 mt-3 pt-1">
-                            <button type="button" class="btn btn-sm btn-link text-muted fw-semibold text-decoration-none px-3 py-1.5" data-bs-dismiss="modal" style="font-size: 12.5px;">
-                                Hủy
-                            </button>
-                            <button type="button" class="btn btn-sm btn-primary px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5" id="vfConfirmBtn" onclick="confirmFacilityProofVerification()" style="background: #2563EB; border-color: #2563EB; border-radius: 8px; font-size: 12.5px;">
-                                <i class="bi bi-check-lg"></i>
-                                <span>Xác nhận</span>
-                            </button>
+                        <!-- Quyết định nghiệm thu (Tách rõ Duyệt và Yêu cầu bổ sung) -->
+                        <div class="pt-2.5 border-top" style="border-color: var(--fpt-slate-border) !important;">
+                            <div class="fw-semibold text-dark mb-2" style="font-size: 13px;">Quyết định nghiệm thu</div>
+
+                            <div class="d-flex gap-2 mb-2.5">
+                                <button type="button" class="proof-decision-btn active-approve" id="vfOptApprove" onclick="selectProofDecision('approve')">
+                                    <i class="bi bi-check-circle-fill"></i>
+                                    <span>Duyệt nghiệm thu</span>
+                                </button>
+                                <button type="button" class="proof-decision-btn" id="vfOptRequestMore" onclick="selectProofDecision('request_more')">
+                                    <i class="bi bi-arrow-repeat"></i>
+                                    <span>Yêu cầu bổ sung</span>
+                                </button>
+                            </div>
+
+                            <div>
+                                <label class="form-label mb-1 text-dark fw-semibold" for="vfDecisionNote" style="font-size: 12px;">
+                                    Lý do / Ghi chú <span class="text-danger" id="vfNoteAsterisk" style="display:none;">*</span>
+                                </label>
+                                <textarea class="form-control" id="vfDecisionNote" rows="2" placeholder="Nhập ghi chú cho CTV (nếu có)..." maxlength="500" oninput="updateDecisionNoteCounter()" style="font-size: 12px; resize: none;"></textarea>
+                                <div class="d-flex justify-content-between align-items-center mt-1" style="font-size: 11px;">
+                                    <span class="text-danger d-none" id="vfNoteError">Vui lòng nhập lý do yêu cầu bổ sung.</span>
+                                    <span class="text-muted ms-auto"><span id="vfNoteCharCount">0</span> / 500</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
+                </div>
+            </div>
+
+            <!-- Fixed Modal Footer -->
+            <div class="modal-footer px-4 py-2.5 d-flex align-items-center justify-content-between">
+                <span class="text-muted" style="font-size: 12px;" id="vfFooterHint">Kiểm tra đủ tiêu chí bắt buộc trước khi duyệt.</span>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-sm btn-light border px-3 py-1.5 fw-medium" data-bs-dismiss="modal" style="font-size: 12.5px; border-radius: 8px;">
+                        Hủy
+                    </button>
+                    <button type="button" class="btn btn-sm btn-studio-obsidian px-3.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5" id="vfConfirmBtn" onclick="confirmFacilityProofVerification()" style="height: 34px; font-size: 12.5px;">
+                        <i class="bi bi-check-lg"></i>
+                        <span>Xác nhận duyệt</span>
+                    </button>
                 </div>
             </div>
 
@@ -461,15 +387,17 @@
 <div class="modal fade" id="submitProofModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg" style="border-radius:22px; overflow:hidden;">
-            <div class="modal-header text-white" style="background:var(--ux-accent); padding:18px 24px;">
-                <div class="d-flex align-items-center gap-2">
-                    <i class="bi bi-patch-check-fill fs-5" id="submitProofModalIcon"></i>
+            <div class="modal-header bg-white border-bottom" style="border-color: #F1F5F9 !important; padding: 18px 24px;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center justify-content-center flex-shrink-0" style="width: 44px; height: 44px; border-radius: 12px; background: #FFF1EB; color: #EA580C;">
+                        <i class="bi bi-patch-check fs-5" id="submitProofModalIcon"></i>
+                    </div>
                     <div>
-                        <h6 class="modal-title fw-bold mb-0" id="submitProofModalTitle">Nộp Minh Chứng Nghiệm Thu Sau Sự Kiện</h6>
-                        <small class="text-white-50" id="submitProofShiftInfo">Ca trực sự kiện</small>
+                        <h6 class="modal-title fw-bold mb-0 text-dark" id="submitProofModalTitle" style="font-size: 16.5px;">Nộp Minh Chứng Nghiệm Thu Sau Sự Kiện</h6>
+                        <div class="text-muted" style="font-size: 12.5px;" id="submitProofShiftInfo">Ca trực sự kiện</div>
                     </div>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn-close m-0 p-2 rounded-3" data-bs-dismiss="modal" aria-label="Close" style="background-color: #F8FAFC; border: 1px solid #E5E7EB; width: 32px; height: 32px; background-size: 11px;"></button>
             </div>
             <form id="submitProofForm" onsubmit="handleProofSubmit(event)">
                 <input type="hidden" name="assignment_id" id="submitProofAssignmentId" value="">

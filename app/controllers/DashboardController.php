@@ -790,17 +790,18 @@ class DashboardController extends BaseController
         }
 
         $userId = (int)($this->currentUser['id'] ?? 0);
-        $roleName = $this->currentUser['role_name'] ?? '';
-        $roleId = (int)($this->currentUser['role_id'] ?? 0);
-        
-        // CHỈ CTV (Sinh viên, Media, CTV) mới có hồ sơ định danh nhận thù lao (VNeID, CCCD, STK)
-        // Các role khác (Admin, Giảng viên, Hành chính, Kế toán...) bỏ hết các trường này
-        $isCtv = in_array($roleId, [4, 6], true) || in_array($roleName, ['Student', 'Media', 'CTV', 'Sinh viên'], true);
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+
+        // CHỈ tài khoản có nghiệp vụ CTV / nhận thù lao mới cập nhật hồ sơ định danh (VNeID, CCCD, STK)
+        $isCtv = !empty($perms['canSubmitProof']) || !empty($perms['canViewMyProfile']) || !empty($perms['canViewMyShifts']);
 
         $fullName = trim($_POST['full_name'] ?? '');
         $phone = trim($_POST['phone'] ?? '');
         $skills = trim($_POST['skills'] ?? '');
+        $department = trim($_POST['department'] ?? ($this->currentUser['department'] ?? ''));
+        $currentPassword = $_POST['current_password'] ?? '';
         $newPassword = $_POST['new_password'] ?? '';
+        $confirmPassword = $_POST['confirm_password'] ?? '';
 
         if (empty($fullName)) {
             $this->json(['success' => false, 'message' => 'Họ và tên không được để trống'], 422);
@@ -813,10 +814,11 @@ class DashboardController extends BaseController
             ':id' => $userId,
             ':full_name' => $fullName,
             ':phone' => $phone,
-            ':skills' => $skills
+            ':skills' => $skills,
+            ':department' => $department
         ];
 
-        $setSql = "full_name = :full_name, phone = :phone, skills = :skills";
+        $setSql = "full_name = :full_name, phone = :phone, skills = :skills, department = :department";
 
         // CHỈ CTV (Sinh viên, Media) mới cập nhật CCCD, ngân hàng, STK, VNeID
         if ($isCtv) {
@@ -834,9 +836,24 @@ class DashboardController extends BaseController
             $params[':vneid_image_url'] = $vneidImageUrl;
         }
 
-        if (!empty($newPassword)) {
+        if (!empty($newPassword) || !empty($confirmPassword)) {
+            if (empty($currentPassword)) {
+                $this->json(['success' => false, 'message' => 'Vui lòng nhập mật khẩu hiện tại để xác minh'], 422);
+                return;
+            }
+            $stmtAuth = $db->prepare("SELECT password_hash FROM users WHERE id = :id");
+            $stmtAuth->execute([':id' => $userId]);
+            $authRow = $stmtAuth->fetch(PDO::FETCH_ASSOC);
+            if (!$authRow || empty($authRow['password_hash']) || !password_verify($currentPassword, $authRow['password_hash'])) {
+                $this->json(['success' => false, 'message' => 'Mật khẩu hiện tại không chính xác'], 422);
+                return;
+            }
             if (strlen($newPassword) < 6) {
                 $this->json(['success' => false, 'message' => 'Mật khẩu mới phải từ 6 ký tự trở lên'], 422);
+                return;
+            }
+            if ($newPassword !== $confirmPassword) {
+                $this->json(['success' => false, 'message' => 'Xác nhận mật khẩu mới không khớp'], 422);
                 return;
             }
             $setSql .= ", password_hash = :password_hash";
@@ -1255,6 +1272,93 @@ class DashboardController extends BaseController
         } catch (\Throwable $e) {
             $this->json(['success' => false, 'message' => 'Lỗi khi xóa sự kiện: ' . $e->getMessage()], 500);
         }
+    }
+
+    /**
+     * API Cập nhật thông tin Ca Trực (từ Drawer Chi tiết)
+     */
+    public function updateShift(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Phương thức không được hỗ trợ.'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        if (!$this->currentUser) {
+            $this->json(['success' => false, 'message' => 'Vui lòng đăng nhập để thực hiện.'], 401);
+            return;
+        }
+
+        $permissions = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($permissions['canCreateShift'])) {
+            $this->json(['success' => false, 'message' => 'Bạn không có quyền chỉnh sửa ca trực.'], 403);
+            return;
+        }
+
+        $shiftId = (int)($_POST['shift_id'] ?? 0);
+        $name = trim($_POST['name'] ?? '');
+        $startTime = str_replace('T', ' ', trim($_POST['start_time'] ?? ''));
+        $endTime = str_replace('T', ' ', trim($_POST['end_time'] ?? ''));
+        $shiftTypeInput = strtoupper(trim($_POST['shift_type'] ?? 'FACILITY'));
+        $shiftType = in_array($shiftTypeInput, ['MEDIA', 'FACILITY', 'NONE'], true) ? $shiftTypeInput : 'FACILITY';
+        $targetQty = max(0, (int)($_POST['target_qty'] ?? 4));
+        $remunerationAmount = max(0, (int)($_POST['remuneration_amount'] ?? 150000));
+        $points = max(0, (int)($_POST['points'] ?? 10));
+        $skillRequired = trim($_POST['skill_required'] ?? '');
+
+        if ($shiftType === 'NONE') {
+            $targetQty = 0;
+            $remunerationAmount = 0;
+        }
+
+        if ($shiftId <= 0 || $name === '' || $startTime === '' || $endTime === '') {
+            $this->json(['success' => false, 'message' => 'Vui lòng nhập đầy đủ tên ca và thời gian hợp lệ.'], 400);
+            return;
+        }
+
+        if (strlen($startTime) === 16) $startTime .= ':00';
+        if (strlen($endTime) === 16) $endTime .= ':00';
+
+        $db = Database::getInstance()->getConnection();
+        $stmt = $db->prepare("UPDATE shifts SET name = :name, shift_type = :shift_type, start_time = :start_time, end_time = :end_time, target_qty = :target_qty, remuneration_amount = :remuneration_amount, points = :points, skill_required = :skill_required WHERE id = :id");
+        $stmt->execute([
+            ':name' => $name,
+            ':shift_type' => $shiftType,
+            ':start_time' => $startTime,
+            ':end_time' => $endTime,
+            ':target_qty' => $targetQty,
+            ':remuneration_amount' => $remunerationAmount,
+            ':points' => $points,
+            ':skill_required' => $skillRequired,
+            ':id' => $shiftId,
+        ]);
+
+        AuditLog::record(
+            (int)$this->currentUser['id'],
+            'UPDATE_SHIFT',
+            'shifts',
+            $shiftId,
+            "Cập nhật thông tin ca trực: {$name}"
+        );
+
+        $this->json([
+            'success' => true,
+            'message' => 'Đã cập nhật thông tin ca trực thành công!',
+            'shift' => [
+                'id' => $shiftId,
+                'name' => $name,
+                'shift_type' => $shiftType,
+                'start_time' => $startTime,
+                'end_time' => $endTime,
+                'target_qty' => $targetQty,
+                'quota' => $targetQty,
+                'remuneration_amount' => $remunerationAmount,
+                'points' => $points,
+                'skill_required' => $skillRequired,
+            ],
+        ]);
     }
 
     /**

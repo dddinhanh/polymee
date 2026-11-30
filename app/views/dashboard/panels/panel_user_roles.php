@@ -4,19 +4,6 @@
             <?php if (!empty($perms['canManageRoles'])): ?>
             <section id="panelUserRoles" style="display:none !important;" class="spa-panel fade-in-up">
                 <div class="saas-card flex-1 overflow-hidden d-flex flex-column h-100">
-                    <!-- 1. Toolbar: Tiêu đề & Bộ lọc tìm kiếm nhanh -->
-                    <div class="saas-card-header flex-shrink-0 d-flex flex-wrap align-items-center justify-content-between gap-3 p-3 border-bottom">
-                        <div>
-                            <h3 class="fw-bold mb-0 text-dark" style="font-size: 16px;">Tài Khoản & Phân Quyền Hệ Thống</h3>
-                            <small class="text-muted">Quản trị danh sách người dùng, chuyển đổi vai trò và kiểm soát trạng thái truy cập</small>
-                        </div>
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="badge bg-light text-dark border px-3 py-1.5 rounded-pill font-monospace">
-                                Tổng cộng: <?= count($allUsers) ?> tài khoản
-                            </span>
-                        </div>
-                    </div>
-
                     <div class="p-3 border-bottom bg-light flex-shrink-0 d-flex flex-wrap gap-2 align-items-center">
                         <div class="flex-grow-1" style="min-width: 220px;">
                             <input type="text" id="userRolesSearchInput" class="form-control form-control-sm" placeholder="Tìm theo tên, mã sinh viên, email..." oninput="filterUserRolesTable()">
@@ -29,6 +16,9 @@
                             <option value="Student">Student (CTV Hậu cần)</option>
                             <option value="Media">Media (CTV Truyền thông)</option>
                         </select>
+                        <span class="badge bg-white text-dark border px-2.5 py-1.5 rounded-pill font-monospace">
+                            <?= count($allUsers) ?> tài khoản
+                        </span>
                     </div>
 
                     <!-- 2. Bảng Dữ Liệu Sạch (Minimal Table Standards: 14px, row 56-72px, click opens Drawer) -->
@@ -60,7 +50,7 @@
                                 <tr onclick="openUserDrawer(<?= $u['id'] ?>)">
                                     <td class="ps-3">
                                         <div class="d-flex align-items-center gap-2.5">
-                                            <div class="rounded-circle text-white fw-bold d-flex align-items-center justify-content-center flex-shrink-0 shadow-2xs" style="width: 36px; height: 36px; background: #2563EB; font-size: 13.5px;">
+                                            <div class="rounded-circle fw-bold d-flex align-items-center justify-content-center flex-shrink-0" style="width: 36px; height: 36px; background: #F4F4F5; color: #1D1D1F; border: 1px solid rgba(17,17,17,0.08); font-size: 13.5px;">
                                                 <?= htmlspecialchars($uInitial) ?>
                                             </div>
                                             <div class="overflow-hidden">
@@ -95,7 +85,7 @@
                                         <?php endif; ?>
                                     </td>
                                     <td class="pe-3 text-end">
-                                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="event.stopPropagation(); openUserDrawer(<?= $u['id'] ?>)">
+                                        <button type="button" class="btn-row-action" onclick="event.stopPropagation(); openUserDrawer(<?= $u['id'] ?>)">
                                             Chi Tiết & Đổi Quyền
                                         </button>
                                     </td>

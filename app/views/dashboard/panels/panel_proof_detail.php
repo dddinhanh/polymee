@@ -21,7 +21,7 @@
                             </div>
                             <div>
                                 <h6 class="fw-bold mb-0 text-dark" style="font-size: 14.5px;" id="proofAdminCtvName">Hoàng Minh Luân</h6>
-                                <span class="badge rounded-pill mt-0.5" style="background: #EFF6FF; color: #2563EB; font-size: 11px; padding: 2px 8px; font-weight: 600;">Hậu cần</span>
+                                <span class="badge rounded-pill mt-0.5" style="background: #F4F4F5; color: #52525B; font-size: 11px; padding: 2px 8px; font-weight: 600;">Hậu cần</span>
                             </div>
                         </div>
 
@@ -158,7 +158,7 @@
                                         <button type="button" class="btn btn-link text-muted p-0 text-decoration-none" onclick="navigateToPage('submissions')" style="font-size: 13px;">Hủy</button>
                                         <div class="d-flex align-items-center gap-2">
                                             <button type="button" class="btn btn-sm btn-light border rounded-pill px-3 py-1.5 fw-medium" onclick="saveAdminDraft()" style="font-size: 12.5px;">Lưu nháp</button>
-                                            <button type="button" class="btn btn-sm btn-primary rounded-pill px-3.5 py-1.5 fw-bold" onclick="submitAdminDecision()" style="background: #2563EB; font-size: 12.5px;">Xác nhận</button>
+                                            <button type="button" class="btn btn-sm btn-studio-obsidian rounded-pill px-3.5 py-1.5 fw-semibold" onclick="submitAdminDecision()" style="height: 32px; font-size: 12.5px;">Xác nhận</button>
                                         </div>
                                     </div>
                                 </div>

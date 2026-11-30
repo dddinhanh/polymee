@@ -64,7 +64,7 @@ $endTime = date('H:i', strtotime($event['end_time']));
                 <!-- Description & Details -->
                 <div class="p-6 sm:p-8 space-y-6">
                     <div>
-                        <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-tight mb-3">
+                        <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 leading-tight mb-3">
                             <?= htmlspecialchars($event['title']) ?>
                         </h1>
                         <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500 pb-4 border-b border-slate-100">
@@ -99,7 +99,7 @@ $endTime = date('H:i', strtotime($event['end_time']));
             <div id="shiftsContainer" class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-6">
                 <div class="flex items-center justify-between pb-4 border-b border-slate-100">
                     <div>
-                        <h2 class="text-xl font-extrabold text-slate-900 tracking-tight">Phân Rã Các Ca Trực (Shifts)</h2>
+                        <h2 class="text-xl font-bold text-slate-900 tracking-tight">Phân Rã Các Ca Trực (Shifts)</h2>
                         <p class="text-xs text-slate-500 mt-0.5">Chọn ca trực phù hợp với thời gian biểu của bạn để tham gia hỗ trợ</p>
                     </div>
                     <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-orange-100 text-orange-700">
@@ -207,7 +207,7 @@ $endTime = date('H:i', strtotime($event['end_time']));
                         <?= mb_substr($currentUser['full_name'] ?? 'S', 0, 1) ?>
                     </div>
                     <div>
-                        <div class="font-extrabold text-slate-900 text-sm"><?= htmlspecialchars($currentUser['full_name'] ?? 'Sinh viên') ?></div>
+                        <div class="font-bold text-slate-900 text-sm"><?= htmlspecialchars($currentUser['full_name'] ?? 'Sinh viên') ?></div>
                         <div class="text-xs text-slate-500"><?= htmlspecialchars($currentUser['student_code'] ?? 'N/A') ?> • <?= htmlspecialchars($currentUser['role_name'] ?? 'Student') ?></div>
                     </div>
                 </div>

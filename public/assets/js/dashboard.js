@@ -278,6 +278,13 @@ function navigateToPage(pageName) {
 
     activePage = pageName;
 
+    // Chỉ hiển thị cụm Tạo lịch / Trợ lý AI / Thông báo ở trang Dashboard (calendar / overview-report)
+    const topbarActions = document.getElementById('topbarActionCluster');
+    if (topbarActions) {
+        const isDashboardPage = (pageName === 'calendar' || pageName === 'overview-report');
+        topbarActions.style.setProperty('display', isDashboardPage ? 'flex' : 'none', 'important');
+    }
+
     // Tự động cuộn workspace lên đầu khi chuyển tab
     const wsEl = document.querySelector('.main-workspace');
     if (wsEl) wsEl.scrollTop = 0;
@@ -507,63 +514,127 @@ function openShiftDrawer(shiftId) {
     const s = (typeof rawShifts !== 'undefined') ? rawShifts.find(item => parseInt(item.id) === parseInt(shiftId)) : null;
     if (!s) return;
 
-    const isRegistered = !empty(s.is_registered_by_me);
-    const quota = parseInt(s.quota || 4);
-    const assigned = parseInt(s.quota_assigned || 2);
+    const isRegistered = Boolean(s.is_registered_by_me);
+    const canManage = Boolean(window.POLYMEE_CAN_MANAGE_SHIFTS);
+    const quota = parseInt(s.quota ?? s.target_qty ?? 4);
+    const assigned = parseInt(s.quota_assigned ?? 0);
     const isMedia = s.shift_type === 'MEDIA';
+    const typeLabel = s.shift_type === 'NONE' ? 'Không cần CTV' : (isMedia ? 'Media / Truyền thông' : 'Hậu cần / Kỹ thuật');
+    const startIso = (s.start_time || '').replace(' ', 'T').substring(0, 16);
+    const endIso = (s.end_time || '').replace(' ', 'T').substring(0, 16);
 
     const bodyHtml = `
-        <div class="mb-3">
-            <div class="d-flex align-items-center gap-2 mb-2">
-                <span class="badge rounded-pill ${isMedia ? 'bg-warning-subtle text-warning border border-warning-subtle' : 'bg-primary-subtle text-primary border border-primary-subtle'} px-2.5 py-1">
-                    ${isMedia ? 'CTV Truyền Thông (Media)' : 'CTV Hậu Cần / Kỹ Thuật'}
-                </span>
-                <span class="badge rounded-pill bg-light text-dark border px-2.5 py-1 font-monospace">
-                    ${assigned}/${quota} Đã tuyển
-                </span>
+        <div id="shiftDrawerViewMode">
+            <div class="mb-3">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="badge rounded-pill ${isMedia ? 'bg-warning-subtle text-warning border border-warning-subtle' : 'bg-light text-dark border'} px-2.5 py-1">
+                        ${typeLabel}
+                    </span>
+                    <span class="badge rounded-pill bg-light text-dark border px-2.5 py-1 font-monospace">
+                        ${assigned}/${quota} Đã tuyển
+                    </span>
+                </div>
+                <h4 class="fw-bold text-dark mb-1">${s.name}</h4>
+                <div class="text-muted small">${s.event_title || 'Sự kiện FPT Polytechnic'}</div>
             </div>
-            <h4 class="fw-bold text-dark mb-1">${s.name}</h4>
-            <div class="text-muted small">${s.event_title || 'Sự kiện FPT Polytechnic'}</div>
+
+            <div class="saas-kv-grid mb-3">
+                <div class="saas-kv-item">
+                    <span class="saas-kv-label">Thời Gian Trực</span>
+                    <span class="saas-kv-val font-monospace">${(s.start_time || '').substring(11, 16)} - ${(s.end_time || '').substring(11, 16)}</span>
+                </div>
+                <div class="saas-kv-item">
+                    <span class="saas-kv-label">Ngày Tổ Chức</span>
+                    <span class="saas-kv-val font-monospace">${(s.start_time || '').substring(0, 10)}</span>
+                </div>
+                <div class="saas-kv-item">
+                    <span class="saas-kv-label">Địa Điểm / Phòng</span>
+                    <span class="saas-kv-val">${s.location_name || 'Hội trường Trịnh Văn Bô'}</span>
+                </div>
+                <div class="saas-kv-item">
+                    <span class="saas-kv-label">Mức Thù Lao</span>
+                    <span class="saas-kv-val text-success font-monospace">${parseInt(s.remuneration_amount || 0).toLocaleString('vi-VN')} đ</span>
+                </div>
+                <div class="saas-kv-item">
+                    <span class="saas-kv-label">Điểm Tích Lũy</span>
+                    <span class="saas-kv-val text-dark">+${s.points || 10} Điểm uy tín</span>
+                </div>
+                <div class="saas-kv-item">
+                    <span class="saas-kv-label">Yêu Cầu Minh Chứng</span>
+                    <span class="saas-kv-val" style="font-size:12px;">${isMedia ? 'Drive folder + logo FPT' : 'Ảnh hiện trường tại ca'}</span>
+                </div>
+            </div>
+
+            <div class="p-3 border rounded-3 bg-light mb-2">
+                <strong class="text-dark d-block mb-1" style="font-size:12.5px;">Mô Tả & Yêu Cầu Nhiệm Vụ</strong>
+                <p class="text-muted small mb-0">${s.skill_required || s.notes || 'Hỗ trợ ban tổ chức vận hành và điều phối theo phân công ca trực.'}</p>
+            </div>
         </div>
 
-        <div class="saas-kv-grid mb-3">
-            <div class="saas-kv-item">
-                <span class="saas-kv-label">Thời Gian Trực</span>
-                <span class="saas-kv-val font-monospace">${s.start_time.substring(11, 16)} - ${s.end_time.substring(11, 16)}</span>
+        ${canManage ? `
+        <form id="shiftDrawerEditForm" style="display:none;" onsubmit="saveShiftFromDrawer(event, ${s.id})">
+            <div class="d-flex flex-column gap-2.5">
+                <div>
+                    <label class="form-label small fw-semibold mb-1">Tên ca trực <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="editShiftName" value="${String(s.name || '').replace(/"/g, '&quot;')}" required>
+                </div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold mb-1">Loại hình</label>
+                        <select class="form-select" id="editShiftType">
+                            <option value="FACILITY" ${s.shift_type === 'FACILITY' ? 'selected' : ''}>Hậu cần / Kỹ thuật</option>
+                            <option value="MEDIA" ${s.shift_type === 'MEDIA' ? 'selected' : ''}>Media / Truyền thông</option>
+                            <option value="NONE" ${s.shift_type === 'NONE' ? 'selected' : ''}>Không cần CTV</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold mb-1">Chỉ tiêu CTV</label>
+                        <input type="number" class="form-control" id="editShiftQty" min="0" max="100" value="${quota}">
+                    </div>
+                </div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold mb-1">Bắt đầu <span class="text-danger">*</span></label>
+                        <input type="datetime-local" class="form-control" id="editShiftStart" value="${startIso}" required>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold mb-1">Kết thúc <span class="text-danger">*</span></label>
+                        <input type="datetime-local" class="form-control" id="editShiftEnd" value="${endIso}" required>
+                    </div>
+                </div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold mb-1">Thù lao (VNĐ)</label>
+                        <input type="number" class="form-control" id="editShiftRemun" min="0" step="10000" value="${parseInt(s.remuneration_amount || 0)}">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold mb-1">Điểm uy tín</label>
+                        <input type="number" class="form-control" id="editShiftPoints" min="0" max="100" value="${parseInt(s.points || 10)}">
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label small fw-semibold mb-1">Yêu cầu kỹ năng / Ghi chú</label>
+                    <textarea class="form-control" id="editShiftSkill" rows="2">${String(s.skill_required || s.notes || '')}</textarea>
+                </div>
             </div>
-            <div class="saas-kv-item">
-                <span class="saas-kv-label">Ngày Tổ Chức</span>
-                <span class="saas-kv-val font-monospace">${s.start_time.substring(0, 10)}</span>
-            </div>
-            <div class="saas-kv-item">
-                <span class="saas-kv-label">Địa Điểm / Phòng</span>
-                <span class="saas-kv-val">${s.location_name || 'Hội trường Trịnh Văn Bô'}</span>
-            </div>
-            <div class="saas-kv-item">
-                <span class="saas-kv-label">Mức Thù Lao</span>
-                <span class="saas-kv-val text-success font-monospace">${parseInt(s.remuneration_amount || 150000).toLocaleString('vi-VN')} đ</span>
-            </div>
-            <div class="saas-kv-item">
-                <span class="saas-kv-label">Điểm Tích Lũy</span>
-                <span class="saas-kv-val text-primary">+${s.points || 10} Điểm uy tín</span>
-            </div>
-            <div class="saas-kv-item">
-                <span class="saas-kv-label">Yêu Cầu Minh Chứng</span>
-                <span class="saas-kv-val" style="font-size:12px;">${isMedia ? 'Drive folder > 50 ảnh + logo' : 'Ảnh có mặt áo cam tại ca'}</span>
-            </div>
-        </div>
-
-        <div class="saas-card p-3 border bg-light mb-3">
-            <strong class="text-dark d-block mb-1" style="font-size:12.5px;">Mô Tả & Hướng Dẫn Nhiệm Vụ</strong>
-            <p class="text-muted small mb-0">${s.notes || 'Hỗ trợ ban tổ chức tiếp đón đại biểu, điều phối âm thanh ánh sáng và hỗ trợ vận hành trong suốt thời gian diễn ra sự kiện.'}</p>
-        </div>
+        </form>
+        ` : ''}
     `;
 
     let footerHtml = `
-        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="closeSaasDrawer()">Đóng</button>
+        <button type="button" class="btn btn-sm btn-light border rounded-pill px-3" onclick="closeSaasDrawer()">Đóng</button>
     `;
 
-    if (isRegistered) {
+    if (canManage) {
+        footerHtml += `
+            <button type="button" class="btn btn-sm btn-studio-obsidian rounded-pill px-3.5" id="btnToggleShiftEdit" onclick="toggleShiftDrawerEdit(true)">
+                <i class="bi bi-pencil me-1"></i> Chỉnh sửa ca
+            </button>
+            <button type="button" class="btn btn-sm btn-studio-obsidian rounded-pill px-3.5" id="btnSaveShiftEdit" style="display:none;" onclick="saveShiftFromDrawer(null, ${s.id})">
+                <i class="bi bi-check-lg me-1"></i> Lưu thay đổi
+            </button>
+        `;
+    } else if (isRegistered) {
         footerHtml += `
             <button type="button" class="btn btn-sm btn-success rounded-pill px-3" disabled>
                 <i class="bi bi-check-lg me-1"></i> Bạn Đã Đăng Ký Ca Này
@@ -577,13 +648,69 @@ function openShiftDrawer(shiftId) {
         `;
     } else {
         footerHtml += `
-            <button type="button" class="btn btn-sm btn-primary rounded-pill px-4" onclick="confirmRegisterShift(${s.id})">
+            <button type="button" class="btn btn-sm btn-studio-obsidian rounded-pill px-4" onclick="confirmRegisterShift(${s.id})">
                 <i class="bi bi-send-check me-1"></i> Đăng Ký Ca Ngay
             </button>
         `;
     }
 
     openSaasDrawer('Chi Tiết Ca Trực', s.name, bodyHtml, footerHtml);
+}
+
+function toggleShiftDrawerEdit(isEdit) {
+    const viewEl = document.getElementById('shiftDrawerViewMode');
+    const formEl = document.getElementById('shiftDrawerEditForm');
+    const btnEdit = document.getElementById('btnToggleShiftEdit');
+    const btnSave = document.getElementById('btnSaveShiftEdit');
+    if (viewEl) viewEl.style.display = isEdit ? 'none' : 'block';
+    if (formEl) formEl.style.display = isEdit ? 'block' : 'none';
+    if (btnEdit) btnEdit.style.display = isEdit ? 'none' : 'inline-flex';
+    if (btnSave) btnSave.style.display = isEdit ? 'inline-flex' : 'none';
+}
+
+async function saveShiftFromDrawer(e, shiftId) {
+    if (e) e.preventDefault();
+    const btnSave = document.getElementById('btnSaveShiftEdit');
+    if (btnSave) {
+        btnSave.disabled = true;
+        btnSave.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang lưu...';
+    }
+    try {
+        const fd = new FormData();
+        fd.append('shift_id', shiftId);
+        fd.append('name', document.getElementById('editShiftName')?.value || '');
+        fd.append('shift_type', document.getElementById('editShiftType')?.value || 'FACILITY');
+        fd.append('target_qty', document.getElementById('editShiftQty')?.value || '4');
+        fd.append('start_time', document.getElementById('editShiftStart')?.value || '');
+        fd.append('end_time', document.getElementById('editShiftEnd')?.value || '');
+        fd.append('remuneration_amount', document.getElementById('editShiftRemun')?.value || '150000');
+        fd.append('points', document.getElementById('editShiftPoints')?.value || '10');
+        fd.append('skill_required', document.getElementById('editShiftSkill')?.value || '');
+
+        const res = await fetch('/dashboard/updateShift', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (data.success) {
+            const idx = rawShifts.findIndex(item => parseInt(item.id) === parseInt(shiftId));
+            if (idx !== -1 && data.shift) {
+                rawShifts[idx] = { ...rawShifts[idx], ...data.shift };
+            }
+            showToast(data.message || 'Đã cập nhật ca trực!', 'success');
+            openShiftDrawer(shiftId);
+            setTimeout(() => window.location.reload(), 650);
+        } else {
+            showToast(data.message || 'Không thể cập nhật ca trực.', 'danger');
+            if (btnSave) {
+                btnSave.disabled = false;
+                btnSave.innerHTML = '<i class="bi bi-check-lg me-1"></i> Lưu thay đổi';
+            }
+        }
+    } catch (err) {
+        showToast('Lỗi kết nối khi lưu ca trực.', 'danger');
+        if (btnSave) {
+            btnSave.disabled = false;
+            btnSave.innerHTML = '<i class="bi bi-check-lg me-1"></i> Lưu thay đổi';
+        }
+    }
 }
 
 // 3. Chi tiết Tài Khoản & Phân Quyền Drawer
@@ -758,12 +885,12 @@ function openProofVerificationDrawer(assignmentId) {
     ];
 
     const bodyHtml = `
-        <div class="d-flex flex-column gap-3.5">
+        <div class="d-flex flex-column" style="gap: 18px;">
             <!-- Thẻ hồ sơ CTV & Ca trực -->
-            <div class="p-3 bg-white" style="border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 12px;">
+            <div class="p-3 bg-white" style="border: 1px solid rgba(17, 17, 17, 0.08); border-radius: 12px;">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <div class="d-flex align-items-center gap-2.5">
-                        <div class="rounded-circle d-flex align-items-center justify-content-center text-dark fw-bold" style="width: 38px; height: 38px; background: #FAFAFC; border: 1px solid rgba(15, 23, 42, 0.1); font-size: 14px;">
+                        <div class="rounded-circle d-flex align-items-center justify-content-center text-dark fw-bold" style="width: 38px; height: 38px; background: #F4F4F5; border: 1px solid rgba(17, 17, 17, 0.08); font-size: 14px;">
                             ${(a.full_name || 'H').charAt(0).toUpperCase()}
                         </div>
                         <div>
@@ -812,113 +939,102 @@ function openProofVerificationDrawer(assignmentId) {
                 </div>
 
                 ${isMedia ? `
-                    <div class="p-3 bg-white mb-2" style="border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 12px;">
+                    <div class="p-3 bg-white mb-2" style="border: 1px solid rgba(17, 17, 17, 0.07); border-radius: 12px;">
                         <div class="d-flex align-items-center justify-content-between">
                             <div class="d-flex align-items-center gap-2.5">
-                                <i class="fa-brands fa-google-drive text-primary" style="font-size: 26px;"></i>
+                                <i class="fa-brands fa-google-drive text-dark" style="font-size: 22px;"></i>
                                 <div>
-                                    <div class="fw-semibold text-dark" style="font-size: 13px;">Thư mục Google Drive Media Sự Kiện</div>
+                                    <div class="fw-semibold text-dark" style="font-size: 13px;">Thư mục Google Drive Media</div>
                                     <div class="text-muted" style="font-size: 11.5px;">Đã kiểm tra gắn Logo FPT và chỉnh tone màu</div>
                                 </div>
                             </div>
                             <span class="badge bg-success-subtle text-success" style="font-size: 11px; border: 1px solid rgba(22, 163, 74, 0.2);">
-                                <i class="bi bi-check-circle me-1"></i>Đạt chuẩn Media
+                                <i class="bi bi-check-circle me-1"></i>Đạt chuẩn
                             </span>
                         </div>
                     </div>
                 ` : `
-                    <div class="drawer-proof-grid mb-2">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <span class="text-muted fw-medium" style="font-size: 12px;">Ảnh hiện trường (${sampleProofImages.length})</span>
+                        <button type="button" class="btn btn-sm btn-light border px-2 py-1" id="drawerGalleryToggleBtn" onclick="toggleDrawerProofGallery()" style="font-size: 11.5px; border-radius: 7px;">Xem tất cả (${sampleProofImages.length})</button>
+                    </div>
+                    <div class="drawer-proof-grid is-compact mb-3" id="drawerProofGrid">
                         ${sampleProofImages.map(imgUrl => `
                             <img src="${imgUrl}" alt="Minh chứng" class="drawer-proof-img" onclick="window.open('${imgUrl}', '_blank')" title="Bấm để xem ảnh phóng to">
                         `).join('')}
                     </div>
                 `}
 
-                <div class="p-2.5 text-muted" style="font-size: 12px; line-height: 1.45; background: #FAFAFC; border: 1px solid rgba(15, 23, 42, 0.07); border-radius: 10px;">
-                    <strong class="text-dark d-block mb-1">Mô tả công việc từ CTV:</strong>
-                    ${a.proof_note || 'Hỗ trợ lắp đặt, vận hành hệ thống âm thanh và trình chiếu cho chương trình. Có mặt từ 12:30, kiểm tra thiết bị, điều chỉnh âm lượng trong suốt thời gian diễn ra sự kiện và thu dọn sau chương trình.'}
-                </div>
-            </div>
-
-            <!-- Tiêu chí nghiệm thu (Checklist) -->
-            <div>
-                <h6 class="fw-bold text-dark mb-2" style="font-size: 13.5px;">
-                    <i class="bi bi-check2-square me-1 text-primary"></i> Tiêu chí nghiệm thu
-                </h6>
-                <div class="d-flex flex-column gap-1.5">
-                    <div class="proof-criterion-row is-checked" onclick="toggleDrawerCriterion(this)">
-                        <div class="proof-criterion-checkbox"><i class="bi bi-check"></i></div>
-                        <div style="font-size: 12.5px; color: #0F172A; line-height: 1.35;">
-                            Có mặt và tham gia đúng thời gian ca trực quy định
-                        </div>
-                    </div>
-                    <div class="proof-criterion-row is-checked" onclick="toggleDrawerCriterion(this)">
-                        <div class="proof-criterion-checkbox"><i class="bi bi-check"></i></div>
-                        <div style="font-size: 12.5px; color: #0F172A; line-height: 1.35;">
-                            Thực hiện đúng nhiệm vụ được phân công (âm thanh, trình chiếu, hậu trường, hỗ trợ sân khấu...)
-                        </div>
-                    </div>
-                    <div class="proof-criterion-row is-checked" onclick="toggleDrawerCriterion(this)">
-                        <div class="proof-criterion-checkbox"><i class="bi bi-check"></i></div>
-                        <div style="font-size: 12.5px; color: #0F172A; line-height: 1.35;">
-                            Ảnh minh chứng rõ ràng, có bối cảnh tại sự kiện
-                        </div>
-                    </div>
-                    <div class="proof-criterion-row is-checked" onclick="toggleDrawerCriterion(this)">
-                        <div class="proof-criterion-checkbox"><i class="bi bi-check"></i></div>
-                        <div style="font-size: 12.5px; color: #0F172A; line-height: 1.35;">
-                            Đảm bảo tác phong làm việc, phối hợp với Ban Tổ Chức
-                        </div>
+                <div class="pt-2 border-top" style="border-color: rgba(17, 17, 17, 0.06) !important;">
+                    <div class="fw-semibold text-muted mb-1" style="font-size: 11.5px;">Mô tả công việc từ CTV</div>
+                    <div class="text-dark" style="font-size: 12.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
+                        ${a.proof_note || 'Hoàn thành nhiệm vụ theo đúng phân công ca trực và bàn giao đầy đủ minh chứng.'}
                     </div>
                 </div>
             </div>
 
-            <!-- Quyết định nghiệm thu -->
+            <!-- Tiêu chí nghiệm thu (Checklist động theo job, không nền xanh) -->
             <div>
-                <h6 class="fw-bold text-dark mb-2" style="font-size: 13.5px;">
-                    <i class="bi bi-shield-check me-1 text-primary"></i> Quyết định nghiệm thu
-                </h6>
-                <div class="d-flex flex-column gap-2 mb-2.5">
-                    <label class="p-2.5 d-flex align-items-center justify-content-between cursor-pointer" id="labelDrawerOptApprove" style="background: #F8FAFC; border: 1px solid rgba(15, 23, 42, 0.24); border-radius: 10px; cursor: pointer;">
-                        <div class="d-flex align-items-center gap-2">
-                            <input type="radio" name="drawerDecisionRadio" value="approve" checked onchange="handleDrawerDecisionChange('approve')" style="accent-color: #0F172A;">
-                            <div>
-                                <strong class="d-block text-dark" style="font-size: 13px;">Duyệt nghiệm thu</strong>
-                                <small class="text-muted" style="font-size: 11.5px;">Minh chứng đáp ứng đầy đủ tiêu chí, đủ điều kiện thanh toán thù lao.</small>
+                <div class="d-flex align-items-center justify-content-between mb-1.5">
+                    <h6 class="fw-bold text-dark mb-0" style="font-size: 13px;">
+                        Tiêu chí nghiệm thu (${inferJobCategory(a.shift_name).label})
+                    </h6>
+                    <span class="text-muted" style="font-size: 11px;"><span class="text-danger">*</span> Bắt buộc</span>
+                </div>
+                <div class="d-flex flex-column" id="drawerCriteriaList">
+                    ${inferJobCategory(a.shift_name).criteria.map(c => `
+                        <div class="proof-criterion-row ${c.checked ? 'is-checked' : ''}" data-required="${c.required ? '1' : '0'}" onclick="toggleDrawerCriterion(this)">
+                            <div class="proof-criterion-checkbox"><i class="bi bi-check"></i></div>
+                            <div class="d-flex align-items-center gap-1.5 flex-1 min-w-0" style="font-size: 12.5px; color: #1D1D1F; line-height: 1.35;">
+                                <span>${c.text}${c.required ? ' <span class="text-danger">*</span>' : ''}</span>
+                                <i class="bi bi-info-circle text-muted flex-shrink-0" style="font-size: 11px;" title="${c.tip}"></i>
                             </div>
                         </div>
-                    </label>
+                    `).join('')}
+                </div>
+            </div>
 
-                    <label class="p-2.5 d-flex align-items-center justify-content-between cursor-pointer" id="labelDrawerOptRequestMore" style="background: #FFFFFF; border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 10px; cursor: pointer;">
-                        <div class="d-flex align-items-center gap-2">
-                            <input type="radio" name="drawerDecisionRadio" value="request_more" onchange="handleDrawerDecisionChange('request_more')" style="accent-color: #0F172A;">
-                            <div>
-                                <strong class="d-block text-dark" style="font-size: 13px;">Yêu cầu bổ sung</strong>
-                                <small class="text-muted" style="font-size: 11.5px;">Minh chứng chưa rõ hoặc chưa đủ, gửi yêu cầu CTV tải lại.</small>
-                            </div>
-                        </div>
-                    </label>
+            <!-- Quyết định nghiệm thu (Tách rõ Duyệt vs Yêu cầu bổ sung) -->
+            <div class="pt-2 border-top" style="border-color: rgba(17, 17, 17, 0.06) !important;">
+                <h6 class="fw-bold text-dark mb-2" style="font-size: 13px;">Quyết định nghiệm thu</h6>
+                <div class="d-flex gap-2 mb-2.5">
+                    <button type="button" class="proof-decision-btn active-approve" id="btnDrawerOptApprove" onclick="handleDrawerDecisionChange('approve')">
+                        <i class="bi bi-check-circle-fill"></i>
+                        <span>Duyệt</span>
+                    </button>
+                    <button type="button" class="proof-decision-btn" id="btnDrawerOptRequestMore" onclick="handleDrawerDecisionChange('request_more')">
+                        <i class="bi bi-arrow-repeat"></i>
+                        <span>Yêu cầu bổ sung</span>
+                    </button>
                 </div>
 
                 <div>
-                    <label class="form-label text-muted fw-semibold mb-1" style="font-size: 12px;">
-                        Ghi chú / Nhận xét cho CTV <span id="drawerAsterisk" style="display: none; color: #DC2626;">*</span>
+                    <label class="form-label text-dark fw-semibold mb-1" for="drawerDecisionNote" style="font-size: 12px;">
+                        Ghi chú / Lý do <span id="drawerAsterisk" style="display: none; color: #DC2626;">*</span>
                     </label>
-                    <textarea class="form-control" id="drawerDecisionNote" rows="2" placeholder="Nhập ghi chú cho CTV (nếu có)..." style="font-size: 12.5px; border: 1px solid rgba(15, 23, 42, 0.12); border-radius: 8px;"></textarea>
+                    <textarea class="form-control" id="drawerDecisionNote" rows="2" placeholder="Nhập ghi chú cho CTV (nếu có)..." style="font-size: 12.5px; resize: none;"></textarea>
                 </div>
             </div>
         </div>
     `;
 
     const footerHtml = `
-        <button type="button" class="btn btn-sm btn-outline-secondary rounded-2 px-3" onclick="closeSaasDrawer()">Hủy</button>
-        <button type="button" class="btn btn-sm btn-primary rounded-2 px-3.5 d-inline-flex align-items-center gap-1.5" id="btnSubmitDrawerDecision" style="background: #2563EB; border-color: #2563EB;" onclick="submitProofVerificationFromDrawer(${a.assignment_id})">
+        <button type="button" class="btn btn-sm btn-light border rounded-2 px-3" onclick="closeSaasDrawer()">Hủy</button>
+        <button type="button" class="btn btn-sm btn-studio-obsidian px-3.5 d-inline-flex align-items-center gap-1.5" id="btnSubmitDrawerDecision" style="height: 34px;" onclick="submitProofVerificationFromDrawer(${a.assignment_id})">
             <i class="bi bi-check-lg"></i>
             <span>Xác nhận duyệt</span>
         </button>
     `;
 
     openSaasDrawer('Kiểm Tra & Duyệt Minh Chứng', `${a.full_name} (${a.student_code})`, bodyHtml, footerHtml);
+}
+
+function toggleDrawerProofGallery() {
+    const grid = document.getElementById('drawerProofGrid');
+    const btn = document.getElementById('drawerGalleryToggleBtn');
+    if (!grid || !btn) return;
+    const isCompact = grid.classList.toggle('is-compact');
+    btn.textContent = isCompact ? `Xem tất cả (${grid.querySelectorAll('.drawer-proof-img').length})` : 'Thu gọn';
 }
 
 function openProofDrawer(assignmentId) {
@@ -931,34 +1047,30 @@ function toggleDrawerCriterion(rowEl) {
 
 function handleDrawerDecisionChange(decision) {
     currentReviewDecision = decision;
-    const optApprove = document.getElementById('labelDrawerOptApprove');
-    const optReq = document.getElementById('labelDrawerOptRequestMore');
+    const optApprove = document.getElementById('btnDrawerOptApprove');
+    const optReq = document.getElementById('btnDrawerOptRequestMore');
     const asterisk = document.getElementById('drawerAsterisk');
     const submitBtn = document.getElementById('btnSubmitDrawerDecision');
     const noteArea = document.getElementById('drawerDecisionNote');
 
     if (decision === 'approve') {
-        if (optApprove) { optApprove.style.background = '#F8FAFC'; optApprove.style.borderColor = 'rgba(15, 23, 42, 0.24)'; }
-        if (optReq) { optReq.style.background = '#FFFFFF'; optReq.style.borderColor = 'rgba(15, 23, 42, 0.08)'; }
+        if (optApprove) optApprove.classList.add('active-approve');
+        if (optReq) optReq.classList.remove('active-request');
         if (asterisk) asterisk.style.display = 'none';
         if (submitBtn) {
-            submitBtn.className = 'btn btn-sm btn-primary rounded-2 px-3.5 d-inline-flex align-items-center gap-1.5';
-            submitBtn.style.background = '#2563EB';
-            submitBtn.style.borderColor = '#2563EB';
+            submitBtn.className = 'btn btn-sm btn-studio-obsidian px-3.5 d-inline-flex align-items-center gap-1.5';
             submitBtn.innerHTML = '<i class="bi bi-check-lg"></i><span>Xác nhận duyệt</span>';
         }
     } else {
-        if (optReq) { optReq.style.background = '#F8FAFC'; optReq.style.borderColor = 'rgba(15, 23, 42, 0.24)'; }
-        if (optApprove) { optApprove.style.background = '#FFFFFF'; optApprove.style.borderColor = 'rgba(15, 23, 42, 0.08)'; }
+        if (optReq) optReq.classList.add('active-request');
+        if (optApprove) optApprove.classList.remove('active-approve');
         if (asterisk) asterisk.style.display = 'inline';
         if (noteArea) {
             noteArea.focus();
             if (!noteArea.value) noteArea.placeholder = 'Nhập lý do yêu cầu CTV bổ sung minh chứng (bắt buộc)...';
         }
         if (submitBtn) {
-            submitBtn.className = 'btn btn-sm btn-warning rounded-2 px-3.5 d-inline-flex align-items-center gap-1.5 text-dark';
-            submitBtn.style.background = '#F59E0B';
-            submitBtn.style.borderColor = '#F59E0B';
+            submitBtn.className = 'btn btn-sm btn-warning rounded-2 px-3.5 d-inline-flex align-items-center gap-1.5 text-dark fw-semibold';
             submitBtn.innerHTML = '<i class="bi bi-arrow-repeat"></i><span>Gửi yêu cầu bổ sung</span>';
         }
     }
@@ -968,6 +1080,18 @@ async function submitProofVerificationFromDrawer(assignmentId) {
     const submitBtn = document.getElementById('btnSubmitDrawerDecision');
     const noteArea = document.getElementById('drawerDecisionNote');
     const noteVal = noteArea ? noteArea.value.trim() : '';
+
+    if (currentReviewDecision === 'approve') {
+        const uncheckedRequired = Array.from(document.querySelectorAll('#drawerCriteriaList .proof-criterion-row[data-required="1"]'))
+            .filter(el => !el.classList.contains('is-checked'));
+        if (uncheckedRequired.length > 0) {
+            showToast('Vui lòng kiểm tra đầy đủ các tiêu chí bắt buộc (*) trước khi duyệt!', 'warning');
+            return;
+        }
+        if (typeof window.confirm === 'function' && !window.confirm('Xác nhận duyệt minh chứng và chuyển lập Hợp đồng nghiệm thu?')) {
+            return;
+        }
+    }
 
     if (currentReviewDecision === 'request_more' && !noteVal) {
         showToast('Vui lòng nhập lý do yêu cầu CTV bổ sung minh chứng!', 'warning');
@@ -1395,15 +1519,29 @@ function filterUserRolesTable() {
     });
 }
 
+function normalizeSearchText(str) {
+    return (str || '')
+        .toString()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'd')
+        .toLowerCase()
+        .trim();
+}
+
 function filterShiftsSessionsTable() {
-    const q = (document.getElementById('shiftSessionSearch')?.value || '').toLowerCase().trim();
-    const type = (document.getElementById('shiftSessionTypeFilter')?.value || '').trim();
+    const q = normalizeSearchText(document.getElementById('shiftSessionSearch')?.value || '');
+    const type = (document.getElementById('shiftSessionTypeFilter')?.value || '').trim().toUpperCase();
     const rows = document.querySelectorAll('#shiftsSessionsTable tbody tr');
     rows.forEach(r => {
-        const text = r.textContent.toLowerCase();
+        const text = normalizeSearchText(r.textContent);
+        const rowType = (r.getAttribute('data-shift-type') || '').toUpperCase();
         const matchQ = !q || text.includes(q);
-        const matchType = !type || r.innerHTML.includes(type);
-        r.style.display = (matchQ && matchType) ? '' : 'none';
+        const matchType = !type || rowType === type;
+        const visible = matchQ && matchType;
+        r.classList.toggle('d-none', !visible);
+        r.style.setProperty('display', visible ? 'table-row' : 'none', 'important');
     });
 }
 
@@ -1797,81 +1935,66 @@ function renderMonthGrid(year, month) {
         const cell = document.createElement('div');
         cell.className = 'month-day-cell is-other-month';
         cell.innerHTML = `
-            <div class="d-flex justify-content-between align-items-center mb-1">
-                <span class="day-number-pill text-muted num-tabular" style="color: #94A3B8 !important;">${dayNum}</span>
+            <div class="d-flex justify-content-end align-items-center mb-1">
+                <span class="day-number-pill num-tabular">${dayNum}</span>
             </div>
         `;
         container.appendChild(cell);
     }
 
+    const now = new Date();
+    const realTodayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
     for (let day = 1; day <= totalDaysInMonth; day++) {
         const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
         const dayActs = getDayActivities(dateStr);
         const isSelected = (selectedDateStr === dateStr);
+        const isToday = (dateStr === realTodayStr || dateStr === '2026-11-15');
 
         const cell = document.createElement('div');
         cell.className = 'month-day-cell';
+        if (isToday) cell.classList.add('is-today');
         if (isSelected) cell.classList.add('is-selected');
 
         let previewHtml = '';
 
-        // Khớp 100% Mockup Image 14
-        if (dateStr === '2026-11-15') {
+        // Apple Calendar compact pastel event bars (max 2-3 items + "+N lịch khác")
+        if (dateStr === '2026-11-15' && dayActs.length === 0) {
             previewHtml = `
-                <div class="d-flex align-items-center gap-1 mb-0.5" style="font-size: 10px; color: #7E22CE; font-weight: 600;">
-                    <span class="rounded-circle d-inline-block" style="width: 5px; height: 5px; background: #9333EA;"></span> Ca 3 – Media
+                <div class="cal-event-pill" style="background: #F3E8FF; color: #6B21A8;" title="Ca 3 – Media • 14:00 – 18:00">
+                    <span class="rounded-circle flex-shrink-0" style="width: 5px; height: 5px; background: #9333EA;"></span>
+                    <span class="text-truncate">Ca 3 – Media</span>
                 </div>
-                <div class="d-flex align-items-center gap-1" style="font-size: 10px; color: #2563EB; font-weight: 600;">
-                    <span class="rounded-circle d-inline-block" style="width: 5px; height: 5px; background: #2563EB;"></span> Nghiệm thu
-                </div>
-            `;
-        } else if (dateStr === '2026-11-07') {
-            previewHtml = `
-                <div class="cal-event-pill" style="background: #FAF5FF; color: #7E22CE; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 6px; display: flex; align-items: center;">
-                    <i class="bi bi-calendar-event me-1" style="font-size: 9px;"></i>Workshop AI
-                </div>
-            `;
-        } else if (dateStr === '2026-11-12') {
-            previewHtml = `
-                <div class="cal-event-pill" style="background: #DCFCE7; color: #15803D; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 6px; display: flex; align-items: center;">
-                    <i class="bi bi-calendar-check me-1" style="font-size: 9px;"></i>Họp BTC
-                </div>
-            `;
-        } else if (dateStr === '2026-11-18') {
-            previewHtml = `
-                <div class="cal-event-pill" style="background: #E0F2FE; color: #0369A1; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 6px; display: flex; align-items: center;">
-                    <i class="bi bi-tools me-1" style="font-size: 9px;"></i>Ca 2 – Hậu cần
-                </div>
-            `;
-        } else if (dateStr === '2026-11-25') {
-            previewHtml = `
-                <div class="cal-event-pill" style="background: #FFE4E6; color: #BE123C; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 6px; display: flex; align-items: center;">
-                    <i class="bi bi-star me-1" style="font-size: 9px;"></i>TechDay 2026
+                <div class="cal-event-pill" style="background: #E0F2FE; color: #0369A1;" title="Nghiệm thu hồ sơ • 18:00">
+                    <span class="rounded-circle flex-shrink-0" style="width: 5px; height: 5px; background: #0284C7;"></span>
+                    <span class="text-truncate">Nghiệm thu</span>
                 </div>
             `;
         } else if (dayActs.length > 0) {
-            dayActs.slice(0, 2).forEach(act => {
+            const maxVisible = rowCount <= 5 ? 3 : 2;
+            dayActs.slice(0, maxVisible).forEach(act => {
+                const tip = `${act.title}${act.time ? ' • ' + act.time : ''}${act.location ? ' (' + act.location + ')' : ''}`;
                 previewHtml += `
-                    <div class="cal-event-pill" style="background: ${act.statusBg}; color: ${act.statusColor}; font-size: 9.5px;" title="${act.title}">
-                        <span class="rounded-circle d-inline-block me-1" style="width: 5px; height: 5px; background: ${act.borderColor};"></span>
+                    <div class="cal-event-pill" style="background: ${act.statusBg || '#F2F2F7'}; color: ${act.statusColor || '#1D1D1F'};" title="${tip}">
+                        <span class="rounded-circle flex-shrink-0" style="width: 5px; height: 5px; background: ${act.borderColor || '#007AFF'};"></span>
                         <span class="text-truncate">${act.title}</span>
                     </div>
                 `;
             });
-            if (dayActs.length > 2) {
-                previewHtml += `<div class="text-muted num-tabular ps-1" style="font-size: 9px; font-weight: 600;">+${dayActs.length - 2} lịch nữa</div>`;
+            if (dayActs.length > maxVisible) {
+                previewHtml += `<div class="cal-more-link num-tabular">+${dayActs.length - maxVisible} lịch khác</div>`;
             }
         }
 
         const dayOfWeek = new Date(year, month, day).getDay();
         const isSunday = (dayOfWeek === 0);
-        const dayBadgeClass = isSelected ? 'day-number-pill square-active-badge num-tabular' : (isSunday ? 'day-number-pill num-tabular text-danger fw-bold' : 'day-number-pill num-tabular');
+        const dayBadgeClass = isSelected ? 'day-number-pill selected-badge num-tabular' : (isSunday ? 'day-number-pill num-tabular text-danger' : 'day-number-pill num-tabular');
 
         cell.innerHTML = `
-            <div class="d-flex justify-content-between align-items-center mb-1">
+            <div class="d-flex justify-content-end align-items-center mb-1">
                 <span class="${dayBadgeClass}">${day}</span>
             </div>
-            <div class="d-flex flex-column gap-0.5" style="overflow: hidden;">${previewHtml}</div>
+            <div class="d-flex flex-column gap-1" style="overflow: hidden; min-width: 0;">${previewHtml}</div>
         `;
 
         cell.addEventListener('click', (e) => {
@@ -1905,8 +2028,8 @@ function renderMonthGrid(year, month) {
         const cell = document.createElement('div');
         cell.className = 'month-day-cell is-other-month';
         cell.innerHTML = `
-            <div class="d-flex justify-content-between align-items-center mb-1">
-                <span class="day-number-pill text-muted num-tabular" style="color: #94A3B8 !important;">${nextDay}</span>
+            <div class="d-flex justify-content-end align-items-center mb-1">
+                <span class="day-number-pill num-tabular">${nextDay}</span>
             </div>
         `;
         container.appendChild(cell);
@@ -2102,7 +2225,7 @@ function renderCalendarSidebarDayDetail(dateStr) {
                 </div>
                 <h6 class="fw-semibold text-dark mb-1" style="font-size: 14px;">Không có hoạt động nào</h6>
                 <p class="text-muted small mb-3" style="font-size: 12.5px; max-width: 260px;">Chưa có ca trực hoặc sự kiện nào được lên lịch trong ngày ${formattedDate}.</p>
-                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1.5 fw-medium d-inline-flex align-items-center gap-1.5 shadow-2xs" style="font-size: 12px;" onclick="openInspectorEventModal(2)">
+                <button type="button" class="btn-row-action px-3" style="height: 32px;" onclick="openInspectorEventModal(2)">
                     <i class="bi bi-plus-lg"></i> Thêm lịch / Ghi chú
                 </button>
             </div>
@@ -2771,15 +2894,15 @@ function filterEventsByTab(tab) {
 }
 
 function handleEventFilterChange() {
-    const searchVal = (document.getElementById('eventSearchInput')?.value || '').trim().toLowerCase();
-    const deptVal = (document.getElementById('eventDeptSelect')?.value || '').trim();
+    const searchVal = normalizeSearchText(document.getElementById('eventSearchInput')?.value || '');
+    const deptVal = normalizeSearchText(document.getElementById('eventDeptSelect')?.value || '');
 
     const rows = document.querySelectorAll('#eventsListContainer .event-row-card');
     let visibleCount = 0;
 
     rows.forEach(r => {
-        const title = r.getAttribute('data-title') || '';
-        const dept = r.getAttribute('data-dept') || '';
+        const title = normalizeSearchText(r.getAttribute('data-title') || r.textContent);
+        const dept = normalizeSearchText(r.getAttribute('data-dept') || '');
         const isEnded = r.getAttribute('data-ended') === '1';
 
         let matchesTab = true;
@@ -2787,7 +2910,7 @@ function handleEventFilterChange() {
         if (activeEventFilterTab === 'ended' && !isEnded) matchesTab = false;
 
         let matchesSearch = true;
-        if (searchVal && !title.includes(searchVal) && !dept.toLowerCase().includes(searchVal)) {
+        if (searchVal && !title.includes(searchVal) && !dept.includes(searchVal)) {
             matchesSearch = false;
         }
 
@@ -2796,17 +2919,17 @@ function handleEventFilterChange() {
             matchesDept = false;
         }
 
-        if (matchesTab && matchesSearch && matchesDept) {
-            r.style.display = 'flex';
+        const isVisible = matchesTab && matchesSearch && matchesDept;
+        r.classList.toggle('d-none', !isVisible);
+        r.style.setProperty('display', isVisible ? 'flex' : 'none', 'important');
+        if (isVisible) {
             visibleCount++;
-        } else {
-            r.style.display = 'none';
         }
     });
 
     const footerText = document.getElementById('eventListFooterText');
     if (footerText) {
-        footerText.textContent = `Hiển thị ${visibleCount} sự kiện trong tháng 11`;
+        footerText.textContent = `Hiển thị ${visibleCount} sự kiện`;
     }
 }
 
@@ -3581,6 +3704,86 @@ function renderVfCtvList(filter = '') {
     `).join('');
 }
 
+function inferJobCategory(shiftName) {
+    const s = (shiftName || '').toLowerCase();
+    if (s.includes('media') || s.includes('quay') || s.includes('chụp') || s.includes('livestream') || s.includes('ảnh')) {
+        return {
+            key: 'media',
+            label: 'Media & Truyền thông',
+            criteria: [
+                { text: 'Có mặt đúng giờ tác nghiệp tại khu vực sự kiện', tip: 'Check-in trước giờ khai mạc ít nhất 15 phút.', required: true, checked: true },
+                { text: 'Đủ số lượng ảnh/video đúng góc máy & ánh sáng', tip: 'Bàn giao file gốc và ảnh đã chọn lọc qua Google Drive.', required: true, checked: true },
+                { text: 'Có ảnh hiện trường rõ bối cảnh sự kiện', tip: 'Thể hiện logo/backdrop chương trình và hoạt động thực tế.', required: true, checked: true },
+                { text: 'Trang phục và tác phong phối hợp BTC đạt chuẩn', tip: 'Mặc đồng phục/áo cam FPT và thẻ CTV.', required: false, checked: false }
+            ]
+        };
+    }
+    if (s.includes('kỹ thuật') || s.includes('âm thanh') || s.includes('ánh sáng') || s.includes('lab') || s.includes('trình chiếu')) {
+        return {
+            key: 'tech',
+            label: 'Kỹ thuật & Trình chiếu',
+            criteria: [
+                { text: 'Có mặt đúng giờ kiểm tra thiết bị trước sự kiện', tip: 'Kiểm tra micro, âm thanh, slide trình chiếu và đường truyền.', required: true, checked: true },
+                { text: 'Vận hành ổn định trong suốt thời gian diễn ra ca', tip: 'Không để xảy ra gián đoạn âm thanh/hình ảnh kéo dài.', required: true, checked: true },
+                { text: 'Ảnh minh chứng rõ vị trí bàn điều khiển/thiết bị', tip: 'Chụp tại khu vực kỹ thuật trong lúc sự kiện diễn ra.', required: true, checked: true },
+                { text: 'Bàn giao và thu dọn thiết bị nguyên vẹn sau ca', tip: 'Xác nhận với cán bộ phụ trách hội trường.', required: false, checked: false }
+            ]
+        };
+    }
+    if (s.includes('lễ tân') || s.includes('đón') || s.includes('checkin') || s.includes('check-in')) {
+        return {
+            key: 'reception',
+            label: 'Lễ tân & Đón tiếp',
+            criteria: [
+                { text: 'Có mặt đúng giờ tại bàn check-in/cổng đón khách', tip: 'Chuẩn bị danh sách khách mời và bảng tên trước giờ đón.', required: true, checked: true },
+                { text: 'Hướng dẫn đại biểu và sinh viên đúng quy trình', tip: 'Hỗ trợ quét check-in, phát tài liệu và ổn định chỗ ngồi.', required: true, checked: true },
+                { text: 'Ảnh minh chứng rõ bối cảnh khu vực lễ tân', tip: 'Chụp trong trang phục lịch sự tại khu vực đón tiếp.', required: true, checked: true },
+                { text: 'Tác phong chuyên nghiệp, trang phục đúng quy định', tip: 'Thái độ niềm nở, đồng phục gọn gàng.', required: false, checked: false }
+            ]
+        };
+    }
+    return {
+        key: 'logistics',
+        label: 'Hậu cần & Điều phối',
+        criteria: [
+            { text: 'Có mặt và tham gia đúng thời gian ca trực', tip: 'Có mặt đúng giờ tập trung theo lịch phân công của BTC.', required: true, checked: true },
+            { text: 'Hoàn thành đúng đầu việc hậu cần được giao', tip: 'Setup sân khấu, bàn ghế, vật phẩm và thu dọn sau chương trình.', required: true, checked: true },
+            { text: 'Ảnh minh chứng rõ ràng, có bối cảnh tại sự kiện', tip: 'Ảnh chụp thực tế tại khu vực làm việc của ca trực.', required: true, checked: true },
+            { text: 'Đảm bảo tác phong làm việc, phối hợp với BTC', tip: 'Tuân thủ quy tắc ứng xử và đồng phục sự kiện.', required: false, checked: false }
+        ]
+    };
+}
+
+function renderVfJobCriteria(shiftName) {
+    const job = inferJobCategory(shiftName);
+    const badge = document.getElementById('vfJobCategoryBadge');
+    const title = document.getElementById('vfModalTitle');
+    const heading = document.getElementById('vfCriteriaHeading');
+    const listEl = document.getElementById('vfCriteriaList');
+    if (badge) badge.textContent = job.label;
+    if (title) title.textContent = `Kiểm tra & Duyệt minh chứng`;
+    if (heading) heading.textContent = `Tiêu chí nghiệm thu`;
+    if (!listEl) return;
+
+    listEl.innerHTML = job.criteria.map((c, idx) => `
+        <div class="proof-criteria-item ${c.checked ? 'is-checked' : ''}" data-required="${c.required ? '1' : '0'}" data-idx="${idx}" onclick="toggleCriteriaCheck(this)">
+            <div class="proof-criteria-check"><i class="bi bi-check-lg" style="${c.checked ? '' : 'display:none;'}"></i></div>
+            <div class="d-flex align-items-center gap-1.5 flex-1 min-w-0" style="font-size: 12.5px; line-height: 1.35; color: #1D1D1F;">
+                <span>${c.text}${c.required ? ' <span class="text-danger">*</span>' : ''}</span>
+                <i class="bi bi-info-circle text-muted flex-shrink-0" style="font-size: 11px;" title="${c.tip}"></i>
+            </div>
+        </div>
+    `).join('');
+}
+
+function toggleVfGalleryExpand() {
+    const grid = document.getElementById('vfPhotoGrid');
+    const btn = document.getElementById('vfToggleGalleryBtn');
+    if (!grid || !btn) return;
+    const isCompact = grid.classList.toggle('is-compact');
+    btn.textContent = isCompact ? 'Xem tất cả (8)' : 'Thu gọn (4)';
+}
+
 function selectVfCtv(ctvId) {
     currentFacilityAssignmentId = ctvId;
     const ctv = sampleVfCtvs.find(c => c.id === ctvId);
@@ -3588,13 +3791,12 @@ function selectVfCtv(ctvId) {
 
     document.getElementById('vfCtvName').textContent = ctv.name;
     document.getElementById('vfCtvAvatar').textContent = ctv.avatar;
-    document.getElementById('vfCtvAvatar').style.background = ctv.bg;
-    document.getElementById('vfCtvAvatar').style.color = ctv.color;
     document.getElementById('vfCtvMeta').textContent = `${ctv.code} • ${ctv.email}`;
     document.getElementById('vfEventTitle').textContent = ctv.event;
     document.getElementById('vfShiftName').textContent = ctv.shift;
     document.getElementById('vfShiftTime').textContent = ctv.time;
     document.getElementById('vfProofDescription').textContent = ctv.note;
+    renderVfJobCriteria(ctv.shift);
 
     renderVfCtvList(document.getElementById('vfCtvSearchInput')?.value || '');
 }
@@ -3635,19 +3837,24 @@ function openFacilityProofModal(assignmentId = 8) {
             timeStr = `${d}, ${s} – ${e}`;
         }
         document.getElementById('vfShiftTime').textContent = timeStr;
-        document.getElementById('vfProofDescription').textContent = acc.proof_note || 'Hỗ trợ lắp đặt, vận hành hệ thống âm thanh và trình chiếu cho chương trình. Có mặt từ 12:30, kiểm tra thiết bị, điều chỉnh âm lượng trong suốt thời gian diễn ra sự kiện và thu dọn sau chương trình.';
+        document.getElementById('vfProofDescription').textContent = acc.proof_note || 'Hoàn thành nhiệm vụ theo đúng phân công ca trực và bàn giao đầy đủ minh chứng.';
+        renderVfJobCriteria(acc.shift_name || '');
     } else {
         const ctv = sampleVfCtvs.find(c => c.id === currentFacilityAssignmentId) || sampleVfCtvs[0];
         document.getElementById('vfCtvName').textContent = ctv.name;
         document.getElementById('vfCtvAvatar').textContent = ctv.avatar;
-        document.getElementById('vfCtvAvatar').style.background = ctv.bg;
-        document.getElementById('vfCtvAvatar').style.color = ctv.color;
         document.getElementById('vfCtvMeta').textContent = `${ctv.code} • ${ctv.email}`;
         document.getElementById('vfEventTitle').textContent = ctv.event;
         document.getElementById('vfShiftName').textContent = ctv.shift;
         document.getElementById('vfShiftTime').textContent = ctv.time;
         document.getElementById('vfProofDescription').textContent = ctv.note;
+        renderVfJobCriteria(ctv.shift);
     }
+
+    const grid = document.getElementById('vfPhotoGrid');
+    const toggleBtn = document.getElementById('vfToggleGalleryBtn');
+    if (grid) grid.classList.add('is-compact');
+    if (toggleBtn) toggleBtn.textContent = 'Xem tất cả (8)';
 
     renderVfCtvList();
 
@@ -3677,22 +3884,26 @@ function selectProofDecision(decision) {
     const optApprove = document.getElementById('vfOptApprove');
     const optRequestMore = document.getElementById('vfOptRequestMore');
     const asterisk = document.getElementById('vfNoteAsterisk');
+    const noteErr = document.getElementById('vfNoteError');
     const confirmBtn = document.getElementById('vfConfirmBtn');
+    const hint = document.getElementById('vfFooterHint');
+
+    if (noteErr) noteErr.classList.add('d-none');
 
     if (decision === 'approve') {
-        if (optApprove) optApprove.classList.add('is-selected');
-        if (optRequestMore) optRequestMore.classList.remove('is-selected');
+        if (optApprove) optApprove.classList.add('active-approve');
+        if (optRequestMore) optRequestMore.classList.remove('active-request');
         if (asterisk) asterisk.style.display = 'none';
+        if (hint) hint.textContent = 'Kiểm tra đủ tiêu chí bắt buộc trước khi duyệt.';
         if (confirmBtn) {
-            confirmBtn.className = 'btn btn-sm btn-primary px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5';
-            confirmBtn.style.background = '#2563EB';
-            confirmBtn.style.borderColor = '#2563EB';
-            confirmBtn.innerHTML = '<i class="bi bi-check-lg"></i><span>Xác nhận</span>';
+            confirmBtn.className = 'btn btn-sm btn-studio-obsidian px-3.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5';
+            confirmBtn.innerHTML = '<i class="bi bi-check-lg"></i><span>Xác nhận duyệt</span>';
         }
     } else {
-        if (optRequestMore) optRequestMore.classList.add('is-selected');
-        if (optApprove) optApprove.classList.remove('is-selected');
+        if (optRequestMore) optRequestMore.classList.add('active-request');
+        if (optApprove) optApprove.classList.remove('active-approve');
         if (asterisk) asterisk.style.display = 'inline';
+        if (hint) hint.textContent = 'Bắt buộc nhập lý do rõ ràng để CTV bổ sung.';
         const noteArea = document.getElementById('vfDecisionNote');
         if (noteArea) {
             noteArea.focus();
@@ -3701,9 +3912,7 @@ function selectProofDecision(decision) {
             }
         }
         if (confirmBtn) {
-            confirmBtn.className = 'btn btn-sm btn-warning px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5 text-dark';
-            confirmBtn.style.background = '#F59E0B';
-            confirmBtn.style.borderColor = '#F59E0B';
+            confirmBtn.className = 'btn btn-sm btn-warning px-3.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5 text-dark';
             confirmBtn.innerHTML = '<i class="bi bi-arrow-repeat"></i><span>Gửi yêu cầu bổ sung</span>';
         }
     }
@@ -3712,16 +3921,32 @@ function selectProofDecision(decision) {
 function updateDecisionNoteCounter() {
     const noteArea = document.getElementById('vfDecisionNote');
     const counter = document.getElementById('vfNoteCharCount');
+    const noteErr = document.getElementById('vfNoteError');
     if (noteArea && counter) {
         counter.textContent = noteArea.value.length;
+        if (noteErr && noteArea.value.trim()) noteErr.classList.add('d-none');
     }
 }
 
 async function confirmFacilityProofVerification() {
     const noteArea = document.getElementById('vfDecisionNote');
+    const noteErr = document.getElementById('vfNoteError');
     const noteVal = noteArea ? noteArea.value.trim() : '';
 
+    if (currentProofDecision === 'approve') {
+        const uncheckedRequired = Array.from(document.querySelectorAll('#vfCriteriaList .proof-criteria-item[data-required="1"]'))
+            .filter(el => !el.classList.contains('is-checked'));
+        if (uncheckedRequired.length > 0) {
+            showToast('Vui lòng kiểm tra đầy đủ các tiêu chí bắt buộc (*) trước khi duyệt!', 'warning');
+            return;
+        }
+        if (typeof window.confirm === 'function' && !window.confirm('Xác nhận duyệt minh chứng và chuyển lập Hợp đồng nghiệm thu?')) {
+            return;
+        }
+    }
+
     if (currentProofDecision === 'request_more' && !noteVal) {
+        if (noteErr) noteErr.classList.remove('d-none');
         showToast('Vui lòng nhập lý do yêu cầu bổ sung minh chứng cho CTV!', 'warning');
         if (noteArea) noteArea.focus();
         return;
@@ -4191,6 +4416,13 @@ function navigateCalendar(offset) {
     currentMonth += offset;
     if (currentMonth < 0) { currentMonth = 11; currentYear -= 1; }
     else if (currentMonth > 11) { currentMonth = 0; currentYear += 1; }
+    const grid = document.getElementById('monthGridContainer');
+    if (grid) {
+        grid.style.setProperty('--cal-slide-dir', offset >= 0 ? '10px' : '-10px');
+        grid.classList.remove('is-animating');
+        void grid.offsetWidth;
+        grid.classList.add('is-animating');
+    }
     renderMonthGrid(currentYear, currentMonth);
 }
 
@@ -4366,6 +4598,25 @@ function formatDateVN(dateStr) {
 function handleProfileUpdate(event) {
     event.preventDefault();
     const form = event.target;
+    const curPwd = document.getElementById('profCurrentPassword')?.value || '';
+    const newPwd = document.getElementById('profNewPassword')?.value || '';
+    const confPwd = document.getElementById('profConfirmPassword')?.value || '';
+
+    if (newPwd || confPwd) {
+        if (!curPwd) {
+            showToast('Vui lòng nhập mật khẩu hiện tại để xác minh!', 'danger');
+            return;
+        }
+        if (newPwd.length < 6) {
+            showToast('Mật khẩu mới phải từ 6 ký tự trở lên!', 'danger');
+            return;
+        }
+        if (newPwd !== confPwd) {
+            showToast('Xác nhận mật khẩu mới không khớp!', 'danger');
+            return;
+        }
+    }
+
     const btn = document.getElementById('btnSaveProfile');
     const originalText = btn ? btn.innerHTML : '';
     if (btn) {
@@ -4390,7 +4641,12 @@ function handleProfileUpdate(event) {
         }
         if (data.success) {
             showToast(data.message, 'success');
+            if (document.getElementById('profCurrentPassword')) document.getElementById('profCurrentPassword').value = '';
+            if (document.getElementById('profNewPassword')) document.getElementById('profNewPassword').value = '';
+            if (document.getElementById('profConfirmPassword')) document.getElementById('profConfirmPassword').value = '';
             if (data.user) {
+                const heroName = document.getElementById('profileHeroFullName');
+                if (heroName && data.user.full_name) heroName.textContent = data.user.full_name;
                 const meSpan = document.querySelector('.u040-me span');
                 if (meSpan) {
                     meSpan.innerHTML = `${data.user.full_name} <small>${data.user.role_name} • ${data.user.student_code}</small>`;
@@ -4689,9 +4945,10 @@ function switchProfileTab(tabName, btn) {
 
     const targetMap = {
         'common': 'profileTabCommon',
-        'idCard': 'profileTabIdCard',
-        'bank': 'profileTabBank',
-        'skills': 'profileTabSkills',
+        'ctvProfile': 'profileTabCtvProfile',
+        'identityPay': 'profileTabIdentityPay',
+        'workInfo': 'profileTabWorkInfo',
+        'rolesAccess': 'profileTabRolesAccess',
         'security': 'profileTabSecurity'
     };
     const targetId = targetMap[tabName] || 'profileTabCommon';
@@ -4699,28 +4956,63 @@ function switchProfileTab(tabName, btn) {
     if (targetPane) targetPane.classList.remove('d-none');
 }
 
+// 1b. Hiện/Ẩn dữ liệu nhạy cảm (CCCD, STK)
+function toggleSensitiveField(inputId, btn) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const isHidden = input.type === 'password';
+    input.type = isHidden ? 'text' : 'password';
+    if (btn) {
+        const icon = btn.querySelector('i');
+        if (icon) {
+            icon.className = isHidden ? 'bi bi-eye-slash' : 'bi bi-eye';
+        }
+    }
+}
+
 // 2. Quản lý Chip Tag Kỹ Năng trong Hồ sơ cá nhân
-function removeSkillChip(el, skillName) {
+function removeSkillChip(el) {
     const parent = el.closest('.profile-chip-tag');
     if (parent) parent.remove();
+    syncSkillChipsToHiddenInput();
+}
+
+function addSkillChipValue(skillName) {
+    const trimmed = (skillName || '').trim();
+    if (!trimmed) return;
+    const container = document.getElementById('profileSkillChipsContainer');
+    if (!container) return;
+
+    const existing = Array.from(container.querySelectorAll('.profile-chip-tag')).map(c =>
+        c.textContent.replace('×', '').trim().toLowerCase()
+    );
+    if (existing.includes(trimmed.toLowerCase())) {
+        showToast('Kỹ năng này đã có trong hồ sơ.', 'info');
+        return;
+    }
+
+    const addBtn = container.querySelector('.profile-chip-add-btn');
+    const chip = document.createElement('span');
+    chip.className = 'profile-chip-tag';
+    chip.textContent = trimmed + ' ';
+    const removeBtn = document.createElement('span');
+    removeBtn.className = 'tag-remove-btn';
+    removeBtn.textContent = '×';
+    removeBtn.onclick = function() { removeSkillChip(this); };
+    chip.appendChild(removeBtn);
+
+    if (addBtn) {
+        container.insertBefore(chip, addBtn);
+    } else {
+        container.appendChild(chip);
+    }
     syncSkillChipsToHiddenInput();
 }
 
 function promptAddSkillChip() {
     const newSkill = prompt('Nhập tên kỹ năng hoặc lĩnh vực chuyên môn phụ trách:');
     if (newSkill && newSkill.trim()) {
-        const trimmed = newSkill.trim();
-        const container = document.getElementById('profileSkillChipsContainer');
-        const addBtn = container.querySelector('.profile-chip-add-btn');
-        const chip = document.createElement('span');
-        chip.className = 'profile-chip-tag';
-        chip.innerHTML = `${trimmed} <span class="tag-remove-btn" onclick="removeSkillChip(this, '${trimmed}')">×</span>`;
-        if (addBtn) {
-            container.insertBefore(chip, addBtn);
-        } else {
-            container.appendChild(chip);
-        }
-        syncSkillChipsToHiddenInput();
+        addSkillChipValue(newSkill.trim());
     }
 }
 

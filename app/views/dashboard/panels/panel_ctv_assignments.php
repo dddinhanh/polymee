@@ -1,14 +1,5 @@
             <section id="panelCtvAssignments" style="display:none !important; flex-direction: column;" class="spa-panel fade-in-up">
                 <div class="saas-card flex-1 overflow-hidden d-flex flex-column h-100">
-                    <div class="saas-card-header flex-shrink-0 d-flex flex-wrap align-items-center justify-content-between gap-3 p-3 border-bottom">
-                        <div>
-                            <h3 class="fw-bold mb-0 text-dark" style="font-size: 16px;">CTV & Phân Công Nhiệm Vụ</h3>
-                            <small class="text-muted">Theo dõi danh sách cộng tác viên đã được gán vào từng ca trực sự kiện</small>
-                        </div>
-                        <span class="badge bg-light text-dark border px-3 py-1.5 rounded-pill font-monospace">
-                            Tổng phân công: <?= count($accountingList ?? []) ?> ca
-                        </span>
-                    </div>
                     <div class="table-responsive flex-1 overflow-y-auto">
                         <table class="saas-table">
                             <thead>
@@ -55,11 +46,11 @@
                                         <?php endif; ?>
                                     </td>
                                     <td class="text-end">
-                                        <div class="d-inline-flex gap-1.5">
-                                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2.5 py-1" onclick="openProofDrawer(<?= $a['assignment_id'] ?>)">
+                                        <div class="d-inline-flex align-items-center gap-2">
+                                            <button type="button" class="btn-row-action" onclick="openProofDrawer(<?= $a['assignment_id'] ?>)">
                                                 Minh chứng
                                             </button>
-                                            <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-1" onclick="promptCancelAssignment(<?= $a['assignment_id'] ?>, '<?= htmlspecialchars($a['full_name']) ?>', '<?= htmlspecialchars($a['shift_name']) ?>')">
+                                            <button type="button" class="btn-row-danger" onclick="promptCancelAssignment(<?= $a['assignment_id'] ?>, '<?= htmlspecialchars($a['full_name']) ?>', '<?= htmlspecialchars($a['shift_name']) ?>')">
                                                 Hủy
                                             </button>
                                         </div>

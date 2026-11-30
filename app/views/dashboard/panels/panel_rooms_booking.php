@@ -1,14 +1,5 @@
             <section id="panelRoomsBooking" style="display:none !important; flex-direction: column;" class="spa-panel fade-in-up">
                 <div class="saas-card flex-1 overflow-hidden d-flex flex-column h-100">
-                    <div class="saas-card-header flex-shrink-0 d-flex flex-wrap align-items-center justify-content-between gap-3 p-3 border-bottom">
-                        <div>
-                            <h3 class="fw-bold mb-0 text-dark" style="font-size: 16px;">Phòng Ốc, Thiết Bị & Lịch Đặt Phòng</h3>
-                            <small class="text-muted">Quản lý cơ sở vật chất, tình trạng sử dụng và phê duyệt yêu cầu đặt phòng</small>
-                        </div>
-                        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" onclick="openCreateShiftModal()">
-                            <i class="bi bi-plus-lg me-1"></i> Đặt Phòng Mới
-                        </button>
-                    </div>
                     <div class="p-3 overflow-y-auto flex-1">
                         <!-- BANNER HẬU SỰ KIỆN: MINH CHỨNG NGHIỆM THU (MOCKUP IMAGE 1) -->
                         <div class="p-3 mb-3 rounded-3 border bg-white shadow-2xs">
@@ -86,7 +77,7 @@
                                     </div>
                                     <div class="d-flex justify-content-between align-items-center pt-2 border-top">
                                         <small class="text-muted">Đã đặt 3 sự kiện tháng này</small>
-                                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="openCreateShiftModal()">Đặt phòng</button>
+                                        <button type="button" class="btn-row-action" onclick="openCreateShiftModal()">Đặt phòng</button>
                                     </div>
                                 </div>
                             </div>
@@ -138,7 +129,7 @@
                                     </div>
                                     <div class="d-flex justify-content-between align-items-center pt-2 border-top">
                                         <small class="text-muted">Triển lãm FPoly Creative</small>
-                                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="openCreateShiftModal()">Đặt phòng</button>
+                                        <button type="button" class="btn-row-action" onclick="openCreateShiftModal()">Đặt phòng</button>
                                     </div>
                                 </div>
                             </div>
@@ -164,7 +155,7 @@
                                     </div>
                                     <div class="d-flex justify-content-between align-items-center pt-2 border-top">
                                         <small class="text-muted">Giải thể thao FPoly 2026</small>
-                                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="openCreateShiftModal()">Đặt phòng</button>
+                                        <button type="button" class="btn-row-action" onclick="openCreateShiftModal()">Đặt phòng</button>
                                     </div>
                                 </div>
                             </div>
@@ -190,7 +181,7 @@
                                     </div>
                                     <div class="d-flex justify-content-between align-items-center pt-2 border-top">
                                         <small class="text-muted">Phục vụ Workshop AI</small>
-                                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="openCreateShiftModal()">Đặt phòng</button>
+                                        <button type="button" class="btn-row-action" onclick="openCreateShiftModal()">Đặt phòng</button>
                                     </div>
                                 </div>
                             </div>

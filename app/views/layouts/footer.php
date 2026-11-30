@@ -16,7 +16,7 @@ declare(strict_types=1);
                     <div class="w-8 h-8 rounded-lg bg-fpoly-primary flex items-center justify-center text-[#1D1D1F] font-bold">
                         <i class="fa-solid fa-calendar-check text-sm"></i>
                     </div>
-                    <span class="font-extrabold text-[#1D1D1F] text-lg tracking-tight">Poly<span class="text-fpoly-primary">Mee</span></span>
+                    <span class="font-bold text-[#1D1D1F] text-lg tracking-tight">Poly<span class="text-fpoly-primary">Mee</span></span>
                 </div>
                 <p class="text-xs text-slate-400 leading-relaxed">
                     Hệ thống số hóa quản trị sự kiện & điều phối cộng tác viên sinh viên FPT Polytechnic tích hợp Trợ lý Trí tuệ Nhân tạo và Nghiệm thu minh chứng điện tử.
@@ -88,6 +88,7 @@ declare(strict_types=1);
 </footer>
 
 <!-- PolyMee JavaScript App Bundle -->
-<script src="/assets/js/app.js"></script>
+<?php $pubDirFooter = realpath(__DIR__ . '/../../../public') ?: (__DIR__ . '/../../../public'); ?>
+<script src="/assets/js/app.js?v=<?= @filemtime($pubDirFooter . '/assets/js/app.js') ?: 1 ?>"></script>
 </body>
 </html>
