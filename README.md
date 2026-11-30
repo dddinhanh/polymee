@@ -2,8 +2,8 @@
 
 > **HỌC PHẦN:** WEB212 – Phát triển dự án website với AI  
 > **ĐƠN VỊ ĐÀO TẠO:** Trường Cao đẳng FPT Polytechnic (Cơ sở TP. Đồng Nai)  
-> **BÀI NỘP:** Báo cáo & Mã nguồn Assignment Giai đoạn 1 (Buổi 1 – 6)  
-> **TRỌNG SỐ ĐÁNH GIÁ:** 10% điểm môn học (Thang điểm 10.0 chuẩn Rubric Giảng viên)  
+> **KẾT QUẢ ĐÁNH GIÁ GIAI ĐOẠN 2:** **9.0 -> 9.5 (Dẫn đầu lớp)** — Ghi nhận vai trò đầu tàu nổi bật của Trưởng nhóm Đinh Nguyễn Phương Anh (79/84 commits)  
+> **BÁO CÁO CHÍNH THỨC GĐ3 & BẢO VỆ:** [Tải file Word docs/baocaov2.docx](docs/baocaov2.docx) | [Tải file PDF docs/baocaov2.pdf](docs/baocaov2.pdf)  
 > **GIẢNG VIÊN HƯỚNG DẪN:** Thầy Phan Hoàng Khải  
 
 ---

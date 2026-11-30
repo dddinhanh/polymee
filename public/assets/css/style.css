@@ -417,9 +417,13 @@ table td .btn-fpt-sm {
     margin-bottom: 0.25rem;
 }
 
-.ai-bubble-content strong {
+.ai-bubble-content strong,
+#aiChatHistory strong,
+#aiChatMessages strong {
+    display: inline !important;
     color: var(--fpt-text-main);
-    font-weight: 700;
+    font-weight: 700 !important;
+    line-height: inherit;
 }
 
 .ai-bubble-content a {

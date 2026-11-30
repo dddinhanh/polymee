@@ -26,6 +26,13 @@ class DashboardController extends BaseController
      */
     public function index(): void
     {
+        // 0. Bảo vệ phiên đăng nhập: Nếu chưa đăng nhập (và không phải CLI unit test) thì chuyển về trang đăng nhập
+        if (!SessionHelper::isLoggedIn() && php_sapi_name() !== 'cli') {
+            SessionHelper::setFlash('warning', 'Vui lòng đăng nhập để truy cập Bảng Lịch & Hệ thống PolyMee.');
+            $this->redirect('/auth/login');
+            return;
+        }
+
         $db = Database::getInstance()->getConnection();
 
         // 1. Thống kê tổng quan & Phân quyền chuẩn RBAC
