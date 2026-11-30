@@ -1,103 +1,89 @@
 <?php
 /**
- * PolyMee - Home View
+ * PolyMee - Home View (Unslopped & Crafted)
  * Danh sách sự kiện, bộ lọc tìm kiếm & chỉ số tổng quan
  */
 declare(strict_types=1);
 ?>
 
-<!-- Hero Banner Section -->
-<section class="relative bg-gradient-to-b from-[#F5F5F7] via-white to-[#F5F5F7] text-[#1D1D1F] pt-12 pb-20 px-4 sm:px-6 lg:px-8 overflow-hidden border-b border-[#E5E5EA]">
-    <!-- Background Glow Accent -->
-    <div class="absolute top-0 right-1/4 w-96 h-96 bg-orange-500/10 rounded-full blur-3xl pointer-events-none"></div>
-    <div class="absolute bottom-0 left-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
-
-    <div class="max-w-7xl mx-auto relative z-10">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+<!-- Hero Section -->
+<section class="bg-[#FAFAFC] text-slate-900 pt-10 pb-16 px-4 sm:px-6 lg:px-8 border-b border-slate-200/80">
+    <div class="max-w-7xl mx-auto">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             
-            <div class="lg:col-span-7 space-y-6">
-                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-orange-500/20 border border-orange-500/30 text-orange-400 text-xs font-bold tracking-wide uppercase">
-                    <i class="fa-solid fa-sparkles"></i>
-                    <span>Hệ Thống Số Hóa Hoạt Động Sự Kiện 4.0</span>
+            <!-- Left: Copy & Actions -->
+            <div class="lg:col-span-7 space-y-5">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200">
+                    <span class="w-2 h-2 rounded-full bg-orange-500"></span>
+                    <span>FPT Polytechnic • Cổng điều phối sự kiện</span>
                 </div>
                 
-                <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#1D1D1F] tracking-tight leading-tight">
-                    Điều Phối Ca Trực & <br>
-                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-orange-500 to-amber-300">
-                        Cộng Tác Viên Thông Minh
-                    </span>
+                <h1 class="text-3xl sm:text-4xl lg:text-5xl font-bold text-slate-900 tracking-tight leading-tight">
+                    Điều phối ca trực &<br>
+                    Cộng tác viên sinh viên
                 </h1>
                 
-                <p class="text-base text-[#6E6E73] max-w-2xl leading-relaxed">
-                    Nền tảng chính thức hỗ trợ sinh viên FPT Polytechnic đăng ký ca trực sự kiện, tự động ngăn chặn trùng lặp thời gian thực bằng thuật toán phân đoạn thời gian (Interval Collision), nghiệm thu minh chứng số & Hợp đồng điện tử và Trợ lý AI PolyMee.
+                <p class="text-base text-slate-600 max-w-2xl leading-relaxed">
+                    Nền tảng chính thức hỗ trợ sinh viên FPT Polytechnic đăng ký ca trực sự kiện, ngăn chặn trùng lịch bằng thuật toán phân đoạn thời gian (Interval Collision) và nghiệm thu minh chứng số.
                 </p>
 
-                <!-- Action Buttons -->
-                <div class="flex flex-wrap items-center gap-3 pt-2">
-                    <a href="#eventListSection" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-fpoly-primary hover:bg-fpoly-hover text-white text-sm font-bold shadow-lg shadow-orange-500/30 transition-all hover:scale-[1.02]">
-                        <i class="fa-solid fa-magnifying-glass"></i>
-                        <span>Khám Phá Ca Trực</span>
+                <!-- Actions -->
+                <div class="flex flex-wrap items-center gap-3 pt-1">
+                    <a href="#eventListSection" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold transition-colors shadow-xs">
+                        <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                        <span>Khám phá ca trực</span>
                     </a>
-                    <button type="button" onclick="toggleAiWidget()" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#1D1D1F] hover:bg-black text-white text-sm font-semibold border border-[#1D1D1F] transition-all">
-                        <i class="fa-solid fa-wand-magic-sparkles text-orange-400"></i>
-                        <span>Hỏi Trợ Lý AI</span>
+                    <button type="button" onclick="toggleAiWidget()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold border border-slate-300 transition-colors shadow-xs">
+                        <i class="fa-regular fa-comment-dots text-slate-500"></i>
+                        <span>Hỏi Trợ lý AI</span>
                     </button>
                 </div>
             </div>
 
-            <!-- Stats Metric Cards -->
-            <div class="lg:col-span-5 grid grid-cols-2 gap-4">
-                <div class="p-5 rounded-2xl bg-white border border-[#E5E5EA] shadow-xs hover:border-orange-500/40 transition">
-                    <div class="flex items-center justify-between text-slate-500 mb-2">
-                        <span class="text-xs font-semibold uppercase">Tổng Sự Kiện</span>
-                        <div class="w-8 h-8 rounded-lg bg-orange-500/20 text-orange-500 flex items-center justify-center text-sm">
-                            <i class="fa-solid fa-calendar"></i>
+            <!-- Right: Stats Metric Cards -->
+            <div class="lg:col-span-5 grid grid-cols-2 gap-3.5">
+                <div class="p-4 rounded-xl bg-white border border-slate-200 shadow-xs">
+                    <div class="flex items-center justify-between text-slate-500 mb-1.5">
+                        <span class="text-xs font-medium">Tổng sự kiện</span>
+                        <div class="w-7 h-7 rounded-md bg-slate-100 text-slate-600 flex items-center justify-center text-xs">
+                            <i class="fa-regular fa-calendar"></i>
                         </div>
                     </div>
-                    <div class="text-3xl font-extrabold text-[#1D1D1F]"><?= number_format($stats['total_events'] ?? 0) ?></div>
-                    <div class="text-[11px] text-emerald-600 mt-1 flex items-center gap-1 font-medium">
-                        <i class="fa-solid fa-arrow-trend-up"></i>
-                        <span>Đang diễn ra học kỳ</span>
-                    </div>
+                    <div class="text-2xl font-bold text-slate-900 font-mono tabular-nums"><?= number_format($stats['total_events'] ?? 0) ?></div>
+                    <div class="text-[11px] text-slate-500 mt-1">Đang diễn ra học kỳ</div>
                 </div>
 
-                <div class="p-5 rounded-2xl bg-white border border-[#E5E5EA] shadow-xs hover:border-orange-500/40 transition">
-                    <div class="flex items-center justify-between text-slate-500 mb-2">
-                        <span class="text-xs font-semibold uppercase">Tổng Ca Trực</span>
-                        <div class="w-8 h-8 rounded-lg bg-blue-500/20 text-blue-500 flex items-center justify-center text-sm">
-                            <i class="fa-solid fa-clock"></i>
+                <div class="p-4 rounded-xl bg-white border border-slate-200 shadow-xs">
+                    <div class="flex items-center justify-between text-slate-500 mb-1.5">
+                        <span class="text-xs font-medium">Tổng ca trực</span>
+                        <div class="w-7 h-7 rounded-md bg-slate-100 text-slate-600 flex items-center justify-center text-xs">
+                            <i class="fa-regular fa-clock"></i>
                         </div>
                     </div>
-                    <div class="text-3xl font-extrabold text-[#1D1D1F]"><?= number_format($stats['total_shifts'] ?? 0) ?></div>
-                    <div class="text-[11px] text-slate-500 mt-1 font-medium">
-                        <span>Đa dạng khung giờ</span>
-                    </div>
+                    <div class="text-2xl font-bold text-slate-900 font-mono tabular-nums"><?= number_format($stats['total_shifts'] ?? 0) ?></div>
+                    <div class="text-[11px] text-slate-500 mt-1">Khung giờ hoạt động</div>
                 </div>
 
-                <div class="p-5 rounded-2xl bg-white border border-[#E5E5EA] shadow-xs hover:border-orange-500/40 transition">
-                    <div class="flex items-center justify-between text-slate-500 mb-2">
-                        <span class="text-xs font-semibold uppercase">Tỷ Lệ Lấp Đầy</span>
-                        <div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-500 flex items-center justify-center text-sm">
+                <div class="p-4 rounded-xl bg-white border border-slate-200 shadow-xs">
+                    <div class="flex items-center justify-between text-slate-500 mb-1.5">
+                        <span class="text-xs font-medium">Tỷ lệ lấp đầy</span>
+                        <div class="w-7 h-7 rounded-md bg-slate-100 text-slate-600 flex items-center justify-center text-xs">
                             <i class="fa-solid fa-chart-pie"></i>
                         </div>
                     </div>
-                    <div class="text-3xl font-extrabold text-emerald-600"><?= $stats['fill_rate_percent'] ?? 0 ?>%</div>
-                    <div class="text-[11px] text-slate-500 mt-1 font-medium">
-                        <span>Chỉ tiêu tuyển CTV</span>
-                    </div>
+                    <div class="text-2xl font-bold text-emerald-600 font-mono tabular-nums"><?= $stats['fill_rate_percent'] ?? 0 ?>%</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Chỉ tiêu phân bổ</div>
                 </div>
 
-                <div class="p-5 rounded-2xl bg-white border border-[#E5E5EA] shadow-xs hover:border-orange-500/40 transition">
-                    <div class="flex items-center justify-between text-slate-500 mb-2">
-                        <span class="text-xs font-semibold uppercase">CTV Tham Gia</span>
-                        <div class="w-8 h-8 rounded-lg bg-purple-500/20 text-purple-500 flex items-center justify-center text-sm">
+                <div class="p-4 rounded-xl bg-white border border-slate-200 shadow-xs">
+                    <div class="flex items-center justify-between text-slate-500 mb-1.5">
+                        <span class="text-xs font-medium">Cộng tác viên</span>
+                        <div class="w-7 h-7 rounded-md bg-slate-100 text-slate-600 flex items-center justify-center text-xs">
                             <i class="fa-solid fa-users"></i>
                         </div>
                     </div>
-                    <div class="text-3xl font-extrabold text-[#1D1D1F]"><?= number_format($stats['active_collaborators'] ?? 0) ?></div>
-                    <div class="text-[11px] text-purple-600 mt-1 font-medium">
-                        <span>Sinh viên FPoly</span>
-                    </div>
+                    <div class="text-2xl font-bold text-slate-900 font-mono tabular-nums"><?= number_format($stats['active_collaborators'] ?? 0) ?></div>
+                    <div class="text-[11px] text-slate-500 mt-1">Sinh viên FPoly</div>
                 </div>
             </div>
 
@@ -105,26 +91,26 @@ declare(strict_types=1);
     </div>
 </section>
 
-<!-- Search & Filter Container (Floated slightly over hero) -->
-<section id="eventListSection" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 relative z-20">
-    <div class="bg-white rounded-2xl shadow-xl border border-slate-200/80 p-5">
+<!-- Search & Filter Container -->
+<section id="eventListSection" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 relative z-20">
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
         <form method="GET" action="/" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
             
             <!-- Search Keyword Input -->
             <div class="md:col-span-6 relative">
                 <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                    <i class="fa-solid fa-magnifying-glass text-xs"></i>
                 </div>
-                <input type="text" name="keyword" value="<?= htmlspecialchars($filterKeyword ?? '') ?>" placeholder="Tìm tên sự kiện, công nghệ, chủ đề workshop..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 placeholder-slate-400">
+                <input type="text" name="keyword" value="<?= htmlspecialchars($filterKeyword ?? '') ?>" placeholder="Tìm kiếm theo tên sự kiện, chủ đề..." class="w-full pl-9 pr-4 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 placeholder-slate-400">
             </div>
 
             <!-- Location Dropdown -->
             <div class="md:col-span-4 relative">
                 <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <i class="fa-solid fa-location-dot text-sm"></i>
+                    <i class="fa-solid fa-location-dot text-xs"></i>
                 </div>
-                <select name="location_id" class="w-full pl-10 pr-8 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 bg-white text-slate-700">
-                    <option value="">-- Tất cả địa điểm / Hội trường --</option>
+                <select name="location_id" class="w-full pl-9 pr-8 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 bg-white text-slate-700">
+                    <option value="">Tất cả địa điểm / Hội trường</option>
                     <?php foreach ($locations as $loc): ?>
                         <option value="<?= $loc['id'] ?>" <?= (isset($filterLocation) && (int)$filterLocation === (int)$loc['id']) ? 'selected' : '' ?>>
                             <?= htmlspecialchars($loc['name']) ?> (Sức chứa: <?= $loc['capacity'] ?>)
@@ -135,13 +121,13 @@ declare(strict_types=1);
 
             <!-- Submit Button & Reset -->
             <div class="md:col-span-2 flex items-center gap-2">
-                <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-fpoly-primary hover:bg-fpoly-hover text-white text-sm font-bold shadow-md shadow-orange-500/20 transition flex items-center justify-center gap-2">
+                <button type="submit" class="w-full py-2 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2">
                     <i class="fa-solid fa-filter text-xs"></i>
                     <span>Lọc</span>
                 </button>
                 <?php if (!empty($filterKeyword) || !empty($filterLocation)): ?>
-                    <a href="/" class="p-2.5 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-100 transition" title="Đặt lại bộ lọc">
-                        <i class="fa-solid fa-rotate-left text-sm"></i>
+                    <a href="/" class="p-2 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 transition-colors" title="Đặt lại bộ lọc">
+                        <i class="fa-solid fa-rotate-left text-xs"></i>
                     </a>
                 <?php endif; ?>
             </div>
@@ -152,25 +138,25 @@ declare(strict_types=1);
 
 <!-- Event Grid List -->
 <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-    <div class="flex items-center justify-between mb-8">
+    <div class="flex items-center justify-between mb-6">
         <div>
-            <h2 class="text-2xl font-bold text-slate-900 tracking-tight">Sự Kiện Sắp Diễn Ra</h2>
-            <p class="text-sm text-slate-500 mt-1">Chọn sự kiện để xem chi tiết các ca trực cần hỗ trợ và đăng ký ngay</p>
+            <h2 class="text-xl font-bold text-slate-900 tracking-tight">Sự kiện sắp diễn ra</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Chọn sự kiện để xem phân rã ca trực và đăng ký nhận ca</p>
         </div>
-        <div class="text-xs text-slate-500 font-medium bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200">
-            Tìm thấy: <strong class="text-slate-800"><?= count($events) ?></strong> sự kiện
+        <div class="text-xs text-slate-600 font-medium bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200 font-mono">
+            <?= count($events) ?> sự kiện
         </div>
     </div>
 
     <?php if (empty($events)): ?>
-        <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
-            <div class="w-16 h-16 rounded-full bg-orange-50 text-orange-500 flex items-center justify-center mx-auto mb-4 text-2xl">
+        <div class="bg-white rounded-xl border border-dashed border-slate-300 p-12 text-center">
+            <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center mx-auto mb-3 text-lg">
                 <i class="fa-solid fa-calendar-xmark"></i>
             </div>
-            <h3 class="text-base font-bold text-slate-800 mb-1">Không tìm thấy sự kiện phù hợp</h3>
+            <h3 class="text-sm font-bold text-slate-800 mb-1">Không tìm thấy sự kiện phù hợp</h3>
             <p class="text-xs text-slate-500 mb-4 max-w-sm mx-auto">Vui lòng thử từ khóa khác hoặc bỏ chọn bộ lọc để xem toàn bộ sự kiện hiện có.</p>
-            <a href="/" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1D1D1F] text-white text-xs font-semibold hover:bg-slate-800 transition">
-                <i class="fa-solid fa-arrow-left"></i>
+            <a href="/" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors">
+                <i class="fa-solid fa-arrow-left text-[11px]"></i>
                 <span>Xem tất cả sự kiện</span>
             </a>
         </div>
@@ -185,83 +171,83 @@ declare(strict_types=1);
                 $startTime = date('H:i', strtotime($event['start_time']));
                 $endTime = date('H:i', strtotime($event['end_time']));
                 ?>
-                <div class="group bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-orange-500/40 transition-all duration-300 flex flex-col overflow-hidden">
+                <div class="bg-white rounded-xl border border-slate-200 shadow-xs hover:border-slate-300 transition-colors flex flex-col overflow-hidden">
                     
                     <!-- Event Banner Image / Fallback Header -->
-                    <div class="relative h-48 bg-gradient-to-tr from-slate-800 to-slate-900 overflow-hidden">
+                    <div class="relative h-44 bg-slate-900 overflow-hidden">
                         <?php if (!empty($event['banner_url']) && str_starts_with($event['banner_url'], 'http')): ?>
-                            <img src="<?= htmlspecialchars($event['banner_url']) ?>" alt="<?= htmlspecialchars($event['title']) ?>" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90">
+                            <img src="<?= htmlspecialchars($event['banner_url']) ?>" alt="<?= htmlspecialchars($event['title']) ?>" class="w-full h-full object-cover opacity-90">
                         <?php else: ?>
-                            <div class="w-full h-full flex flex-col items-center justify-center text-slate-400 bg-gradient-to-br from-slate-900 via-orange-950/20 to-slate-900 p-6 text-center">
-                                <i class="fa-solid fa-champagne-glasses text-4xl text-orange-400/60 mb-2"></i>
-                                <span class="text-xs font-semibold text-slate-300">FPT Polytechnic Event</span>
+                            <div class="w-full h-full flex flex-col items-center justify-center text-slate-400 bg-slate-900 p-6 text-center">
+                                <i class="fa-regular fa-calendar-check text-3xl text-slate-500 mb-2"></i>
+                                <span class="text-xs font-medium text-slate-400">FPT Polytechnic Event</span>
                             </div>
                         <?php endif; ?>
 
                         <!-- Floating Badges -->
-                        <div class="absolute top-3 left-3 flex items-center gap-1.5">
-                            <span class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-white/90 backdrop-blur-md text-slate-900 shadow-sm">
-                                <i class="fa-regular fa-calendar mr-1 text-orange-500"></i><?= $startDate ?>
+                        <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded text-[11px] font-medium bg-white/95 text-slate-900 shadow-2xs">
+                                <i class="fa-regular fa-calendar mr-1 text-slate-600"></i><?= $startDate ?>
                             </span>
                         </div>
-                        <div class="absolute top-3 right-3">
-                            <span class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-emerald-500 text-white shadow-sm">
+                        <div class="absolute top-2.5 right-2.5">
+                            <span class="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-900/80 text-white shadow-2xs">
                                 <?= htmlspecialchars($event['status'] ?? 'Published') ?>
                             </span>
                         </div>
 
                         <!-- Location overlay bar -->
-                        <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-3 text-white">
+                        <div class="absolute bottom-0 inset-x-0 bg-slate-950/70 p-2 text-white">
                             <div class="flex items-center gap-1.5 text-xs">
-                                <i class="fa-solid fa-location-dot text-orange-400"></i>
+                                <i class="fa-solid fa-location-dot text-slate-400"></i>
                                 <span class="font-medium truncate"><?= htmlspecialchars($event['location_name'] ?? 'Khuôn viên FPoly') ?></span>
                             </div>
                         </div>
                     </div>
 
                     <!-- Card Body -->
-                    <div class="p-5 flex-grow flex flex-col justify-between">
+                    <div class="p-4 flex-grow flex flex-col justify-between">
                         <div>
                             <!-- Time Range -->
-                            <div class="text-xs font-semibold text-orange-600 mb-1 flex items-center gap-1.5">
+                            <div class="text-xs font-medium text-slate-500 mb-1 flex items-center gap-1.5">
                                 <i class="fa-regular fa-clock"></i>
                                 <span><?= $startTime ?> - <?= $endTime ?></span>
                             </div>
 
                             <!-- Title -->
-                            <h3 class="text-lg font-bold text-slate-900 group-hover:text-fpoly-primary transition-colors line-clamp-2 leading-snug mb-2">
+                            <h3 class="text-base font-semibold text-slate-900 hover:text-orange-600 transition-colors line-clamp-2 leading-snug mb-1.5">
                                 <a href="/event/detail/<?= $event['id'] ?>">
                                     <?= htmlspecialchars($event['title']) ?>
                                 </a>
                             </h3>
 
                             <!-- Short Description -->
-                            <p class="text-xs text-slate-500 line-clamp-2 mb-4 leading-relaxed">
+                            <p class="text-xs text-slate-500 line-clamp-2 mb-3 leading-relaxed">
                                 <?= htmlspecialchars($event['description'] ?? 'Chương trình phối hợp cộng tác viên sinh viên FPT Polytechnic.') ?>
                             </p>
                         </div>
 
                         <!-- Progress & Shifts breakdown -->
-                        <div class="pt-4 border-t border-slate-100">
+                        <div class="pt-3 border-t border-slate-100">
                             <div class="flex items-center justify-between text-xs text-slate-600 mb-1.5">
-                                <span class="font-medium flex items-center gap-1">
-                                    <i class="fa-solid fa-users-gear text-slate-400"></i>
-                                    <span>Đã tuyển: <strong><?= $approved ?></strong>/<?= $target ?> CTV</span>
+                                <span class="font-normal flex items-center gap-1">
+                                    <i class="fa-solid fa-users text-slate-400 text-[11px]"></i>
+                                    <span>Đã tuyển: <strong class="font-semibold text-slate-800"><?= $approved ?></strong>/<?= $target ?> CTV</span>
                                 </span>
-                                <span class="font-bold <?= $percent >= 100 ? 'text-rose-500' : 'text-emerald-600' ?>">
+                                <span class="font-mono text-xs <?= $percent >= 100 ? 'text-rose-600 font-semibold' : 'text-slate-700 font-medium' ?>">
                                     <?= $percent ?>%
                                 </span>
                             </div>
                             
                             <!-- Progress Bar -->
-                            <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden mb-4">
-                                <div class="bg-gradient-to-r from-orange-500 to-amber-400 h-1.5 rounded-full transition-all duration-500" style="width: <?= $percent ?>%"></div>
+                            <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden mb-3">
+                                <div class="bg-orange-500 h-1.5 rounded-full" style="width: <?= $percent ?>%"></div>
                             </div>
 
                             <!-- CTA Button -->
-                            <a href="/event/detail/<?= $event['id'] ?>" class="w-full py-2.5 px-4 rounded-xl bg-[#1D1D1F] group-hover:bg-fpoly-primary text-white text-xs font-bold text-center block transition shadow-sm flex items-center justify-center gap-2">
-                                <span>Xem Chi Tiết & Đăng Ký Ca</span>
-                                <i class="fa-solid fa-arrow-right text-[11px] group-hover:translate-x-1 transition-transform"></i>
+                            <a href="/event/detail/<?= $event['id'] ?>" class="w-full py-2 px-3 rounded-lg bg-slate-900 hover:bg-orange-600 text-white text-xs font-semibold text-center block transition-colors shadow-2xs flex items-center justify-center gap-1.5">
+                                <span>Xem chi tiết &amp; Đăng ký ca</span>
+                                <i class="fa-solid fa-arrow-right text-[10px]"></i>
                             </a>
                         </div>
                     </div>

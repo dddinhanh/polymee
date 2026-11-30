@@ -1,7 +1,7 @@
 <?php
 /**
  * PolyMee - AdminController
- * Bảng điều khiển quản trị, duyệt nghiệm thu minh chứng và màn hình chiếu Dynamic QR Code
+ * Bảng điều khiển quản trị và duyệt nghiệm thu minh chứng
  */
 
 declare(strict_types=1);
@@ -36,33 +36,6 @@ class AdminController extends BaseController
             'stats' => $stats,
             'events' => $events,
             'submissions' => $submissions
-        ]);
-    }
-
-    /**
-     * Chuyển hướng về Dashboard (Loại bỏ màn hình chiếu Dynamic QR theo yêu cầu người dùng)
-     */
-    public function qrProjector(?string $shiftIdParam = null): void
-    {
-        $this->redirect(URL_ROOT . '/dashboard');
-    }
-
-    /**
-     * API làm mới mã Dynamic QR Code (gọi định kỳ mỗi 30s từ client)
-     */
-    public function refreshQr(): void
-    {
-        $eventId = (int)($_GET['event_id'] ?? 1);
-        $shiftId = (int)($_GET['shift_id'] ?? 1);
-
-        $token = DynamicQrHelper::generateToken($eventId, $shiftId);
-
-        $this->json([
-            'success' => true,
-            'token' => $token,
-            'ttl' => QR_TTL_SECONDS,
-            'timestamp' => time(),
-            'formatted_time' => date('H:i:s d/m/Y')
         ]);
     }
 

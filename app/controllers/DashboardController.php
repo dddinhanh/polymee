@@ -111,25 +111,53 @@ class DashboardController extends BaseController
         $stmtAcc->execute($paramsAccounting);
         $accountingList = $stmtAcc->fetchAll(PDO::FETCH_ASSOC);
 
+        // Che mờ dữ liệu PII (CCCD, STK) nếu người xem không phải Admin / Hành chính và không phải chủ hồ sơ
+        $canViewUnmaskedPii = in_array($permissions['role'], ['ADMIN', 'STAFF'], true);
+        $currentUserId = (int)($this->currentUser['id'] ?? 0);
+        if (!$canViewUnmaskedPii) {
+            foreach ($accountingList as &$accRow) {
+                if ((int)($accRow['user_id'] ?? 0) !== $currentUserId) {
+                    $accRow['id_card_number'] = $this->maskSensitiveString($accRow['id_card_number'] ?? '');
+                    $accRow['bank_account_number'] = $this->maskSensitiveString($accRow['bank_account_number'] ?? '');
+                    $accRow['vneid_image_url'] = '';
+                }
+            }
+            unset($accRow);
+        }
+
         // 5. Lấy danh sách Ghi chú / Lịch hẹn toàn trường (Calendar Notes & Memos theo BA Baseline)
         $calendarNotes = $db->query("SELECT * FROM calendar_notes ORDER BY date ASC")->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
-        // 6. Lấy thông tin tài khoản CTV hiện tại (cho form cập nhật hồ sơ ngân hàng / VNeID)
+        // 6. Lấy thông tin tài khoản CTV hiện tại (loại bỏ password_hash)
         $stmtUser = $db->prepare("SELECT u.*, r.name as role_name, r.description as role_desc FROM users u INNER JOIN roles r ON u.role_id = r.id WHERE u.id = :uid");
-        $stmtUser->execute([':uid' => $this->currentUser['id'] ?? 0]);
-        $userProfile = $stmtUser->fetch(PDO::FETCH_ASSOC) ?: $this->currentUser;
+        $stmtUser->execute([':uid' => $currentUserId]);
+        $userProfile = $this->sanitizeUserForClient($stmtUser->fetch(PDO::FETCH_ASSOC) ?: $this->currentUser);
 
-        // 7. Lấy danh sách toàn bộ người dùng & vai trò (phục vụ Quản Trị Cấp Quyền)
-        $stmtAllUsers = $db->query("SELECT u.*, r.name as role_name, r.description as role_desc FROM users u INNER JOIN roles r ON u.role_id = r.id ORDER BY u.id ASC");
-        $allUsers = $stmtAllUsers->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        // 7. Phân quyền dữ liệu danh sách người dùng (Không bao giờ chọn password_hash hay lộ PII cho Student/Guest)
+        $allUsers = [];
+        if ($permissions['role'] === 'ADMIN') {
+            $stmtAllUsers = $db->query("SELECT u.id, u.student_code, u.full_name, u.email, u.phone, u.department, u.skills, u.role_id, u.is_active, u.created_at, r.name as role_name, r.description as role_desc FROM users u INNER JOIN roles r ON u.role_id = r.id ORDER BY u.id ASC");
+            $allUsers = $stmtAllUsers->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        } elseif (in_array($permissions['role'], ['LECTURER', 'STAFF'], true)) {
+            $stmtRoster = $db->query("SELECT u.id, u.student_code, u.full_name, u.email, u.phone, u.department, u.skills, u.role_id, u.is_active, r.name as role_name FROM users u INNER JOIN roles r ON u.role_id = r.id WHERE u.role_id IN (4, 6) ORDER BY u.id ASC");
+            $allUsers = $stmtRoster->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        }
 
-        // 8. Lấy danh mục tất cả vai trò hệ thống
-        $stmtRoles = $db->query("SELECT * FROM roles ORDER BY id ASC");
-        $roles = $stmtRoles->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        // 8. Lấy danh mục tất cả vai trò hệ thống (chỉ cho Admin hoặc role cần hiển thị)
+        $roles = [];
+        if (!empty($permissions['canManageRoles'])) {
+            $stmtRoles = $db->query("SELECT * FROM roles ORDER BY id ASC");
+            $roles = $stmtRoles->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        }
 
-        // 9. Lấy nhật ký lịch sử thao tác hệ thống (Audit Trail)
-        $stmtLogs = $db->query("SELECT * FROM activity_logs ORDER BY created_at DESC LIMIT 60");
-        $activityLogs = $stmtLogs->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        // 9. Lấy nhật ký lịch sử thao tác hệ thống (Audit Trail - chỉ cấp cho role có quyền)
+        $activityLogs = [];
+        if (!empty($permissions['canViewAuditLogs'])) {
+            $stmtLogs = $db->query("SELECT * FROM activity_logs ORDER BY created_at DESC LIMIT 60");
+            $activityLogs = $stmtLogs->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        }
+
+        $safeCurrentUser = $this->sanitizeUserForClient($this->currentUser);
 
         // Render view chuyên biệt Bootstrap 5 & Apple macOS Sonoma / iPadOS
         $this->renderBootstrapDashboard('dashboard/index', [
@@ -144,7 +172,7 @@ class DashboardController extends BaseController
             'allUsers' => $allUsers,
             'roles' => $roles,
             'activityLogs' => $activityLogs,
-            'currentUser' => $this->currentUser,
+            'currentUser' => $safeCurrentUser,
             'permissions' => $permissions,
             'flash' => SessionHelper::getFlash(),
             'csrfToken' => SessionHelper::getCsrfToken()
@@ -160,6 +188,9 @@ class DashboardController extends BaseController
 
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             $this->json(['success' => false, 'message' => 'Phương thức không được hỗ trợ.'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
             return;
         }
 
@@ -234,6 +265,9 @@ class DashboardController extends BaseController
             $this->json(['success' => false, 'message' => 'Phương thức không được hỗ trợ.'], 405);
             return;
         }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
 
         // Kiểm tra quyền RBAC: Kế toán, Trưởng HC, Admin
         $permissions = RolePermissionHelper::getPermissions($this->currentUser);
@@ -243,15 +277,26 @@ class DashboardController extends BaseController
         }
 
         $assignmentId = (int)($_POST['assignment_id'] ?? 0);
-        $status = trim($_POST['status'] ?? 'Approved'); // 'Pending', 'Approved', 'Paid'
+        $status = trim($_POST['status'] ?? 'Approved'); // 'Pending', 'Approved', 'Paid', 'Revision_Required'
         $note = trim($_POST['note'] ?? '');
 
-        if ($assignmentId <= 0) {
-            $this->json(['success' => false, 'message' => 'Hồ sơ nghiệm thu không hợp lệ.'], 400);
+        if ($assignmentId <= 0 || !in_array($status, ['Pending', 'Approved', 'Paid', 'Revision_Required'], true)) {
+            $this->json(['success' => false, 'message' => 'Hồ sơ nghiệm thu hoặc trạng thái không hợp lệ.'], 400);
             return;
         }
 
         $db = Database::getInstance()->getConnection();
+        $stmtCheck = $db->prepare("SELECT accounting_status, school_status FROM shift_assignments WHERE id = :id");
+        $stmtCheck->execute([':id' => $assignmentId]);
+        $existing = $stmtCheck->fetch(PDO::FETCH_ASSOC);
+        if (!$existing) {
+            $this->json(['success' => false, 'message' => 'Không tìm thấy hồ sơ nghiệm thu.'], 404);
+            return;
+        }
+        if (($existing['school_status'] ?? '') === 'Signed_Paid' || ($existing['accounting_status'] ?? '') === 'Paid') {
+            $this->json(['success' => false, 'message' => 'Hợp đồng đã ký duyệt và chi trả thù lao, không thể thay đổi trạng thái ngược lại.'], 409);
+            return;
+        }
         $stmt = $db->prepare("UPDATE shift_assignments SET accounting_status = :st, accounting_note = :note WHERE id = :id");
         $stmt->execute([
             ':st' => $status,
@@ -273,6 +318,9 @@ class DashboardController extends BaseController
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             $this->json(['success' => false, 'message' => 'Phương thức không được hỗ trợ.'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
             return;
         }
 
@@ -321,6 +369,9 @@ class DashboardController extends BaseController
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             $this->json(['success' => false, 'message' => 'Phương thức không được hỗ trợ.'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
             return;
         }
 
@@ -388,6 +439,9 @@ class DashboardController extends BaseController
             $this->json(['success' => false, 'message' => 'Phương thức không được hỗ trợ.'], 405);
             return;
         }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
 
         // Kiểm tra quyền RBAC: Giảng viên/BTC, Trưởng HC, Admin
         $permissions = RolePermissionHelper::getPermissions($this->currentUser);
@@ -407,6 +461,17 @@ class DashboardController extends BaseController
         }
 
         $db = Database::getInstance()->getConnection();
+        $stmtCheck = $db->prepare("SELECT accounting_status, school_status FROM shift_assignments WHERE id = :id");
+        $stmtCheck->execute([':id' => $assignmentId]);
+        $existing = $stmtCheck->fetch(PDO::FETCH_ASSOC);
+        if (!$existing) {
+            $this->json(['success' => false, 'message' => 'Không tìm thấy hồ sơ cần thẩm định.'], 404);
+            return;
+        }
+        if (($existing['school_status'] ?? '') === 'Signed_Paid' || ($existing['accounting_status'] ?? '') === 'Paid') {
+            $this->json(['success' => false, 'message' => 'Hợp đồng đã được ký duyệt và chi trả, không thể thẩm định lại.'], 409);
+            return;
+        }
 
         // Xử lý khi Giảng viên chọn "Yêu cầu bổ sung"
         if ($decision === 'request_more') {
@@ -479,6 +544,9 @@ class DashboardController extends BaseController
             $this->json(['success' => false, 'message' => 'Phương thức không được hỗ trợ.'], 405);
             return;
         }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
 
         // Kiểm tra quyền RBAC: Nhân viên hành chính, Trưởng HC, Admin
         $permissions = RolePermissionHelper::getPermissions($this->currentUser);
@@ -495,6 +563,21 @@ class DashboardController extends BaseController
         }
 
         $db = Database::getInstance()->getConnection();
+        $stmtCheck = $db->prepare("SELECT lecturer_verified, contract_code, school_status FROM shift_assignments WHERE id = :id");
+        $stmtCheck->execute([':id' => $assignmentId]);
+        $existing = $stmtCheck->fetch(PDO::FETCH_ASSOC);
+        if (!$existing) {
+            $this->json(['success' => false, 'message' => 'Không tìm thấy hợp đồng nghiệm thu.'], 404);
+            return;
+        }
+        if (empty($existing['lecturer_verified']) || empty($existing['contract_code'])) {
+            $this->json(['success' => false, 'message' => 'Hồ sơ chưa được Giảng viên / Ban tổ chức nghiệm thu minh chứng nên chưa đủ điều kiện ký duyệt chi trả.'], 400);
+            return;
+        }
+        if (($existing['school_status'] ?? '') === 'Signed_Paid') {
+            $this->json(['success' => false, 'message' => 'Hợp đồng này đã được ký duyệt và thanh toán trước đó.'], 409);
+            return;
+        }
         $stmt = $db->prepare("UPDATE shift_assignments SET 
                                 school_status = 'Signed_Paid',
                                 accounting_status = 'Paid'
@@ -522,6 +605,9 @@ class DashboardController extends BaseController
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             $this->json(['success' => false, 'message' => 'Phương thức không được hỗ trợ.'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
             return;
         }
 
@@ -598,6 +684,9 @@ class DashboardController extends BaseController
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             $this->json(['success' => false, 'message' => 'Yêu cầu không hợp lệ'], 400);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
             return;
         }
 
@@ -689,6 +778,9 @@ class DashboardController extends BaseController
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             $this->json(['success' => false, 'message' => 'Phương thức không hợp lệ'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
             return;
         }
 
@@ -783,6 +875,9 @@ class DashboardController extends BaseController
             $this->json(['success' => false, 'message' => 'Phương thức không hợp lệ'], 405);
             return;
         }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
 
         // Kiểm tra quyền RBAC: CHỈ Admin
         $permissions = RolePermissionHelper::getPermissions($this->currentUser);
@@ -846,6 +941,9 @@ class DashboardController extends BaseController
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             $this->json(['success' => false, 'message' => 'Phương thức không hợp lệ'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
             return;
         }
 
@@ -930,6 +1028,9 @@ class DashboardController extends BaseController
             $this->json(['success' => false, 'message' => 'Phương thức không hợp lệ'], 405);
             return;
         }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
 
         $permissions = RolePermissionHelper::getPermissions($this->currentUser);
         if (!$permissions['canManageRoles']) {
@@ -1005,7 +1106,7 @@ class DashboardController extends BaseController
         $viewFile = APP_ROOT . '/app/views/' . $view . '.php';
 
         if (file_exists($viewFile)) {
-            require_once $viewFile;
+            require $viewFile;
         } else {
             throw new RuntimeException("Không tìm thấy view: {$viewFile}");
         }
@@ -1085,6 +1186,9 @@ class DashboardController extends BaseController
             $this->json(['success' => false, 'message' => 'Phương thức không được hỗ trợ.'], 405);
             return;
         }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
 
         if (!$this->currentUser) {
             $this->json(['success' => false, 'message' => 'Vui lòng đăng nhập để thực hiện.'], 401);
@@ -1162,6 +1266,9 @@ class DashboardController extends BaseController
             $this->json(['success' => false, 'message' => 'Phương thức không được hỗ trợ.'], 405);
             return;
         }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
 
         if (!$this->currentUser) {
             $this->json(['success' => false, 'message' => 'Vui lòng đăng nhập để thực hiện.'], 401);
@@ -1231,6 +1338,9 @@ class DashboardController extends BaseController
             $this->json(['success' => false, 'message' => 'Phương thức không được hỗ trợ.'], 405);
             return;
         }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
 
         if (!$this->currentUser) {
             $this->json(['success' => false, 'message' => 'Vui lòng đăng nhập để thực hiện.'], 401);
@@ -1244,7 +1354,7 @@ class DashboardController extends BaseController
         }
 
         $db = Database::getInstance()->getConnection();
-        $stmt = $db->prepare("SELECT sa.*, s.name as shift_name, u.full_name as user_name FROM shift_assignments sa INNER JOIN shifts s ON sa.shift_id = s.id INNER JOIN users u ON sa.user_id = u.id WHERE sa.id = :id");
+        $stmt = $db->prepare("SELECT sa.*, s.name as shift_name, s.start_time as shift_start_time, u.full_name as user_name FROM shift_assignments sa INNER JOIN shifts s ON sa.shift_id = s.id INNER JOIN users u ON sa.user_id = u.id WHERE sa.id = :id");
         $stmt->execute([':id' => $assignmentId]);
         $assignment = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -1257,9 +1367,24 @@ class DashboardController extends BaseController
         $role = $permissions['role'];
         $currentUserId = (int)($this->currentUser['id'] ?? 0);
 
-        if (!in_array($role, ['ADMIN', 'HEAD_ADMIN', 'LECTURER'], true) && (int)$assignment['user_id'] !== $currentUserId) {
+        if (!in_array($role, ['ADMIN', 'STAFF', 'LECTURER'], true) && (int)$assignment['user_id'] !== $currentUserId) {
             $this->json(['success' => false, 'message' => 'Bạn không có quyền hủy phân công này.'], 403);
             return;
+        }
+
+        // Chặn hủy phân công đã nghiệm thu hoặc đã ký duyệt thanh toán
+        if (!empty($assignment['lecturer_verified']) || in_array($assignment['accounting_status'] ?? '', ['Approved', 'Paid'], true) || ($assignment['school_status'] ?? '') === 'Signed_Paid') {
+            $this->json(['success' => false, 'message' => 'Ca trực đã được nghiệm thu hoặc quyết toán hợp đồng, không thể hủy phân công.'], 409);
+            return;
+        }
+
+        // Freeze window 2 giờ cho CTV / Media tự hủy
+        if (!in_array($role, ['ADMIN', 'STAFF', 'LECTURER'], true) && !empty($assignment['shift_start_time'])) {
+            $secondsUntilStart = strtotime((string)$assignment['shift_start_time']) - time();
+            if ($secondsUntilStart < 7200) {
+                $this->json(['success' => false, 'message' => 'Không thể tự hủy ca trực trong vòng 2 giờ trước khi bắt đầu. Vui lòng liên hệ Giảng viên hoặc Ban tổ chức.'], 403);
+                return;
+            }
         }
 
         try {

@@ -15,10 +15,6 @@ define('SITE_NAME', 'PolyMee - Hệ Thống Quản Trị Sự Kiện & Điều P
 define('FPOLY_CAMPUS', 'FPT Polytechnic TP. Hồ Chí Minh');
 define('FPOLY_HOTLINE', '1900 2640');
 
-// Khóa bí mật phục vụ sinh mã Dynamic QR HMAC-SHA256
-define('QR_SECRET_KEY', 'FPOLY_POLYMEE_SECRET_HMAC_KEY_2026_CDIO');
-define('QR_TTL_SECONDS', 30);
-
 // Khóa bí mật CSRF
 define('CSRF_SECRET_KEY', 'FPOLY_CSRF_TOKEN_SECRET_2026');
 

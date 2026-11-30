@@ -14,17 +14,20 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../helpers/RolePermissionHelper.php';
+require_once __DIR__ . '/../services/AiService.php';
 
 class AiAssistantController extends BaseController
 {
     private UserModel $userModel;
     private DriveSubmissionModel $driveModel;
+    private AiService $aiService;
 
     public function __construct()
     {
         parent::__construct();
         $this->userModel = new UserModel();
         $this->driveModel = new DriveSubmissionModel();
+        $this->aiService = new AiService();
     }
 
     /**
@@ -34,6 +37,9 @@ class AiAssistantController extends BaseController
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             $this->json(['success' => false, 'message' => 'Yêu cầu phương thức POST'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
             return;
         }
 
@@ -49,6 +55,7 @@ class AiAssistantController extends BaseController
         $response = $this->processAiMessage($userId, $message);
         $this->json([
             'success' => true,
+            'ai_mode' => $this->aiService->isLiveLlmConfigured() ? 'gemini-live' : 'local-engine',
             'user_message' => $message,
             'reply' => $response['text'],
             'reply_html' => $response['reply_html'] ?? null,
@@ -194,7 +201,7 @@ class AiAssistantController extends BaseController
         }
 
         // 10. Ý ĐỊNH J: Hướng dẫn điểm danh & Chụp ảnh minh chứng hiện trường
-        if (str_contains($lower, 'điểm danh') || str_contains($lower, 'quét qr') || str_contains($lower, 'checkin') || str_contains($lower, 'minh chứng') || str_contains($lower, 'chụp ảnh')) {
+        if (str_contains($lower, 'điểm danh') || str_contains($lower, 'checkin') || str_contains($lower, 'minh chứng') || str_contains($lower, 'chụp ảnh')) {
             return [
                 'type' => 'GENERAL',
                 'text' => "📸 **Quy trình Điểm Danh & Nghiệm Thu Hiện Trường FPT Polytechnic (Zero-Fraud):**\n\n" .
@@ -205,8 +212,50 @@ class AiAssistantController extends BaseController
             ];
         }
 
-        // 11. Mặc định: Phản hồi chào mừng và gợi ý câu hỏi thông minh THEO PHÂN QUYỀN TỪNG ROLE
+        // 11. Nếu đã cấu hình Gemini API Key thực tế, gọi LLM + Function Calling cho câu hỏi mở
+        if ($this->aiService->isLiveLlmConfigured()) {
+            $llmResponse = $this->aiService->askWithTools(
+                $msg,
+                $user,
+                $perms,
+                fn(string $toolName, array $args): array => $this->executeLlmTool($toolName, $userId, $perms)
+            );
+            if ($llmResponse !== null) {
+                return $llmResponse;
+            }
+        }
+
+        // 12. Fallback: Phản hồi chào mừng và gợi ý câu hỏi thông minh THEO PHÂN QUYỀN TỪNG ROLE
         return $this->buildRoleBasedDefaultResponse($user, $perms);
+    }
+
+    /**
+     * Thực thi các Function Tools được Gemini API yêu cầu (tuân thủ RBAC)
+     */
+    private function executeLlmTool(string $toolName, int $userId, array $perms): array
+    {
+        $db = Database::getInstance()->getConnection();
+
+        return match ($toolName) {
+            'get_events_overview' => [
+                'events' => $db->query("SELECT e.id, e.title, e.start_date, e.end_date, e.department, l.name as location_name FROM events e LEFT JOIN locations l ON e.location_id = l.id ORDER BY e.start_date DESC LIMIT 10")->fetchAll(PDO::FETCH_ASSOC) ?: []
+            ],
+            'get_my_shifts' => $this->fetchUserShiftsForTool($db, $userId),
+            'check_available_rooms' => (!empty($perms['canCreateEvent']) || !empty($perms['canManageCtvProfiles']))
+                ? ['locations' => $db->query("SELECT id, name, capacity, address FROM locations ORDER BY capacity DESC")->fetchAll(PDO::FETCH_ASSOC) ?: []]
+                : ['error' => 'Bạn không có quyền xem tình trạng phòng/hội trường.'],
+            'check_available_ctvs' => (!empty($perms['canCreateEvent']) || !empty($perms['canManageCtvProfiles']))
+                ? ['ctvs' => $db->query("SELECT id, student_code, full_name, department, skills FROM users WHERE role_id IN (4, 6) AND is_active = 1 LIMIT 20")->fetchAll(PDO::FETCH_ASSOC) ?: []]
+                : ['error' => 'Bạn không có quyền tra cứu danh sách CTV.'],
+            default => ['error' => 'Tool không được hỗ trợ.']
+        };
+    }
+
+    private function fetchUserShiftsForTool(PDO $db, int $userId): array
+    {
+        $stmt = $db->prepare("SELECT s.name as shift_name, s.start_time, s.end_time, e.title as event_title, sa.accounting_status, sa.school_status FROM shift_assignments sa INNER JOIN shifts s ON sa.shift_id = s.id INNER JOIN events e ON s.event_id = e.id WHERE sa.user_id = :uid ORDER BY s.start_time DESC LIMIT 10");
+        $stmt->execute([':uid' => $userId]);
+        return ['shifts' => $stmt->fetchAll(PDO::FETCH_ASSOC) ?: []];
     }
 
     /**

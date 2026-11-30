@@ -11,15 +11,7 @@ foreach ($shifts as $s) {
 }
 ?>
 
-<div class="bg-slate-100 border-b border-slate-200 py-3">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <nav class="flex items-center text-xs text-slate-500 gap-2">
-            <a href="/" class="hover:text-fpoly-primary transition">Trang chủ</a>
-            <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
-            <span class="text-slate-900 font-semibold">Lịch Trực Của Tôi</span>
-        </nav>
-    </div>
-</div>
+
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
     
@@ -27,7 +19,7 @@ foreach ($shifts as $s) {
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 sm:p-8">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             <div class="flex items-center gap-4">
-                <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-fpoly-primary to-orange-400 text-white flex items-center justify-center font-bold text-2xl shadow-lg shadow-orange-500/20">
+                <div class="w-16 h-16 rounded-2xl bg-orange-600 text-white flex items-center justify-center font-bold text-2xl shadow-xs">
                     <?= mb_substr($currentUser['full_name'] ?? 'U', 0, 1) ?>
                 </div>
                 <div>
@@ -45,12 +37,12 @@ foreach ($shifts as $s) {
             <!-- Total stats -->
             <div class="flex items-center gap-4 border-t sm:border-t-0 sm:border-l border-slate-100 pt-4 sm:pt-0 sm:pl-6">
                 <div class="text-center sm:text-right">
-                    <span class="text-xs text-slate-400 block font-semibold uppercase">Số Ca Trực</span>
-                    <span class="text-2xl font-extrabold text-slate-900"><?= count($shifts) ?></span>
+                    <span class="text-xs text-slate-500 block font-semibold">Số ca trực</span>
+                    <span class="text-2xl font-extrabold text-slate-900 tabular-nums"><?= count($shifts) ?></span>
                 </div>
                 <div class="text-center sm:text-right">
-                    <span class="text-xs text-slate-400 block font-semibold uppercase">Điểm Tích Cực</span>
-                    <span class="text-2xl font-extrabold text-amber-500">+<?= $totalPoints ?></span>
+                    <span class="text-xs text-slate-500 block font-semibold">Điểm tích cực</span>
+                    <span class="text-2xl font-extrabold text-amber-600 tabular-nums">+<?= $totalPoints ?></span>
                 </div>
             </div>
         </div>
@@ -88,13 +80,13 @@ foreach ($shifts as $s) {
                     $startFormatted = date('H:i - d/m/Y', strtotime($s['start_time']));
                     $endFormatted = date('H:i - d/m/Y', strtotime($s['end_time']));
                     ?>
-                    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 hover:border-orange-300 transition">
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 hover:border-slate-300 transition-colors">
                         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                             
                             <!-- Left: Shift Info -->
                             <div class="space-y-2">
                                 <div class="flex items-center gap-2 flex-wrap">
-                                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 uppercase tracking-wide">
+                                    <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800">
                                         <?= htmlspecialchars($s['assignment_status']) ?>
                                     </span>
                                     <h3 class="text-base font-bold text-slate-900"><?= htmlspecialchars($s['name']) ?></h3>
@@ -142,7 +134,7 @@ foreach ($shifts as $s) {
 
 <!-- Drive Submission Quick Modal -->
 <div id="driveSubmitModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-[#1D1D1F]/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 animate-in fade-in duration-150">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-lg border border-slate-200">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
             <div class="flex items-center gap-2">
                 <div class="w-8 h-8 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center">

@@ -6,26 +6,16 @@
 declare(strict_types=1);
 ?>
 
-<div class="bg-[#FAFAFC] text-[#1D1D1F] py-8 border-b border-[#E5E5EA]">
+<div class="bg-white text-slate-800 py-3.5 border-b border-slate-200">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-                <div class="flex items-center gap-2 mb-1">
-                    <span class="px-2.5 py-0.5 rounded text-[11px] font-bold bg-orange-500/20 text-orange-400 border border-orange-500/30">
-                        HỆ THỐNG QUẢN TRỊ VIÊN
-                    </span>
-                    <span class="text-xs text-slate-400">• FPT Polytechnic</span>
-                </div>
-                <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Bảng Điều Khiển Quản Trị & Nghiệm Thu</h1>
-                <p class="text-xs text-slate-400 mt-1">Quản lý sự kiện, ca trực và xét duyệt hồ sơ minh chứng Google Drive</p>
-            </div>
-
-            <div class="flex items-center gap-3">
-                <a href="/dashboard" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white text-xs font-bold shadow-lg shadow-orange-900/30 transition hover:scale-105">
-                    <i class="fa-solid fa-calendar-days text-sm"></i>
-                    <span>Xem Bảng Lịch Trung Tâm</span>
-                </a>
-            </div>
+        <div class="flex items-center justify-between gap-4">
+            <span class="text-xs font-medium text-slate-500">
+                Quản lý sự kiện, ca trực và xét duyệt hồ sơ minh chứng Google Drive
+            </span>
+            <a href="/dashboard" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs">
+                <i class="fa-solid fa-calendar-days text-xs"></i>
+                <span>Xem Bảng Lịch Trung Tâm</span>
+            </a>
         </div>
     </div>
 </div>
@@ -104,7 +94,7 @@ declare(strict_types=1);
         <?php else: ?>
             <div class="overflow-x-auto max-h-[450px] overflow-y-auto relative rounded-xl border border-slate-200">
                 <table class="w-full text-left text-xs border-collapse">
-                    <thead class="sticky top-0 z-10 bg-slate-100 text-slate-700 uppercase tracking-wider font-bold border-b border-slate-200 shadow-xs">
+                    <thead class="sticky top-0 z-10 bg-slate-100 text-slate-700 font-semibold border-b border-slate-200 shadow-xs">
                         <tr>
                             <th class="py-3 px-4 bg-slate-100">Mã HS</th>
                             <th class="py-3 px-4 bg-slate-100">Sinh Viên Nộp</th>

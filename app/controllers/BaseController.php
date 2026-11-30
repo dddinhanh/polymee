@@ -45,4 +45,52 @@ abstract class BaseController extends Controller
         // 4. Nạp Footer
         require_once APP_ROOT . '/app/views/layouts/footer.php';
     }
+
+    /**
+     * Xác thực CSRF token cho các API/POST mutation
+     */
+    protected function verifyCsrfOrFail(): bool
+    {
+        $token = $_POST['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
+
+        // Cho phép unit test CLI gọi trực tiếp controller trừ khi có truyền token để kiểm thử
+        if (php_sapi_name() === 'cli' && $token === '') {
+            return true;
+        }
+
+        if (!SessionHelper::verifyCsrfToken($token)) {
+            $this->json([
+                'success' => false,
+                'message' => 'Phiên làm việc hết hạn hoặc CSRF token không hợp lệ. Vui lòng tải lại trang.'
+            ], 403);
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Loại bỏ các trường bảo mật nhạy cảm trước khi serialize user ra Client/JS
+     */
+    protected function sanitizeUserForClient(array $user): array
+    {
+        unset($user['password_hash'], $user['remember_token']);
+        return $user;
+    }
+
+    /**
+     * Che mờ chuỗi định danh nhạy cảm (CCCD, Số tài khoản ngân hàng)
+     */
+    protected function maskSensitiveString(?string $value, int $visibleTail = 4): string
+    {
+        $clean = trim((string)$value);
+        if ($clean === '') {
+            return '';
+        }
+        $len = strlen($clean);
+        if ($len <= $visibleTail) {
+            return str_repeat('*', $len);
+        }
+        return str_repeat('*', max(4, $len - $visibleTail)) . substr($clean, -$visibleTail);
+    }
 }

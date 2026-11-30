@@ -29,7 +29,7 @@ declare(strict_types=1);
 
             <!-- Group Info Column -->
             <div>
-                <h4 class="text-[#1D1D1F] text-xs font-bold uppercase tracking-wider mb-3">Thành Viên Nhóm Dự Án</h4>
+                <h4 class="text-slate-900 text-xs font-semibold mb-3">Thành viên nhóm dự án</h4>
                 <ul class="space-y-1.5 text-xs text-slate-400">
                     <li class="flex items-center gap-2">
                         <i class="fa-solid fa-user-graduate text-orange-400 text-[10px]"></i>
@@ -52,7 +52,7 @@ declare(strict_types=1);
 
             <!-- Academic Info Column -->
             <div>
-                <h4 class="text-[#1D1D1F] text-xs font-bold uppercase tracking-wider mb-3">Thông Tin Học Phần</h4>
+                <h4 class="text-slate-900 text-xs font-semibold mb-3">Thông tin học phần</h4>
                 <ul class="space-y-1.5 text-xs text-slate-400">
                     <li><strong>Môn học:</strong> WEB212 - Phát triển dự án website với AI</li>
                     <li><strong>Giai đoạn:</strong> Assignment Giai đoạn 1 (Buổi 1–6)</li>
@@ -63,18 +63,18 @@ declare(strict_types=1);
 
             <!-- Technology Features -->
             <div>
-                <h4 class="text-[#1D1D1F] text-xs font-bold uppercase tracking-wider mb-3">Tính Năng Nổi Bật</h4>
+                <h4 class="text-slate-900 text-xs font-semibold mb-3">Tính năng nổi bật</h4>
                 <div class="flex flex-wrap gap-1.5">
-                    <span class="px-2.5 py-1 rounded-md text-[11px] bg-[#E5E5EA] text-[#1D1D1F] border border-slate-700">Interval Collision</span>
-                    <span class="px-2.5 py-1 rounded-md text-[11px] bg-[#E5E5EA] text-[#1D1D1F] border border-slate-700">Hợp Đồng Điện Tử HDNT</span>
-                    <span class="px-2.5 py-1 rounded-md text-[11px] bg-[#E5E5EA] text-[#1D1D1F] border border-slate-700">AI Function Calling</span>
-                    <span class="px-2.5 py-1 rounded-md text-[11px] bg-[#E5E5EA] text-[#1D1D1F] border border-slate-700">Google Drive Parser</span>
-                    <span class="px-2.5 py-1 rounded-md text-[11px] bg-[#E5E5EA] text-[#1D1D1F] border border-slate-700">Audit Trail 100%</span>
+                    <span class="px-2.5 py-1 rounded-md text-[11px] bg-white text-slate-700 border border-slate-200">Interval Collision</span>
+                    <span class="px-2.5 py-1 rounded-md text-[11px] bg-white text-slate-700 border border-slate-200">Hợp Đồng Điện Tử HDNT</span>
+                    <span class="px-2.5 py-1 rounded-md text-[11px] bg-white text-slate-700 border border-slate-200">AI Function Calling</span>
+                    <span class="px-2.5 py-1 rounded-md text-[11px] bg-white text-slate-700 border border-slate-200">Google Drive Parser</span>
+                    <span class="px-2.5 py-1 rounded-md text-[11px] bg-white text-slate-700 border border-slate-200">Audit Trail 100%</span>
                 </div>
             </div>
         </div>
 
-        <div class="pt-8 border-t border-slate-800 flex flex-col sm:flex-row justify-between items-center text-xs text-slate-500 gap-4">
+        <div class="pt-8 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center text-xs text-slate-500 gap-4">
             <p>© <?= date('Y') ?> PolyMee. Dự án thực hành FPT Polytechnic cơ sở Đồng Nai. Bản quyền thuộc về Nhóm sinh viên thực hiện.</p>
             <div class="flex items-center gap-4">
                 <a href="/" class="hover:text-slate-300 transition">Trang chủ</a>

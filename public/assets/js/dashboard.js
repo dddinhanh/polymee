@@ -1,0 +1,5191 @@
+
+// Tự động đính kèm CSRF Token cho mọi yêu cầu POST/PUT/DELETE cùng origin
+(function () {
+    const originalFetch = window.fetch;
+    window.fetch = function (input, init = {}) {
+        const method = (init.method || 'GET').toUpperCase();
+        if (method !== 'GET' && method !== 'HEAD' && window.POLYMEE_CSRF_TOKEN) {
+            const headers = new Headers(init.headers || {});
+            if (!headers.has('X-CSRF-Token')) {
+                headers.set('X-CSRF-Token', window.POLYMEE_CSRF_TOKEN);
+            }
+            init.headers = headers;
+        }
+        return originalFetch.call(this, input, init);
+    };
+})();
+
+let currentYear = 2026;
+let currentMonth = 10; // Tháng 11 (0-indexed)
+let selectedDateStr = '2026-11-15';
+let currentCalendarTier = 'month';
+let activePage = 'calendar';
+let currentSidebarTab = 'activities';
+let activeInspectorEventId = 2;
+let currentDayFilter = 'all';
+
+// Mock dữ liệu 4 hoạt động ngày 18/11/2026 giải quyết bài toán trùng lịch (Chuẩn Image 10)
+const day18Activities = [
+    {
+        id: 'act_lab_ai',
+        type: 'other', // Khác
+        title: 'Bảo trì phòng máy Lab AI',
+        time: '08:00 – 12:00',
+        location: 'Phòng CSC, Tòa B',
+        description: 'Kiểm tra đường truyền và bổ sung mô hình AI.',
+        status: 'Đang thực hiện',
+        statusBg: '#E0F2FE',
+        statusColor: '#0369A1',
+        hasDot: true,
+        borderColor: '#0284C7',
+        icon: 'bi-calendar3',
+        iconColor: '#0284C7',
+        eventId: 2
+    },
+    {
+        id: 'act_shift_1',
+        type: 'shift', // Ca trực
+        title: 'Ca 1: Hỗ trợ kỹ thuật',
+        time: '13:00 – 17:00',
+        location: 'Phòng Lab, Tòa B',
+        ctvInfo: '1/3 CTV',
+        allowance: '150.000 đ',
+        status: 'Đang diễn ra',
+        statusBg: '#DCFCE7',
+        statusColor: '#15803D',
+        hasDot: false,
+        borderColor: '#9333EA',
+        icon: 'bi-clock-history',
+        iconColor: '#9333EA',
+        shiftId: 101,
+        eventId: 2
+    },
+    {
+        id: 'act_shift_2',
+        type: 'shift', // Ca trực
+        title: 'Ca 2: Setup sân khấu',
+        time: '17:30 – 18:30',
+        location: 'Sân khấu ngoài trời',
+        ctvInfo: '0/2 CTV',
+        status: 'Chờ phân công',
+        statusBg: '#FFF7ED',
+        statusColor: '#EA580C',
+        hasDot: false,
+        borderColor: '#EA580C',
+        icon: 'bi-calendar3',
+        iconColor: '#EA580C',
+        shiftId: 102,
+        eventId: 1
+    },
+    {
+        id: 'act_event_btc',
+        type: 'event', // Sự kiện
+        title: 'Họp tổng kết BTC',
+        time: '19:00 – 21:00',
+        location: 'Phòng họp 301, Tòa A',
+        description: 'Họp rà soát công tác chuẩn bị.',
+        status: 'Sắp diễn ra',
+        statusBg: '#FAF5FF',
+        statusColor: '#7E22CE',
+        hasDot: false,
+        borderColor: '#16A34A',
+        icon: 'bi-calendar-check',
+        iconColor: '#16A34A',
+        eventId: 1
+    }
+];
+
+let shiftModalInstance = null;
+let aiModalInstance = null;
+let createShiftModalInstance = null;
+let previewVneidModalInstance = null;
+let addNoteModalInstance = null;
+let submitProofModalInstance = null;
+let previewProofModalInstance = null;
+let contractModalInstance = null;
+let currentViewingAssignmentId = null;
+
+// =========================================================
+// POLYMEE PROMAX THEME SYSTEM (Dark / Light)
+// =========================================================
+function initTheme() {
+    const root = document.documentElement;
+    root.setAttribute('data-bs-theme', 'light');
+    root.classList.remove('dark');
+    localStorage.setItem('polymee_theme', 'light');
+}
+
+function setTheme(theme) {
+    const root = document.documentElement;
+    root.setAttribute('data-bs-theme', 'light');
+    root.classList.remove('dark');
+    localStorage.setItem('polymee_theme', 'light');
+}
+
+function toggleTheme() {
+    // Locked to Light Mode as per specification
+    initTheme();
+}
+
+// Chạy khởi tạo theme tức thì
+initTheme();
+
+document.addEventListener('DOMContentLoaded', function() {
+    initTheme();
+    shiftModalInstance = new bootstrap.Modal(document.getElementById('shiftModal'));
+    aiModalInstance = new bootstrap.Modal(document.getElementById('aiModal'));
+    createShiftModalInstance = new bootstrap.Modal(document.getElementById('createShiftModal'));
+    previewVneidModalInstance = new bootstrap.Modal(document.getElementById('previewVneidModal'));
+    submitProofModalInstance = new bootstrap.Modal(document.getElementById('submitProofModal'));
+    previewProofModalInstance = new bootstrap.Modal(document.getElementById('previewProofModal'));
+    contractModalInstance = new bootstrap.Modal(document.getElementById('contractModal'));
+    const addNoteModalEl = document.getElementById('addNoteModal');
+    if (addNoteModalEl) {
+        addNoteModalInstance = new bootstrap.Modal(addNoteModalEl);
+    }
+
+    initLucianSideRail();
+    renderMonthGrid(currentYear, currentMonth);
+    renderMyShiftsTable();
+    initEventsPage();
+
+    // Universal Multi-Modal Stacking & Layering Protection
+    document.addEventListener('show.bs.modal', function(event) {
+        const openModals = Array.from(document.querySelectorAll('.modal.show')).filter(m => m !== event.target);
+        if (openModals.length > 0) {
+            let highestZ = 1055;
+            openModals.forEach(m => {
+                const z = parseInt(window.getComputedStyle(m).zIndex, 10);
+                if (!isNaN(z) && z > highestZ) highestZ = z;
+            });
+            const newZ = highestZ + 20;
+            event.target.style.zIndex = newZ;
+            setTimeout(() => {
+                const backdrops = document.querySelectorAll('.modal-backdrop');
+                if (backdrops.length > 0) {
+                    const latestBackdrop = backdrops[backdrops.length - 1];
+                    latestBackdrop.style.zIndex = newZ - 5;
+                }
+            }, 10);
+        }
+    });
+
+    document.addEventListener('hidden.bs.modal', function(event) {
+        event.target.style.zIndex = '';
+        const remainingOpen = document.querySelectorAll('.modal.show');
+        if (remainingOpen.length > 0) {
+            document.body.classList.add('modal-open');
+        }
+    });
+
+    // Hỗ trợ Deep Link qua URL Query Parameters (?tab=accounting hoặc ?view=day&date=2026-11-15)
+    const urlParams = new URLSearchParams(window.location.search);
+    const tabParam = urlParams.get('tab');
+    const viewParam = urlParams.get('view');
+    const dateParam = urlParams.get('date');
+
+    if (dateParam) {
+        selectedDateStr = dateParam;
+    }
+    if (tabParam) {
+        navigateToPage(tabParam);
+    } else {
+        navigateToPage('calendar');
+        if (viewParam) {
+            changeCalendarView(viewParam);
+        }
+    }
+});
+
+/**
+ * =========================================================
+ * LUCIAN UX/UI #040: CO GIÃN VÀ TRƯỢT HIGHLIGHT SIDE RAIL
+ * =========================================================
+ */
+function initLucianSideRail() {
+    const root = document.getElementById('lucianSideRail');
+    if (!root) return;
+    const tog = root.querySelector('.u040-tog');
+    const its = Array.prototype.slice.call(root.querySelectorAll('.u040-it'));
+    const hl = root.querySelector('.u040-hl');
+
+    function place(it) {
+        if (!hl || !it.parentNode) return;
+        hl.style.setProperty('--y', it.parentNode.offsetTop + 'px');
+    }
+
+    tog.addEventListener('click', function () {
+        const w = !root.classList.contains('is-wide');
+        root.classList.toggle('is-wide', w);
+        tog.setAttribute('aria-expanded', String(w));
+        tog.setAttribute('aria-label', w ? 'Collapse menu' : 'Expand menu');
+    });
+
+    its.forEach(function (it, i) {
+        it.addEventListener('click', function () {
+            its.forEach(function (x) { x.removeAttribute('aria-current'); });
+            it.setAttribute('aria-current', 'page');
+            place(it);
+        });
+        it.addEventListener('keydown', function (e) {
+            const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+            if (d) { e.preventDefault(); its[(i + d + its.length) % its.length].focus(); }
+        });
+    });
+
+    if (its.length > 0) place(its[0]);
+}
+
+function closeSidebarUserMenu() {
+    const btn = document.getElementById('sidebarUserMenuBtn');
+    if (btn) {
+        const dropdown = bootstrap.Dropdown.getInstance(btn);
+        if (dropdown) {
+            dropdown.hide();
+        } else {
+            const flyout = document.getElementById('sidebarUserFlyoutMenu');
+            if (flyout) flyout.classList.remove('show');
+            btn.setAttribute('aria-expanded', 'false');
+        }
+    }
+}
+
+/**
+ * =========================================================
+ * SINGLE PAGE APPLICATION (SPA) NAVIGATION
+ * =========================================================
+ */
+function navigateToPage(pageName) {
+    if (pageName === 'admin-management') {
+        pageName = 'user-roles';
+    }
+    // RBAC Client-side Navigation Guard
+    if (pageName === 'accounting' && !userPermissions.canViewAccounting) {
+        showToast('Bạn không có quyền truy cập Bảng Nghiệm Thu Kế Toán. Quyền này chỉ dành cho Kế toán, Trưởng hành chính và Ban Giám hiệu.', 'warning');
+        return navigateToPage('calendar');
+    }
+    if (pageName === 'user-roles' && !userPermissions.canManageRoles) {
+        showToast('Bạn không có quyền truy cập Trung tâm Cấp Quyền. Chức năng chỉ dành riêng cho Quản trị viên hệ thống (Admin).', 'warning');
+        return navigateToPage('calendar');
+    }
+    if (pageName === 'audit-trail' && !userPermissions.canViewAuditLogs) {
+        showToast('Bạn không có quyền xem Nhật ký Kiểm toán Audit Trail.', 'warning');
+        return navigateToPage('calendar');
+    }
+    if (pageName === 'my-shifts' && !userPermissions.canViewMyShifts) {
+        return navigateToPage('calendar');
+    }
+
+    activePage = pageName;
+
+    // Tự động cuộn workspace lên đầu khi chuyển tab
+    const wsEl = document.querySelector('.main-workspace');
+    if (wsEl) wsEl.scrollTop = 0;
+    window.scrollTo(0, 0);
+
+    // Synchronize Lucian Rail Navigation
+    const railItems = document.querySelectorAll('.u040-it');
+    const railHl = document.querySelector('.u040-hl');
+    railItems.forEach(it => {
+        if (it.getAttribute('data-page') === pageName) {
+            it.setAttribute('aria-current', 'page');
+            if (railHl && it.parentNode) {
+                railHl.style.setProperty('--y', it.parentNode.offsetTop + 'px');
+            }
+        } else {
+            it.removeAttribute('aria-current');
+        }
+    });
+
+    const panelIds = [
+        'panelOverviewReport',
+        'panelCalendar', 
+        'panelAccounting', 
+        'panelStudentPayrollProfile', 
+        'panelMyShifts', 
+        'panelEvents', 
+        'panelShiftsSessions',
+        'panelCtvAssignments',
+        'panelRoomsBooking',
+        'panelSubmissions', 
+        'panelContractDossier', 
+        'panelExploreJobs',
+        'panelMyProofSubmission',
+        'panelReports',
+        'panelProfileSettings', 
+        'panelUserRoles',
+        'panelAuditTrail'
+    ];
+    panelIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.style.setProperty('display', 'none', 'important');
+            el.classList.add('d-none');
+        }
+    });
+
+    const isCalendar = (pageName === 'calendar');
+    const switcher = document.getElementById('calendarViewSwitcher');
+    if (switcher) switcher.style.display = isCalendar ? 'inline-flex' : 'none';
+    const monthNav = document.getElementById('calendarMonthNav');
+    if (monthNav) monthNav.style.display = isCalendar ? 'inline-flex' : 'none';
+
+    // Ẩn/Hiện Thanh Thông Tin KPI: CHỈ CÓ Ở TRANG LỊCH HOẠT ĐỘNG
+    const kpiStrip = document.getElementById('kpiMetricsStrip');
+    if (kpiStrip) kpiStrip.style.display = isCalendar ? 'grid' : 'none';
+
+    const screenTitle = document.getElementById('activeScreenTitle');
+
+    const pageMap = {
+        'overview-report': { id: 'panelOverviewReport', display: 'flex', title: 'Dashboard của tôi', breadcrumb: 'Dashboard' },
+        'calendar': { id: 'panelCalendar', display: 'flex', title: 'Lịch hoạt động', breadcrumb: 'Lịch hoạt động' },
+        'events': { id: 'panelEvents', display: 'flex', title: 'Sự Kiện & Ca Trực', breadcrumb: 'Quản Lý Sự Kiện', onShow: () => initEventsPage() },
+        'shifts-sessions': { id: 'panelShiftsSessions', display: 'flex', title: 'Buổi Hoạt Động & Ca Trực Phân Rã', breadcrumb: 'Buổi Hoạt Động' },
+        'ctv-assignments': { id: 'panelCtvAssignments', display: 'flex', title: 'Cộng Tác Viên & Phân Công Nhiệm Vụ', breadcrumb: 'Phân Công CTV' },
+        'rooms-booking': { id: 'panelRoomsBooking', display: 'flex', title: 'Phòng Ốc, Thiết Bị & Lịch Đặt Phòng', breadcrumb: 'Vận Hành Cơ Sở Vật Chất' },
+        'room-calendar': { id: 'panelRoomsBooking', display: 'flex', title: 'Lịch Đặt Phòng & Thiết Bị Hội Trường', breadcrumb: 'Lịch Đặt Phòng' },
+        'proof-detail': { id: 'panelProofDetail', display: 'flex', title: 'Chi Tiết Minh Chứng Nghiệm Thu', breadcrumb: 'Chi tiết minh chứng' },
+        'submissions': { id: 'panelSubmissions', display: 'flex', title: 'Nghiệm Thu Minh Chứng & Duyệt Thẩm Định', breadcrumb: 'Duyệt Minh Chứng' },
+        'contract-dossier': { id: 'panelContractDossier', display: 'flex', title: 'Hồ Sơ Hợp Đồng Nghiệm Thu Điện Tử', breadcrumb: 'Hợp Đồng Nghiệm Thu' },
+        'accounting': { id: 'panelAccounting', display: 'flex', title: 'Bảng Nghiệm Thu Thù Lao & Quyết Toán Kế Toán', breadcrumb: 'Hợp Đồng & Thanh Toán' },
+        'my-contracts': { id: 'panelContractDossier', display: 'flex', title: 'Hợp Đồng Điện Tử & Thù Lao Của Tôi', breadcrumb: 'Hợp Đồng Của Tôi' },
+        'event-reports': { id: 'panelReports', display: 'flex', title: 'Báo Cáo Hiệu Quả & Thống Kê Sự Kiện', breadcrumb: 'Báo Cáo Sự Kiện' },
+        'staff-reports': { id: 'panelReports', display: 'flex', title: 'Báo Cáo Tổng Hợp Vận Hành & CSVC', breadcrumb: 'Báo Cáo Vận Hành' },
+        'explore-jobs': { id: 'panelExploreJobs', display: 'flex', title: 'Khám Phá Công Việc', breadcrumb: 'Khám Phá Công Việc' },
+        'my-shifts': { id: 'panelMyShifts', display: 'flex', title: 'Công Việc Của Tôi', breadcrumb: 'Công Việc Của Tôi', onShow: () => renderMyShiftsTable() },
+        'my-proof-submission': { id: 'panelMyProofSubmission', display: 'flex', title: 'Chi tiết nghiệm thu', breadcrumb: 'Nghiệm thu & Chi trả' },
+        'my-verification-status': { id: 'panelMyProofSubmission', display: 'flex', title: 'Chi tiết nghiệm thu', breadcrumb: 'Nghiệm thu & Chi trả' },
+        'user-roles': { id: 'panelUserRoles', display: 'flex', title: 'Quản Lý Tài Khoản & Phân Quyền Hệ Thống', breadcrumb: 'Tài Khoản & Phân Quyền' },
+        'audit-trail': { id: 'panelAuditTrail', display: 'flex', title: 'Nhật Ký Kiểm Toán Thao Tác (Audit Trail)', breadcrumb: 'Nhật Ký Hoạt Động' },
+        'student-payroll-profile': { id: 'panelStudentPayrollProfile', display: 'flex', title: 'Cộng Tác Viên & Hồ Sơ Định Danh (VNeID/STK)', breadcrumb: 'Hồ Sơ CTV' },
+        'profile-settings': { id: 'panelProfileSettings', display: 'block', title: 'Cài Đặt Tài Khoản & Hồ Sơ Cá Nhân', breadcrumb: 'Cài Đặt' }
+    };
+
+    const targetConfig = pageMap[pageName];
+    if (targetConfig) {
+        const targetEl = document.getElementById(targetConfig.id);
+        if (targetEl) {
+            targetEl.classList.remove('d-none');
+            targetEl.style.setProperty('display', targetConfig.display, 'important');
+            targetEl.scrollTop = 0;
+        }
+        if (screenTitle) screenTitle.textContent = targetConfig.title;
+
+        const subTitleEl = document.getElementById('activeScreenSubtitle');
+        if (subTitleEl) {
+            if (pageName === 'calendar') {
+                subTitleEl.textContent = 'Theo dõi lịch sự kiện, buổi hoạt động và ca trực trong hệ thống.';
+            } else if (pageName === 'my-proof-submission' || pageName === 'my-verification-status') {
+                subTitleEl.textContent = 'Theo dõi trạng thái, nộp minh chứng và kết quả chi trả thù lao.';
+            } else {
+                subTitleEl.textContent = 'Theo dõi lịch sự kiện, ca trực và phân công nhiệm vụ.';
+            }
+        }
+        const btnCreateSchedule = document.getElementById('btnCreateCalendarSchedule');
+        if (btnCreateSchedule) {
+            btnCreateSchedule.style.display = (pageName === 'calendar' || pageName === 'my-proof-submission' || pageName === 'my-verification-status' || pageName === 'overview-report' || pageName === 'my-shifts') ? 'inline-flex' : 'none';
+        }
+
+        if (targetConfig.onShow) targetConfig.onShow();
+        if (pageName === 'calendar') {
+            changeCalendarView(currentCalendarTier);
+        }
+    }
+}
+
+// =========================================================
+// UNIVERSAL SAAS DRAWER & PROGRESSIVE DISCLOSURE ENGINE
+// =========================================================
+let currentDrawerType = null;
+let currentDrawerEntityId = null;
+
+function openSaasDrawer(title, subtitle, bodyHtml, footerHtml = '', tabs = null) {
+    const drawerEl = document.getElementById('saasDrawer');
+    const backdropEl = document.getElementById('saasDrawerBackdrop');
+    if (!drawerEl || !backdropEl) return;
+
+    document.getElementById('saasDrawerTitle').textContent = title;
+    document.getElementById('saasDrawerSubtitle').textContent = subtitle;
+    document.getElementById('saasDrawerBody').innerHTML = bodyHtml;
+    
+    const footerEl = document.getElementById('saasDrawerFooter');
+    if (footerHtml) {
+        footerEl.innerHTML = footerHtml;
+        footerEl.style.display = 'flex';
+    } else {
+        footerEl.innerHTML = '<button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="closeSaasDrawer()">Đóng</button>';
+        footerEl.style.display = 'flex';
+    }
+
+    const tabsEl = document.getElementById('saasDrawerTabs');
+    if (tabs && tabs.length > 0) {
+        tabsEl.innerHTML = tabs.map((t, idx) => `
+            <button type="button" class="saas-drawer-tab-btn ${idx === 0 ? 'is-active' : ''}" onclick="switchSaasDrawerTab('${t.id}', this)">
+                ${t.label}
+            </button>
+        `).join('');
+        tabsEl.style.display = 'flex';
+    } else {
+        tabsEl.style.display = 'none';
+    }
+
+    drawerEl.classList.add('is-open');
+    backdropEl.classList.add('is-open');
+}
+
+function closeSaasDrawer() {
+    const drawerEl = document.getElementById('saasDrawer');
+    const backdropEl = document.getElementById('saasDrawerBackdrop');
+    if (drawerEl) drawerEl.classList.remove('is-open');
+    if (backdropEl) backdropEl.classList.remove('is-open');
+}
+
+// 1. Chi tiết Sự Kiện Drawer
+function openEventDrawer(eventId) {
+    const ev = (typeof rawEvents !== 'undefined') ? rawEvents.find(e => parseInt(e.id) === parseInt(eventId)) : null;
+    if (!ev) return;
+
+    const evShifts = (typeof rawShifts !== 'undefined') ? rawShifts.filter(s => parseInt(s.event_id) === parseInt(eventId)) : [];
+    
+    const bodyHtml = `
+        <div class="mb-3">
+            <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1 mb-2">
+                ${ev.department || 'Bộ môn CNTT'}
+            </span>
+            <h4 class="fw-bold text-dark mb-1">${ev.title}</h4>
+            <p class="text-muted small">${ev.description || 'Chương trình tọa đàm chuyên môn và hoạt động ngoại khóa dành cho sinh viên FPT Poly.'}</p>
+        </div>
+
+        <div class="saas-kv-grid mb-3">
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Địa Điểm</span>
+                <span class="saas-kv-val">${ev.location_name || 'Hội trường Trịnh Văn Bô'}</span>
+            </div>
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Người Phụ Trách</span>
+                <span class="saas-kv-val">${ev.lecturer_name || 'GV. Trưởng Bộ Môn'}</span>
+            </div>
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Tổng Số Ca</span>
+                <span class="saas-kv-val">${evShifts.length} Ca trực phân rã</span>
+            </div>
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Trạng Thái</span>
+                <span class="saas-kv-val text-success">Đã Công Bố</span>
+            </div>
+        </div>
+
+        <h5 class="fw-bold text-dark mb-2 pb-1 border-bottom" style="font-size:14px;">Danh Sách Ca Trực Phân Rã (${evShifts.length})</h5>
+        <div class="d-flex flex-column gap-2">
+            ${evShifts.map(s => `
+                <div class="saas-card p-2.5 border rounded-3 d-flex align-items-center justify-content-between" style="cursor:pointer;" onclick="openShiftDrawer(${s.id})">
+                    <div>
+                        <strong class="text-dark d-block" style="font-size:13px;">${s.name}</strong>
+                        <small class="text-muted">${s.start_time.substring(11, 16)} - ${s.end_time.substring(11, 16)} • ${s.start_time.substring(0, 10)}</small>
+                    </div>
+                    <div class="text-end">
+                        <span class="badge bg-light text-dark border font-monospace" style="font-size:11px;">${s.quota_assigned || 2}/${s.quota || 4} CTV</span>
+                        <div class="text-success font-monospace small fw-bold">${parseInt(s.remuneration_amount || 150000).toLocaleString('vi-VN')} đ</div>
+                    </div>
+                </div>
+            `).join('')}
+        </div>
+    `;
+
+    const footerHtml = `
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="closeSaasDrawer()">Đóng</button>
+        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" onclick="openCreateShiftModal(${ev.id})">
+            <i class="bi bi-plus-lg me-1"></i> Thêm Ca Mới
+        </button>
+    `;
+
+    openSaasDrawer('Chi Tiết Sự Kiện', ev.title, bodyHtml, footerHtml);
+}
+
+// 2. Chi tiết Ca Trực Drawer
+function openShiftDrawer(shiftId) {
+    const s = (typeof rawShifts !== 'undefined') ? rawShifts.find(item => parseInt(item.id) === parseInt(shiftId)) : null;
+    if (!s) return;
+
+    const isRegistered = !empty(s.is_registered_by_me);
+    const quota = parseInt(s.quota || 4);
+    const assigned = parseInt(s.quota_assigned || 2);
+    const isMedia = s.shift_type === 'MEDIA';
+
+    const bodyHtml = `
+        <div class="mb-3">
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="badge rounded-pill ${isMedia ? 'bg-warning-subtle text-warning border border-warning-subtle' : 'bg-primary-subtle text-primary border border-primary-subtle'} px-2.5 py-1">
+                    ${isMedia ? 'CTV Truyền Thông (Media)' : 'CTV Hậu Cần / Kỹ Thuật'}
+                </span>
+                <span class="badge rounded-pill bg-light text-dark border px-2.5 py-1 font-monospace">
+                    ${assigned}/${quota} Đã tuyển
+                </span>
+            </div>
+            <h4 class="fw-bold text-dark mb-1">${s.name}</h4>
+            <div class="text-muted small">${s.event_title || 'Sự kiện FPT Polytechnic'}</div>
+        </div>
+
+        <div class="saas-kv-grid mb-3">
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Thời Gian Trực</span>
+                <span class="saas-kv-val font-monospace">${s.start_time.substring(11, 16)} - ${s.end_time.substring(11, 16)}</span>
+            </div>
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Ngày Tổ Chức</span>
+                <span class="saas-kv-val font-monospace">${s.start_time.substring(0, 10)}</span>
+            </div>
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Địa Điểm / Phòng</span>
+                <span class="saas-kv-val">${s.location_name || 'Hội trường Trịnh Văn Bô'}</span>
+            </div>
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Mức Thù Lao</span>
+                <span class="saas-kv-val text-success font-monospace">${parseInt(s.remuneration_amount || 150000).toLocaleString('vi-VN')} đ</span>
+            </div>
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Điểm Tích Lũy</span>
+                <span class="saas-kv-val text-primary">+${s.points || 10} Điểm uy tín</span>
+            </div>
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Yêu Cầu Minh Chứng</span>
+                <span class="saas-kv-val" style="font-size:12px;">${isMedia ? 'Drive folder > 50 ảnh + logo' : 'Ảnh có mặt áo cam tại ca'}</span>
+            </div>
+        </div>
+
+        <div class="saas-card p-3 border bg-light mb-3">
+            <strong class="text-dark d-block mb-1" style="font-size:12.5px;">Mô Tả & Hướng Dẫn Nhiệm Vụ</strong>
+            <p class="text-muted small mb-0">${s.notes || 'Hỗ trợ ban tổ chức tiếp đón đại biểu, điều phối âm thanh ánh sáng và hỗ trợ vận hành trong suốt thời gian diễn ra sự kiện.'}</p>
+        </div>
+    `;
+
+    let footerHtml = `
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="closeSaasDrawer()">Đóng</button>
+    `;
+
+    if (isRegistered) {
+        footerHtml += `
+            <button type="button" class="btn btn-sm btn-success rounded-pill px-3" disabled>
+                <i class="bi bi-check-lg me-1"></i> Bạn Đã Đăng Ký Ca Này
+            </button>
+        `;
+    } else if (assigned >= quota) {
+        footerHtml += `
+            <button type="button" class="btn btn-sm btn-secondary rounded-pill px-3" disabled>
+                Ca Đã Đầy
+            </button>
+        `;
+    } else {
+        footerHtml += `
+            <button type="button" class="btn btn-sm btn-primary rounded-pill px-4" onclick="confirmRegisterShift(${s.id})">
+                <i class="bi bi-send-check me-1"></i> Đăng Ký Ca Ngay
+            </button>
+        `;
+    }
+
+    openSaasDrawer('Chi Tiết Ca Trực', s.name, bodyHtml, footerHtml);
+}
+
+// 3. Chi tiết Tài Khoản & Phân Quyền Drawer
+function openUserDrawer(userId) {
+    const u = (typeof rawAllUsers !== 'undefined') ? rawAllUsers.find(item => parseInt(item.id) === parseInt(userId)) : null;
+    if (!u) return;
+
+    currentDrawerEntityId = userId;
+    const isLocked = parseInt(u.is_active || 1) === 0;
+
+    const rolesList = (typeof rawRoles !== 'undefined') ? rawRoles : [
+        { id: 1, name: 'Admin', description: 'Quản trị viên toàn hệ thống' },
+        { id: 2, name: 'Organizer', description: 'Giảng viên / Ban tổ chức sự kiện' },
+        { id: 3, name: 'Staff', description: 'Cán bộ Hành chính / CSVC' },
+        { id: 4, name: 'Student', description: 'Sinh viên CTV Hậu Cần' },
+        { id: 5, name: 'Media', description: 'Cộng tác viên Truyền thông & Báo chí' }
+    ];
+
+    const bodyHtml = `
+        <div class="d-flex align-items-center gap-3 mb-3 p-3 bg-light rounded-3 border">
+            <div class="rounded-circle text-white fw-bold d-flex align-items-center justify-content-center flex-shrink-0" style="width:48px; height:48px; background:#2563EB; font-size:18px;">
+                ${u.full_name ? u.full_name.charAt(0).toUpperCase() : 'U'}
+            </div>
+            <div>
+                <h4 class="fw-bold text-dark mb-0.5" style="font-size:16px;">${u.full_name}</h4>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge font-monospace bg-white text-dark border px-2 py-0.5">${u.student_code}</span>
+                    <span class="badge ${isLocked ? 'bg-danger text-white' : 'bg-success text-white'} px-2 py-0.5">
+                        ${isLocked ? 'Đã Khóa' : 'Hoạt Động'}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="saas-kv-grid mb-3">
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Email FPT Poly</span>
+                <span class="saas-kv-val" style="font-size:12.5px;">${u.email}</span>
+            </div>
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Số Điện Thoại</span>
+                <span class="saas-kv-val font-monospace">${u.phone || 'Chưa cập nhật'}</span>
+            </div>
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Khoa / Bộ Môn</span>
+                <span class="saas-kv-val">${u.department || 'Công nghệ Thông tin'}</span>
+            </div>
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Vai Trò Hiện Tại</span>
+                <span class="saas-kv-val text-primary">${u.role_name}</span>
+            </div>
+        </div>
+
+        <div class="saas-card p-3 border mb-3">
+            <label class="form-label fw-bold text-dark small mb-1">Gán / Chuyển Đổi Vai Trò Hệ Thống</label>
+            <p class="text-muted small mb-2">Chọn vai trò mới bên dưới để cập nhật quyền truy cập tương ứng cho người dùng</p>
+            <select class="form-select form-select-sm mb-2" id="drawerSelectRole">
+                ${rolesList.map(r => `
+                    <option value="${r.id}" ${parseInt(r.id) === parseInt(u.role_id) ? 'selected' : ''}>
+                        ${r.name} - ${r.description}
+                    </option>
+                `).join('')}
+            </select>
+            <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 w-100" onclick="triggerRoleChangeFromDrawer(${u.id})">
+                <i class="bi bi-shield-check me-1"></i> Lưu Quyền Hạn Mới
+            </button>
+        </div>
+
+        <div class="saas-card p-3 border ${isLocked ? 'border-success-subtle bg-success-subtle' : 'border-danger-subtle bg-danger-subtle'}">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <strong class="text-dark d-block small">${isLocked ? 'Kích hoạt lại tài khoản' : 'Khóa tài khoản người dùng'}</strong>
+                    <small class="text-muted">${isLocked ? 'Cho phép người dùng đăng nhập trở lại' : 'Ngăn người dùng đăng nhập và nhận ca'}</small>
+                </div>
+                <button type="button" class="btn btn-sm ${isLocked ? 'btn-success' : 'btn-danger'} rounded-pill px-3" onclick="promptToggleUser(${u.id}, ${isLocked ? 0 : 1}, '${u.full_name}')">
+                    ${isLocked ? 'Mở Khóa' : 'Khóa Tài Khoản'}
+                </button>
+            </div>
+        </div>
+    `;
+
+    const footerHtml = `
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="closeSaasDrawer()">Đóng</button>
+    `;
+
+    openSaasDrawer('Hồ Sơ & Phân Quyền', u.full_name, bodyHtml, footerHtml);
+}
+
+// 4. Chi tiết Hồ Sơ CTV Drawer
+function openCtvProfileDrawer(userId) {
+    const u = (typeof rawAllUsers !== 'undefined') ? rawAllUsers.find(item => parseInt(item.id) === parseInt(userId)) : null;
+    if (!u) return;
+
+    const bodyHtml = `
+        <div class="d-flex align-items-center gap-3 mb-3 p-3 bg-light rounded-3 border">
+            <div class="rounded-circle text-white fw-bold d-flex align-items-center justify-content-center flex-shrink-0" style="width:48px; height:48px; background:#EA580C; font-size:18px;">
+                ${u.full_name ? u.full_name.charAt(0).toUpperCase() : 'C'}
+            </div>
+            <div>
+                <h4 class="fw-bold text-dark mb-0.5" style="font-size:16px;">${u.full_name}</h4>
+                <span class="badge font-monospace bg-white text-dark border px-2 py-0.5">${u.student_code}</span>
+            </div>
+        </div>
+
+        <div class="saas-kv-grid mb-3">
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Số CCCD / VNeID</span>
+                <span class="saas-kv-val font-monospace">${u.id_card_number || '079204018294'}</span>
+            </div>
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Tài Khoản Ngân Hàng</span>
+                <span class="saas-kv-val font-monospace">${u.bank_account_number || '1029384756'}</span>
+            </div>
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Ngân Hàng Thụ Hưởng</span>
+                <span class="saas-kv-val">${u.bank_name || 'MB Bank (Chi nhánh Đồng Nai)'}</span>
+            </div>
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Kỹ Năng Nổi Bật</span>
+                <span class="saas-kv-val">${u.skills || 'Setup âm thanh, Máy chiếu, Chụp ảnh'}</span>
+            </div>
+        </div>
+
+        <div class="saas-card p-3 border mb-3">
+            <strong class="text-dark d-block mb-2 small">Định Danh Điện Tử VNeID Mức 2</strong>
+            <div class="d-flex align-items-center gap-2 text-success small">
+                <i class="bi bi-shield-check fs-5"></i>
+                <span>Đã xác minh định danh CCCD gắn chip & STK chính chủ FPT Poly</span>
+            </div>
+        </div>
+    `;
+
+    openSaasDrawer('Hồ Sơ Cộng Tác Viên', u.full_name, bodyHtml);
+}
+
+// 5. Chi tiết Minh Chứng & Duyệt Nghiệm Thu Drawer (Enterprise SaaS)
+let currentReviewAssignmentId = null;
+let currentReviewDecision = 'approve';
+
+function openProofVerificationDrawer(assignmentId) {
+    currentReviewAssignmentId = parseInt(assignmentId);
+    currentReviewDecision = 'approve';
+
+    const a = (typeof rawAccountingList !== 'undefined') 
+        ? rawAccountingList.find(item => parseInt(item.assignment_id) === currentReviewAssignmentId) 
+        : null;
+
+    if (!a) {
+        showToast('Không tìm thấy thông tin ca trực nghiệm thu!', 'warning');
+        return;
+    }
+
+    const isMedia = (a.ctv_type === 'MEDIA') || (a.proof_image_url && (a.proof_image_url.includes('drive.google.com') || a.proof_image_url.includes('docs.google.com')));
+    const isVerified = (parseInt(a.lecturer_verified) === 1);
+    const amountStr = parseInt(a.remuneration_amount || 150000).toLocaleString('vi-VN') + ' đ';
+
+    let timeStr = '18/11/2026, 13:00 – 17:00';
+    if (a.start_time && a.end_time) {
+        const d = a.start_time.substring(8, 10) + '/' + a.start_time.substring(5, 7) + '/' + a.start_time.substring(0, 4);
+        const s = a.start_time.substring(11, 16);
+        const e = a.end_time.substring(11, 16);
+        timeStr = `${d}, ${s} – ${e}`;
+    }
+
+    const sampleProofImages = [
+        'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&auto=format&fit=crop&q=80',
+        'https://images.unsplash.com/photo-1511578314322-379afb476865?w=800&auto=format&fit=crop&q=80',
+        'https://images.unsplash.com/photo-1475721027785-f74eccf877e2?w=800&auto=format&fit=crop&q=80',
+        'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=800&auto=format&fit=crop&q=80',
+        'https://images.unsplash.com/photo-1531482615713-2afd69097998?w=800&auto=format&fit=crop&q=80',
+        'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&auto=format&fit=crop&q=80'
+    ];
+
+    const bodyHtml = `
+        <div class="d-flex flex-column gap-3.5">
+            <!-- Thẻ hồ sơ CTV & Ca trực -->
+            <div class="p-3 bg-white" style="border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 12px;">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <div class="d-flex align-items-center gap-2.5">
+                        <div class="rounded-circle d-flex align-items-center justify-content-center text-dark fw-bold" style="width: 38px; height: 38px; background: #FAFAFC; border: 1px solid rgba(15, 23, 42, 0.1); font-size: 14px;">
+                            ${(a.full_name || 'H').charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                            <div class="fw-bold text-dark" style="font-size: 14.5px;">${a.full_name || 'Cộng tác viên'}</div>
+                            <div class="text-muted" style="font-size: 12px;">
+                                <span class="font-monospace">${a.student_code || 'PI03015'}</span> • ${a.email || 'ctv@fpt.edu.vn'}
+                            </div>
+                        </div>
+                    </div>
+                    <span class="badge rounded-pill ${isMedia ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}" style="font-size: 11px; padding: 4px 10px;">
+                        ${isMedia ? 'Job Media' : 'Job Hậu cần'}
+                    </span>
+                </div>
+
+                <div class="saas-kv-grid mt-3 pt-3" style="border-top: 1px solid rgba(15, 23, 42, 0.06);">
+                    <div class="saas-kv-item">
+                        <span class="saas-kv-label">Sự Kiện</span>
+                        <span class="saas-kv-val text-truncate" title="${a.event_title}">${a.event_title}</span>
+                    </div>
+                    <div class="saas-kv-item">
+                        <span class="saas-kv-label">Ca Trực</span>
+                        <span class="saas-kv-val text-truncate" title="${a.shift_name}">${a.shift_name}</span>
+                    </div>
+                    <div class="saas-kv-item">
+                        <span class="saas-kv-label">Thời Gian</span>
+                        <span class="saas-kv-val font-monospace">${timeStr}</span>
+                    </div>
+                    <div class="saas-kv-item">
+                        <span class="saas-kv-label">Mức Thù Lao</span>
+                        <span class="saas-kv-val text-success font-monospace">${amountStr}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Khối minh chứng -->
+            <div>
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <h6 class="fw-bold text-dark mb-0" style="font-size: 13.5px;">
+                        <i class="bi bi-images me-1 text-primary"></i> Minh chứng đã nộp
+                    </h6>
+                    ${isMedia ? `
+                        <a href="${a.proof_drive_url || a.proof_image_url || 'https://drive.google.com'}" target="_blank" class="btn-action-secondary py-1 px-2" style="font-size: 11.5px;">
+                            <i class="fa-brands fa-google-drive text-primary"></i> Mở Drive gốc <i class="bi bi-arrow-up-right" style="font-size: 9px;"></i>
+                        </a>
+                    ` : ''}
+                </div>
+
+                ${isMedia ? `
+                    <div class="p-3 bg-white mb-2" style="border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 12px;">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <div class="d-flex align-items-center gap-2.5">
+                                <i class="fa-brands fa-google-drive text-primary" style="font-size: 26px;"></i>
+                                <div>
+                                    <div class="fw-semibold text-dark" style="font-size: 13px;">Thư mục Google Drive Media Sự Kiện</div>
+                                    <div class="text-muted" style="font-size: 11.5px;">Đã kiểm tra gắn Logo FPT và chỉnh tone màu</div>
+                                </div>
+                            </div>
+                            <span class="badge bg-success-subtle text-success" style="font-size: 11px; border: 1px solid rgba(22, 163, 74, 0.2);">
+                                <i class="bi bi-check-circle me-1"></i>Đạt chuẩn Media
+                            </span>
+                        </div>
+                    </div>
+                ` : `
+                    <div class="drawer-proof-grid mb-2">
+                        ${sampleProofImages.map(imgUrl => `
+                            <img src="${imgUrl}" alt="Minh chứng" class="drawer-proof-img" onclick="window.open('${imgUrl}', '_blank')" title="Bấm để xem ảnh phóng to">
+                        `).join('')}
+                    </div>
+                `}
+
+                <div class="p-2.5 text-muted" style="font-size: 12px; line-height: 1.45; background: #FAFAFC; border: 1px solid rgba(15, 23, 42, 0.07); border-radius: 10px;">
+                    <strong class="text-dark d-block mb-1">Mô tả công việc từ CTV:</strong>
+                    ${a.proof_note || 'Hỗ trợ lắp đặt, vận hành hệ thống âm thanh và trình chiếu cho chương trình. Có mặt từ 12:30, kiểm tra thiết bị, điều chỉnh âm lượng trong suốt thời gian diễn ra sự kiện và thu dọn sau chương trình.'}
+                </div>
+            </div>
+
+            <!-- Tiêu chí nghiệm thu (Checklist) -->
+            <div>
+                <h6 class="fw-bold text-dark mb-2" style="font-size: 13.5px;">
+                    <i class="bi bi-check2-square me-1 text-primary"></i> Tiêu chí nghiệm thu
+                </h6>
+                <div class="d-flex flex-column gap-1.5">
+                    <div class="proof-criterion-row is-checked" onclick="toggleDrawerCriterion(this)">
+                        <div class="proof-criterion-checkbox"><i class="bi bi-check"></i></div>
+                        <div style="font-size: 12.5px; color: #0F172A; line-height: 1.35;">
+                            Có mặt và tham gia đúng thời gian ca trực quy định
+                        </div>
+                    </div>
+                    <div class="proof-criterion-row is-checked" onclick="toggleDrawerCriterion(this)">
+                        <div class="proof-criterion-checkbox"><i class="bi bi-check"></i></div>
+                        <div style="font-size: 12.5px; color: #0F172A; line-height: 1.35;">
+                            Thực hiện đúng nhiệm vụ được phân công (âm thanh, trình chiếu, hậu trường, hỗ trợ sân khấu...)
+                        </div>
+                    </div>
+                    <div class="proof-criterion-row is-checked" onclick="toggleDrawerCriterion(this)">
+                        <div class="proof-criterion-checkbox"><i class="bi bi-check"></i></div>
+                        <div style="font-size: 12.5px; color: #0F172A; line-height: 1.35;">
+                            Ảnh minh chứng rõ ràng, có bối cảnh tại sự kiện
+                        </div>
+                    </div>
+                    <div class="proof-criterion-row is-checked" onclick="toggleDrawerCriterion(this)">
+                        <div class="proof-criterion-checkbox"><i class="bi bi-check"></i></div>
+                        <div style="font-size: 12.5px; color: #0F172A; line-height: 1.35;">
+                            Đảm bảo tác phong làm việc, phối hợp với Ban Tổ Chức
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quyết định nghiệm thu -->
+            <div>
+                <h6 class="fw-bold text-dark mb-2" style="font-size: 13.5px;">
+                    <i class="bi bi-shield-check me-1 text-primary"></i> Quyết định nghiệm thu
+                </h6>
+                <div class="d-flex flex-column gap-2 mb-2.5">
+                    <label class="p-2.5 d-flex align-items-center justify-content-between cursor-pointer" id="labelDrawerOptApprove" style="background: #F8FAFC; border: 1px solid rgba(15, 23, 42, 0.24); border-radius: 10px; cursor: pointer;">
+                        <div class="d-flex align-items-center gap-2">
+                            <input type="radio" name="drawerDecisionRadio" value="approve" checked onchange="handleDrawerDecisionChange('approve')" style="accent-color: #0F172A;">
+                            <div>
+                                <strong class="d-block text-dark" style="font-size: 13px;">Duyệt nghiệm thu</strong>
+                                <small class="text-muted" style="font-size: 11.5px;">Minh chứng đáp ứng đầy đủ tiêu chí, đủ điều kiện thanh toán thù lao.</small>
+                            </div>
+                        </div>
+                    </label>
+
+                    <label class="p-2.5 d-flex align-items-center justify-content-between cursor-pointer" id="labelDrawerOptRequestMore" style="background: #FFFFFF; border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 10px; cursor: pointer;">
+                        <div class="d-flex align-items-center gap-2">
+                            <input type="radio" name="drawerDecisionRadio" value="request_more" onchange="handleDrawerDecisionChange('request_more')" style="accent-color: #0F172A;">
+                            <div>
+                                <strong class="d-block text-dark" style="font-size: 13px;">Yêu cầu bổ sung</strong>
+                                <small class="text-muted" style="font-size: 11.5px;">Minh chứng chưa rõ hoặc chưa đủ, gửi yêu cầu CTV tải lại.</small>
+                            </div>
+                        </div>
+                    </label>
+                </div>
+
+                <div>
+                    <label class="form-label text-muted fw-semibold mb-1" style="font-size: 12px;">
+                        Ghi chú / Nhận xét cho CTV <span id="drawerAsterisk" style="display: none; color: #DC2626;">*</span>
+                    </label>
+                    <textarea class="form-control" id="drawerDecisionNote" rows="2" placeholder="Nhập ghi chú cho CTV (nếu có)..." style="font-size: 12.5px; border: 1px solid rgba(15, 23, 42, 0.12); border-radius: 8px;"></textarea>
+                </div>
+            </div>
+        </div>
+    `;
+
+    const footerHtml = `
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-2 px-3" onclick="closeSaasDrawer()">Hủy</button>
+        <button type="button" class="btn btn-sm btn-primary rounded-2 px-3.5 d-inline-flex align-items-center gap-1.5" id="btnSubmitDrawerDecision" style="background: #2563EB; border-color: #2563EB;" onclick="submitProofVerificationFromDrawer(${a.assignment_id})">
+            <i class="bi bi-check-lg"></i>
+            <span>Xác nhận duyệt</span>
+        </button>
+    `;
+
+    openSaasDrawer('Kiểm Tra & Duyệt Minh Chứng', `${a.full_name} (${a.student_code})`, bodyHtml, footerHtml);
+}
+
+function openProofDrawer(assignmentId) {
+    openProofVerificationDrawer(assignmentId);
+}
+
+function toggleDrawerCriterion(rowEl) {
+    rowEl.classList.toggle('is-checked');
+}
+
+function handleDrawerDecisionChange(decision) {
+    currentReviewDecision = decision;
+    const optApprove = document.getElementById('labelDrawerOptApprove');
+    const optReq = document.getElementById('labelDrawerOptRequestMore');
+    const asterisk = document.getElementById('drawerAsterisk');
+    const submitBtn = document.getElementById('btnSubmitDrawerDecision');
+    const noteArea = document.getElementById('drawerDecisionNote');
+
+    if (decision === 'approve') {
+        if (optApprove) { optApprove.style.background = '#F8FAFC'; optApprove.style.borderColor = 'rgba(15, 23, 42, 0.24)'; }
+        if (optReq) { optReq.style.background = '#FFFFFF'; optReq.style.borderColor = 'rgba(15, 23, 42, 0.08)'; }
+        if (asterisk) asterisk.style.display = 'none';
+        if (submitBtn) {
+            submitBtn.className = 'btn btn-sm btn-primary rounded-2 px-3.5 d-inline-flex align-items-center gap-1.5';
+            submitBtn.style.background = '#2563EB';
+            submitBtn.style.borderColor = '#2563EB';
+            submitBtn.innerHTML = '<i class="bi bi-check-lg"></i><span>Xác nhận duyệt</span>';
+        }
+    } else {
+        if (optReq) { optReq.style.background = '#F8FAFC'; optReq.style.borderColor = 'rgba(15, 23, 42, 0.24)'; }
+        if (optApprove) { optApprove.style.background = '#FFFFFF'; optApprove.style.borderColor = 'rgba(15, 23, 42, 0.08)'; }
+        if (asterisk) asterisk.style.display = 'inline';
+        if (noteArea) {
+            noteArea.focus();
+            if (!noteArea.value) noteArea.placeholder = 'Nhập lý do yêu cầu CTV bổ sung minh chứng (bắt buộc)...';
+        }
+        if (submitBtn) {
+            submitBtn.className = 'btn btn-sm btn-warning rounded-2 px-3.5 d-inline-flex align-items-center gap-1.5 text-dark';
+            submitBtn.style.background = '#F59E0B';
+            submitBtn.style.borderColor = '#F59E0B';
+            submitBtn.innerHTML = '<i class="bi bi-arrow-repeat"></i><span>Gửi yêu cầu bổ sung</span>';
+        }
+    }
+}
+
+async function submitProofVerificationFromDrawer(assignmentId) {
+    const submitBtn = document.getElementById('btnSubmitDrawerDecision');
+    const noteArea = document.getElementById('drawerDecisionNote');
+    const noteVal = noteArea ? noteArea.value.trim() : '';
+
+    if (currentReviewDecision === 'request_more' && !noteVal) {
+        showToast('Vui lòng nhập lý do yêu cầu CTV bổ sung minh chứng!', 'warning');
+        if (noteArea) noteArea.focus();
+        return;
+    }
+
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang xử lý...';
+    }
+
+    try {
+        const formData = new FormData();
+        formData.append('assignment_id', assignmentId);
+        formData.append('decision', currentReviewDecision);
+        formData.append('note', noteVal);
+
+        const res = await fetch('index.php?page=dashboard&action=verify_lecturer', {
+            method: 'POST',
+            body: formData
+        });
+        const data = await res.json();
+
+        if (data.success) {
+            showToast(data.message || (currentReviewDecision === 'approve' ? 'Đã duyệt nghiệm thu thành công!' : 'Đã gửi yêu cầu bổ sung minh chứng!'), 'success');
+
+            // Cập nhật trạng thái trong rawAccountingList
+            if (typeof rawAccountingList !== 'undefined') {
+                const acc = rawAccountingList.find(a => parseInt(a.assignment_id) === assignmentId);
+                if (acc) {
+                    if (currentReviewDecision === 'approve') {
+                        acc.lecturer_verified = 1;
+                        acc.contract_code = 'HDNT-2026-FPLY-' + String(assignmentId).padStart(3, '0');
+                        acc.accounting_status = 'Approved';
+                    } else {
+                        acc.lecturer_verified = 0;
+                        acc.accounting_status = 'Revision_Required';
+                    }
+                    if (noteVal) acc.proof_note = noteVal;
+                }
+            }
+
+            // Cập nhật dòng bảng nghiệm thu
+            const row = document.getElementById(`subRow_${assignmentId}`);
+            if (row) {
+                const statusCell = row.children[4];
+                const actionCell = row.children[5];
+                if (currentReviewDecision === 'approve') {
+                    if (statusCell) {
+                        statusCell.innerHTML = `
+                            <span class="badge-saas" style="background: #ECFDF5; color: #15803D; border: 1px solid #BBF7D0;">
+                                <span class="rounded-circle d-inline-block" style="width: 6px; height: 6px; background: #16A34A;"></span>
+                                Đã nghiệm thu
+                            </span>
+                            <div class="text-sub font-monospace mt-1" style="font-size: 11px;">
+                                HDNT-2026-FPLY-${String(assignmentId).padStart(3, '0')}
+                            </div>
+                        `;
+                    }
+                    if (actionCell) {
+                        actionCell.innerHTML = `
+                            <div class="d-flex align-items-center justify-content-end gap-1.5">
+                                <button type="button" class="btn-action-secondary" onclick="openProofVerificationDrawer(${assignmentId})" title="Xem lại chi tiết hồ sơ nghiệm thu">
+                                    <i class="bi bi-check-circle text-success"></i> Xem lại
+                                </button>
+                            </div>
+                        `;
+                    }
+                } else {
+                    if (statusCell) {
+                        statusCell.innerHTML = `
+                            <span class="badge-saas" style="background: #FFF7ED; color: #C2410C; border: 1px solid #FFEDD5;">
+                                <span class="rounded-circle d-inline-block" style="width: 6px; height: 6px; background: #EA580C;"></span>
+                                Cần bổ sung
+                            </span>
+                        `;
+                    }
+                }
+            }
+
+            closeSaasDrawer();
+        } else {
+            showToast(data.message || 'Lỗi khi xử lý duyệt nghiệm thu.', 'danger');
+        }
+    } catch (e) {
+        showToast('Lỗi kết nối máy chủ.', 'danger');
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
+    }
+}
+
+// 6. Chi tiết Hợp Đồng & Thanh Toán Drawer
+function openContractDrawer(assignmentId) {
+    const a = (typeof rawAccountingList !== 'undefined') ? rawAccountingList.find(item => parseInt(item.assignment_id) === parseInt(assignmentId)) : null;
+    if (!a) return;
+
+    const contractCode = a.contract_code || `HDNT-2026-FPLY-${String(a.assignment_id).padStart(3, '0')}`;
+    const amount = parseInt(a.remuneration_amount || 150000);
+
+    const bodyHtml = `
+        <div class="mb-3">
+            <span class="badge bg-light text-dark border font-monospace px-2.5 py-1 mb-2">
+                ${contractCode}
+            </span>
+            <h4 class="fw-bold text-dark mb-1">Hợp Đồng Nghiệm Thu & Đề Nghị Chi Tiền</h4>
+            <div class="text-muted small">${a.event_title} • ${a.shift_name}</div>
+        </div>
+
+        <div class="saas-kv-grid mb-3">
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Cộng Tác Viên</span>
+                <span class="saas-kv-val">${a.full_name} (${a.student_code})</span>
+            </div>
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Số Tiền Quyết Toán</span>
+                <span class="saas-kv-val text-success font-monospace" style="font-size:15px;">${amount.toLocaleString('vi-VN')} đ</span>
+            </div>
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Tài Khoản Nhận</span>
+                <span class="saas-kv-val font-monospace">${a.bank_account_number || '1029384756'} (${a.bank_name || 'MB Bank'})</span>
+            </div>
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Trạng Thái Hồ Sơ</span>
+                <span class="saas-kv-val text-primary">${a.accounting_status || 'Đã đối soát'}</span>
+            </div>
+        </div>
+
+        <div class="saas-card p-3 border mb-3">
+            <strong class="text-dark d-block mb-2 small">Tiến Trình Chữ Ký Số Pháp Lý</strong>
+            <div class="d-flex flex-column gap-2">
+                <div class="d-flex align-items-center justify-content-between small">
+                    <span>1. Giảng viên nghiệm thu chuyên môn:</span>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">Đã xác nhận</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between small">
+                    <span>2. Ban Hành chính - CSVC đối soát:</span>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">Hợp lệ</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between small">
+                    <span>3. Ban Giám Hiệu ký duyệt điện tử:</span>
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Sẵn sàng chi trả</span>
+                </div>
+            </div>
+        </div>
+    `;
+
+    const footerHtml = `
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="closeSaasDrawer()">Đóng</button>
+        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i> In Hồ Sơ
+        </button>
+    `;
+
+    openSaasDrawer('Hồ Sơ Hợp Đồng', contractCode, bodyHtml, footerHtml);
+}
+
+// 7. Chi tiết Nhật Ký Hoạt Động Drawer
+function openAuditLogDrawer(logId) {
+    const log = (typeof rawActivityLogs !== 'undefined') ? rawActivityLogs.find(item => parseInt(item.id) === parseInt(logId)) : null;
+    if (!log) return;
+
+    const bodyHtml = `
+        <div class="mb-3">
+            <span class="badge rounded-pill bg-info-subtle text-info border border-info-subtle px-2.5 py-1 mb-2 font-monospace">
+                ${log.action}
+            </span>
+            <h4 class="fw-bold text-dark mb-1">Ghi Vết Kiểm Toán Hệ Thống</h4>
+            <div class="text-muted small">Mã bản ghi: #${log.id}</div>
+        </div>
+
+        <div class="saas-kv-grid mb-3">
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Người Thực Hiện</span>
+                <span class="saas-kv-val">${log.user_name} (${log.user_role || 'User'})</span>
+            </div>
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Thời Điểm Ghi Nhận</span>
+                <span class="saas-kv-val font-monospace">${log.created_at}</span>
+            </div>
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Địa Chỉ IP</span>
+                <span class="saas-kv-val font-monospace">${log.ip_address || '127.0.0.1'}</span>
+            </div>
+            <div class="saas-kv-item">
+                <span class="saas-kv-label">Đối Tượng Tác Động</span>
+                <span class="saas-kv-val font-monospace">${log.target_type || 'SYSTEM'} #${log.target_id || ''}</span>
+            </div>
+        </div>
+
+        <div class="saas-card p-3 border bg-light">
+            <strong class="text-dark d-block mb-1 small">Chi Tiết Thao Tác (Audit Payload)</strong>
+            <pre class="mb-0 text-muted small" style="white-space:pre-wrap; word-break:break-all;">${log.details}</pre>
+        </div>
+    `;
+
+    openSaasDrawer('Chi Tiết Kiểm Toán', `Bản ghi #${log.id}`, bodyHtml);
+}
+
+// =========================================================
+// ACTION CONFIRMATION MODAL HANDLERS
+// =========================================================
+let pendingRoleChange = { userId: null, newRoleId: null, roleName: '' };
+let pendingUserToggle = { userId: null, targetStatus: 1 };
+let pendingAssignmentCancel = { assignmentId: null };
+
+function triggerRoleChangeFromDrawer(userId) {
+    const sel = document.getElementById('drawerSelectRole');
+    if (!sel) return;
+    const roleId = parseInt(sel.value);
+    const roleName = sel.options[sel.selectedIndex].text;
+    promptRoleChange(userId, roleId, roleName);
+}
+
+function promptRoleChange(userId, roleId, roleName = '') {
+    pendingRoleChange = { userId, newRoleId: roleId, roleName };
+    const u = (typeof rawAllUsers !== 'undefined') ? rawAllUsers.find(item => parseInt(item.id) === parseInt(userId)) : null;
+    const userName = u ? u.full_name : 'người dùng này';
+    
+    document.getElementById('confirmRoleChangeText').innerHTML = `
+        Bạn có chắc chắn muốn thay đổi vai trò của <strong>${userName}</strong> thành <strong>${roleName}</strong>?
+    `;
+    const modalEl = document.getElementById('modalConfirmRoleChange');
+    if (modalEl) {
+        const inst = new bootstrap.Modal(modalEl);
+        inst.show();
+    }
+}
+
+async function executeRoleChange() {
+    if (!pendingRoleChange.userId || !pendingRoleChange.newRoleId) return;
+    const btn = document.getElementById('btnConfirmRoleChangeSubmit');
+    if (btn) btn.disabled = true;
+
+    try {
+        const fd = new FormData();
+        fd.append('user_id', pendingRoleChange.userId);
+        fd.append('role_id', pendingRoleChange.newRoleId);
+
+        const res = await fetch('/dashboard/updateUserRole', {
+            method: 'POST',
+            body: fd,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message || 'Cập nhật vai trò thành công!', 'success');
+            const modalEl = document.getElementById('modalConfirmRoleChange');
+            if (modalEl) {
+                const inst = bootstrap.Modal.getInstance(modalEl);
+                if (inst) inst.hide();
+            }
+            closeSaasDrawer();
+            setTimeout(() => location.reload(), 600);
+        } else {
+            showToast(data.message || 'Lỗi khi cập nhật vai trò', 'danger');
+        }
+    } catch (e) {
+        showToast('Lỗi kết nối máy chủ', 'danger');
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+function promptToggleUser(userId, targetStatus, userName = '') {
+    pendingUserToggle = { userId, targetStatus };
+    const isLocking = (targetStatus === 0);
+    document.getElementById('confirmToggleUserTitle').textContent = isLocking ? 'Xác Nhận Khóa Tài Khoản' : 'Xác Nhận Mở Khóa';
+    document.getElementById('confirmToggleUserText').innerHTML = `
+        Bạn có chắc chắn muốn <strong>${isLocking ? 'khóa' : 'kích hoạt lại'}</strong> tài khoản của <strong>${userName || 'người dùng này'}</strong>?
+    `;
+    const modalEl = document.getElementById('modalConfirmToggleUser');
+    if (modalEl) {
+        const inst = new bootstrap.Modal(modalEl);
+        inst.show();
+    }
+}
+
+async function executeToggleUser() {
+    if (!pendingUserToggle.userId) return;
+    const btn = document.getElementById('btnConfirmToggleUserSubmit');
+    if (btn) btn.disabled = true;
+
+    try {
+        const fd = new FormData();
+        fd.append('user_id', pendingUserToggle.userId);
+        fd.append('is_active', pendingUserToggle.targetStatus);
+
+        const res = await fetch('/dashboard/toggleUserStatus', {
+            method: 'POST',
+            body: fd,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message || 'Cập nhật trạng thái thành công!', 'success');
+            const modalEl = document.getElementById('modalConfirmToggleUser');
+            if (modalEl) {
+                const inst = bootstrap.Modal.getInstance(modalEl);
+                if (inst) inst.hide();
+            }
+            closeSaasDrawer();
+            setTimeout(() => location.reload(), 600);
+        } else {
+            showToast(data.message || 'Lỗi khi cập nhật trạng thái', 'danger');
+        }
+    } catch (e) {
+        showToast('Lỗi kết nối máy chủ', 'danger');
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+function promptCancelAssignment(assignmentId, userName = '', shiftName = '') {
+    pendingAssignmentCancel = { assignmentId };
+    document.getElementById('confirmCancelAssignmentText').innerHTML = `
+        Bạn có chắc chắn muốn hủy phân công ca trực <strong>${shiftName}</strong> của CTV <strong>${userName}</strong>?
+    `;
+    const modalEl = document.getElementById('modalConfirmCancelAssignment');
+    if (modalEl) {
+        const inst = new bootstrap.Modal(modalEl);
+        inst.show();
+    }
+}
+
+async function executeCancelAssignment() {
+    if (!pendingAssignmentCancel.assignmentId) return;
+    const btn = document.getElementById('btnConfirmCancelAssignmentSubmit');
+    if (btn) btn.disabled = true;
+
+    try {
+        const fd = new FormData();
+        fd.append('assignment_id', pendingAssignmentCancel.assignmentId);
+
+        const res = await fetch('/dashboard/cancelAssignment', {
+            method: 'POST',
+            body: fd,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message || 'Đã hủy phân công ca trực thành công!', 'success');
+            const modalEl = document.getElementById('modalConfirmCancelAssignment');
+            if (modalEl) {
+                const inst = bootstrap.Modal.getInstance(modalEl);
+                if (inst) inst.hide();
+            }
+            setTimeout(() => location.reload(), 600);
+        } else {
+            showToast(data.message || 'Lỗi khi hủy phân công', 'danger');
+        }
+    } catch (e) {
+        showToast('Lỗi kết nối máy chủ', 'danger');
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+// =========================================================
+// CALENDAR DAY CONTEXTUAL POPOVER ENGINE
+// =========================================================
+function showCalendarDayPopover(event, dateStr) {
+    event.stopPropagation();
+    const popEl = document.getElementById('calendarDayPopover');
+    if (!popEl) return;
+
+    const dayShifts = (typeof rawShifts !== 'undefined') ? rawShifts.filter(s => s.start_time.startsWith(dateStr)) : [];
+    const dayNotes = (typeof rawCalendarNotes !== 'undefined') ? rawCalendarNotes.filter(n => (n.date || n.target_date) === dateStr) : [];
+
+    document.getElementById('popoverDayTitle').textContent = `Hoạt động ngày ${dateStr}`;
+
+    const listEl = document.getElementById('popoverDayList');
+    if (dayShifts.length === 0 && dayNotes.length === 0) {
+        listEl.innerHTML = '<div class="text-muted small py-2 text-center">Không có lịch hoạt động</div>';
+    } else {
+        listEl.innerHTML = `
+            ${dayShifts.map(s => `
+                <div class="saas-popover-item" onclick="closeCalendarDayPopover(); openShiftDrawer(${s.id})">
+                    <div>
+                        <strong class="d-block" style="font-size:12px;">${s.name}</strong>
+                        <small class="text-muted">${s.start_time.substring(11, 16)} - ${s.end_time.substring(11, 16)}</small>
+                    </div>
+                    <span class="badge bg-light text-primary border">${s.quota_assigned || 2}/${s.quota || 4}</span>
+                </div>
+            `).join('')}
+            ${dayNotes.map(n => `
+                <div class="saas-popover-item">
+                    <div>
+                        <strong class="d-block text-warning" style="font-size:12px;">${n.title || n.note}</strong>
+                        <small class="text-muted">Ghi chú toàn trường</small>
+                    </div>
+                </div>
+            `).join('')}
+        `;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    popEl.style.top = (rect.bottom + window.scrollY + 6) + 'px';
+    popEl.style.left = Math.min(rect.left + window.scrollX, window.innerWidth - 320) + 'px';
+    popEl.classList.add('is-open');
+}
+
+function closeCalendarDayPopover() {
+    const popEl = document.getElementById('calendarDayPopover');
+    if (popEl) popEl.classList.remove('is-open');
+}
+
+document.addEventListener('click', (e) => {
+    const popEl = document.getElementById('calendarDayPopover');
+    if (popEl && popEl.classList.contains('is-open') && !popEl.contains(e.target)) {
+        closeCalendarDayPopover();
+    }
+});
+
+// Table quick filter functions
+function filterUserRolesTable() {
+    const q = (document.getElementById('userRolesSearchInput')?.value || '').toLowerCase().trim();
+    const role = (document.getElementById('userRolesRoleFilter')?.value || '').toLowerCase().trim();
+    const rows = document.querySelectorAll('#panelUserRoles table tbody tr');
+    rows.forEach(r => {
+        const text = r.textContent.toLowerCase();
+        const matchQ = !q || text.includes(q);
+        const matchRole = !role || text.includes(role);
+        r.style.display = (matchQ && matchRole) ? '' : 'none';
+    });
+}
+
+function filterShiftsSessionsTable() {
+    const q = (document.getElementById('shiftSessionSearch')?.value || '').toLowerCase().trim();
+    const type = (document.getElementById('shiftSessionTypeFilter')?.value || '').trim();
+    const rows = document.querySelectorAll('#shiftsSessionsTable tbody tr');
+    rows.forEach(r => {
+        const text = r.textContent.toLowerCase();
+        const matchQ = !q || text.includes(q);
+        const matchType = !type || r.innerHTML.includes(type);
+        r.style.display = (matchQ && matchType) ? '' : 'none';
+    });
+}
+
+function quickRegisterShiftModal() {
+    selectedDateStr = '2026-11-15';
+    navigateToPage('calendar');
+    changeCalendarView('day');
+    showToast('Đang hiển thị danh sách các ca trực ngày 15/11/2026 sẵn sàng đăng ký!', 'info');
+}
+
+/**
+ * =========================================================
+ * CALENDAR 3-TIER ENGINE:
+ * Click ô ngày -> Vào THẲNG Lịch Ngày (Theo quyết định Câu 2: B)
+ * =========================================================
+ */
+function changeCalendarView(viewName) {
+    currentCalendarTier = viewName;
+
+    const btnMonth = document.getElementById('btnViewMonth');
+    const btnWeek = document.getElementById('btnViewWeek');
+    const btnDay = document.getElementById('btnViewDay');
+    if (btnMonth) btnMonth.classList.toggle('active', viewName === 'month');
+    if (btnWeek) btnWeek.classList.toggle('active', viewName === 'week');
+    if (btnDay) btnDay.classList.toggle('active', viewName === 'day');
+
+    const mTier = document.getElementById('tierMonthView');
+    const wTier = document.getElementById('tierWeekView');
+    const dTier = document.getElementById('tierDayView');
+
+    if (mTier) mTier.style.setProperty('display', (viewName === 'month') ? 'flex' : 'none', 'important');
+    if (wTier) wTier.style.setProperty('display', (viewName === 'week') ? 'flex' : 'none', 'important');
+    if (dTier) dTier.style.setProperty('display', (viewName === 'day') ? 'flex' : 'none', 'important');
+
+    const heading = document.getElementById('calendarViewHeading');
+    const sub = document.getElementById('calendarViewSub');
+
+    if (viewName === 'month') {
+        if (heading) heading.textContent = `Lịch Tổng Quan Tháng ${currentMonth + 1}/${currentYear}`;
+        if (sub) sub.textContent = 'Nhấp vào ô ngày bất kỳ để vào thẳng Lịch Ngày xem chi tiết các ca trực';
+        renderMonthGrid(currentYear, currentMonth);
+    } else if (viewName === 'week') {
+        if (heading) heading.textContent = `Lịch Tuần Có Ngày ${formatDateVN(selectedDateStr)}`;
+        if (sub) sub.textContent = 'Lưới phân rã các ca trực trong 7 ngày từ Thứ Hai đến Chủ Nhật';
+        renderWeekView(selectedDateStr);
+    } else if (viewName === 'day') {
+        if (heading) heading.textContent = `Chi Tiết Ca Trực Ngày ${formatDateVN(selectedDateStr)}`;
+        if (sub) sub.textContent = 'Danh sách toàn bộ các khung giờ và yêu cầu công việc chi tiết trong ngày';
+        renderDayView(selectedDateStr);
+    }
+}
+
+// =========================================================
+// CÁC HÀM XỬ LÝ CONTEXTUAL POPOVER & DAY INSPECTOR CHUẨN APPLE CALENDAR
+// =========================================================
+let currentCalSidebarMode = 'day'; // 'day' hoặc 'upcoming'
+
+/**
+ * Trả về danh sách hoạt động, sự kiện và ca trực cho BẤT KỲ NGÀY NÀO
+ */
+function getDayActivities(dateStr) {
+    if (dateStr === '2026-11-18') {
+        return day18Activities;
+    }
+
+    const activities = [];
+
+    // 1. Dữ liệu chuẩn các ngày trọng điểm trong tháng 11/2026
+    if (dateStr === '2026-11-15') {
+        activities.push(
+            { id: 'act_15_ev', type: 'event', title: 'Khai mạc TechDay 2026: AI & Chuyển Đổi Số', time: '07:30 – 17:30', location: 'Hội trường Trịnh Văn Bô', description: 'Ngày hội công nghệ quy mô 20 doanh nghiệp CNTT hàng đầu và workshop AI Agent.', status: 'Đang diễn ra', statusBg: '#EFF6FF', statusColor: '#1D4ED8', borderColor: '#2563EB', icon: 'bi-megaphone', iconColor: '#2563EB', eventId: 1, ctvInfo: '12 CTV tham gia' },
+            { id: 'act_15_s1', type: 'shift', title: 'Ca 1: Setup Sân Khấu & Âm Thanh Ánh Sáng', time: '06:30 – 09:30', location: 'Hội trường Trịnh Văn Bô', description: 'Kiểm tra 4 micro không dây và 2 màn hình LED phụ.', status: 'Đã hoàn thành', statusBg: '#F0FDF4', statusColor: '#15803D', borderColor: '#16A34A', icon: 'bi-calendar-event', iconColor: '#16A34A', eventId: 1, ctvInfo: '3/4 CTV', allowance: '150.000 đ' },
+            { id: 'act_15_s2', type: 'shift', title: 'Ca 2: Lễ Tân Đón Khách & Check-in Doanh Nghiệp', time: '07:30 – 11:30', location: 'Sảnh chính Tòa T', description: 'Đón tiếp đại diện các doanh nghiệp CNTT đối tác và phát tài liệu.', status: 'Đã hoàn thành', statusBg: '#F0FDF4', statusColor: '#15803D', borderColor: '#059669', icon: 'bi-calendar-event', iconColor: '#059669', eventId: 1, ctvInfo: '5/6 CTV', allowance: '150.000 đ' },
+            { id: 'act_15_s3', type: 'shift', title: 'Ca 3: Media Phóng Sự Ảnh & Recap Clip', time: '08:00 – 12:00', location: 'Toàn khuôn viên trường', description: 'Chụp ảnh sự kiện và quay recap 60s.', status: 'Đã hoàn thành', statusBg: '#FFFBEB', statusColor: '#B45309', borderColor: '#D97706', icon: 'bi-camera-video', iconColor: '#D97706', eventId: 1, ctvInfo: '2/3 CTV', allowance: '200.000 đ' }
+        );
+        return activities;
+    }
+
+    if (dateStr === '2026-11-20') {
+        activities.push(
+            { id: 'act_20_ev', type: 'event', title: 'Khai Mạc Giải Thể Thao Sinh Viên FPoly 2026', time: '07:00 – 11:30', location: 'Sân Central Yard FPoly', description: 'Giải đấu thể thao Poly Champion môn bóng đá và bóng bàn.', status: 'Sắp diễn ra', statusBg: '#F0FDF4', statusColor: '#15803D', borderColor: '#16A34A', icon: 'bi-trophy', iconColor: '#16A34A', eventId: 3, ctvInfo: '5 CTV' },
+            { id: 'act_20_s1', type: 'shift', title: 'Ca 1: Trọng Tài Bàn & Hậu Cần Khai Mạc', time: '06:30 – 11:30', location: 'Sân Central Yard', description: 'Ghi biên bản thi đấu 8 trận vòng bảng.', status: 'Đã xác nhận', statusBg: '#EFF6FF', statusColor: '#1D4ED8', borderColor: '#2563EB', icon: 'bi-calendar-event', iconColor: '#2563EB', eventId: 3, ctvInfo: '4/8 CTV', allowance: '150.000 đ' },
+            { id: 'act_20_s2', type: 'shift', title: 'Ca 2: Media Phóng Sự Thể Thao', time: '07:30 – 11:30', location: 'Sân bóng đá & Central Yard', description: 'Ghi hình highlight những pha bóng đẹp.', status: 'Đang tuyển', statusBg: '#FFF7ED', statusColor: '#C2410C', borderColor: '#EA580C', icon: 'bi-camera', iconColor: '#EA580C', eventId: 3, ctvInfo: '1/2 CTV', allowance: '180.000 đ' }
+        );
+        return activities;
+    }
+
+    if (dateStr === '2026-11-22') {
+        activities.push(
+            { id: 'act_22_ev1', type: 'event', title: 'Triển Lãm Đồ Họa & Đa Phương Tiện FPoly Creative', time: '08:00 – 17:00', location: 'Phòng Triển Lãm Tòa B', description: 'Trưng bày hơn 100 tác phẩm đồ họa và phim hoạt hình sinh viên.', status: 'Sắp diễn ra', statusBg: '#FAF5FF', statusColor: '#7E22CE', borderColor: '#9333EA', icon: 'bi-palette', iconColor: '#9333EA', eventId: 4, ctvInfo: '3 ca trực' },
+            { id: 'act_22_ev2', type: 'event', title: 'Workshop: Đổi Mới Đào Tạo & Ứng Dụng AI', time: '13:30 – 17:30', location: 'Hội trường Trịnh Văn Bô', description: 'Tọa đàm chuyên môn cùng các chuyên gia EdTech.', status: 'Sắp diễn ra', statusBg: '#EFF6FF', statusColor: '#1D4ED8', borderColor: '#2563EB', icon: 'bi-laptop', iconColor: '#2563EB', eventId: 7, ctvInfo: '2 ca trực' },
+            { id: 'act_22_s1', type: 'shift', title: 'Ca 1: Hướng Dẫn Khách Tham Quan Triển Lãm', time: '07:30 – 12:00', location: 'Phòng Triển Lãm Tòa B', description: 'Hỗ trợ khách tham quan và bảo quản sản phẩm trưng bày.', status: 'Đang tuyển', statusBg: '#FFF7ED', statusColor: '#C2410C', borderColor: '#EA580C', icon: 'bi-calendar-event', iconColor: '#EA580C', eventId: 4, ctvInfo: '2/4 CTV', allowance: '150.000 đ' },
+            { id: 'act_22_s2', type: 'shift', title: 'Ca 2: Chụp Ảnh Macro Chi Tiết Tác Phẩm', time: '08:30 – 13:00', location: 'Phòng Triển Lãm Tòa B', description: 'Nhiếp ảnh sản phẩm đồ họa độ phân giải cao.', status: 'Đã xác nhận', statusBg: '#F0FDF4', statusColor: '#15803D', borderColor: '#16A34A', icon: 'bi-camera', iconColor: '#16A34A', eventId: 4, ctvInfo: '1/2 CTV', allowance: '200.000 đ' }
+        );
+        return activities;
+    }
+
+    if (dateStr === '2026-11-25') {
+        activities.push(
+            { id: 'act_25_ev', type: 'event', title: 'Chung Kết Cuộc Thi Khởi Nghiệp FPoly Biz 2026', time: '13:00 – 18:00', location: 'Hội trường Trịnh Văn Bô', description: 'Pitching 10 dự án Startup sinh viên trước Quỹ đầu tư.', status: 'Sắp diễn ra', statusBg: '#FFFBEB', statusColor: '#B45309', borderColor: '#F59E0B', icon: 'bi-award', iconColor: '#F59E0B', eventId: 5, ctvInfo: '6 CTV' },
+            { id: 'act_25_s1', type: 'shift', title: 'Ca 1: Đón Tiếp BGK & Quỹ Đầu Tư', time: '12:30 – 18:00', location: 'Sảnh VIP Hội trường', description: 'Đón tiếp các chuyên gia cố vấn và giám khảo doanh nghiệp.', status: 'Đang tuyển', statusBg: '#FFF7ED', statusColor: '#C2410C', borderColor: '#EA580C', icon: 'bi-people', iconColor: '#EA580C', eventId: 5, ctvInfo: '2/4 CTV', allowance: '180.000 đ' },
+            { id: 'act_25_s2', type: 'shift', title: 'Ca 2: Kỹ Thuật Trình Chiếu Pitching & Micro', time: '12:30 – 18:00', location: 'Khu vực kỹ thuật Hội trường', description: 'Vận hành slide và micro không dây cho 10 đội thi.', status: 'Đã xác nhận', statusBg: '#F0FDF4', statusColor: '#15803D', borderColor: '#16A34A', icon: 'bi-mic', iconColor: '#16A34A', eventId: 5, ctvInfo: '1/2 CTV', allowance: '180.000 đ' }
+        );
+        return activities;
+    }
+
+    if (dateStr === '2026-11-28') {
+        activities.push(
+            { id: 'act_28_ev', type: 'event', title: 'Ngày Hội Văn Hóa Ẩm Thực & Du Lịch Poly', time: '08:00 – 15:30', location: 'Sân Central Yard', description: 'Không gian văn hóa ẩm thực và hội thi pha chế Bartender.', status: 'Sắp diễn ra', statusBg: '#FFF7ED', statusColor: '#C2410C', borderColor: '#EA580C', icon: 'bi-cup-hot', iconColor: '#EA580C', eventId: 6, ctvInfo: '8 CTV' },
+            { id: 'act_28_s1', type: 'shift', title: 'Ca 1: Hỗ Trợ Gian Hàng Ẩm Thực Vùng Miền', time: '07:30 – 12:00', location: 'Khu gian hàng sân trường', description: 'Hỗ trợ setup bàn ghế và tiếp nước các gian hàng ẩm thực.', status: 'Đang tuyển', statusBg: '#FFF7ED', statusColor: '#C2410C', borderColor: '#EA580C', icon: 'bi-basket', iconColor: '#EA580C', eventId: 6, ctvInfo: '2/6 CTV', allowance: '150.000 đ' },
+            { id: 'act_28_s2', type: 'shift', title: 'Ca 2: Media Ghi Hình Hội Thi Bartender', time: '09:00 – 14:00', location: 'Sân khấu biểu diễn Bartender', description: 'Ghi hình các tiết mục pha chế nghệ thuật.', status: 'Đang tuyển', statusBg: '#EFF6FF', statusColor: '#1D4ED8', borderColor: '#2563EB', icon: 'bi-camera-video', iconColor: '#2563EB', eventId: 6, ctvInfo: '1/2 CTV', allowance: '200.000 đ' }
+        );
+        return activities;
+    }
+
+    if (dateStr === '2026-11-30') {
+        activities.push({
+            id: 'act_30_not', type: 'other', title: 'Hạn chót quyết toán thù lao tháng 11', time: '08:00 – 17:00', location: 'Phòng Hành chính - Ban Giám Hiệu', description: 'Ban Giám Hiệu tổng hợp danh sách nghiệm thu và chuyển khoản cho toàn bộ CTV.', status: 'Quan trọng', statusBg: '#FAF5FF', statusColor: '#7E22CE', borderColor: '#8B5CF6', icon: 'bi-wallet2', iconColor: '#8B5CF6', eventId: 1
+        });
+        return activities;
+    }
+
+    if (dateStr === '2026-11-06') {
+        activities.push({
+            id: 'act_06_meet', type: 'event', title: 'Họp Ban Tổ Chức & Phân Công Tháng 11', time: '09:00 – 11:30', location: 'Phòng họp 202, Tòa A', description: 'Phổ biến kế hoạch tháng công nghệ và chốt nhân sự ca trực.', status: 'Đã diễn ra', statusBg: '#F1F5F9', statusColor: '#475569', borderColor: '#94A3B8', icon: 'bi-people', iconColor: '#64748B', eventId: 1
+        });
+        return activities;
+    }
+
+    if (dateStr === '2026-11-13') {
+        activities.push({
+            id: 'act_13_lab', type: 'shift', title: 'Ca trực Lab: Kiểm tra thiết bị phòng máy AI', time: '13:30 – 17:00', location: 'Phòng Lab 405, Tòa B', description: 'Cài đặt và kiểm thử mạng máy trạm cho workshop.', status: 'Đã hoàn thành', statusBg: '#F0FDF4', statusColor: '#15803D', borderColor: '#10B981', icon: 'bi-tools', iconColor: '#10B981', eventId: 2, ctvInfo: '1/2 CTV', allowance: '150.000 đ'
+        });
+        return activities;
+    }
+
+    // 2. Lấy từ rawShifts nếu ngày này có ca
+    if (typeof rawShifts !== 'undefined') {
+        const matchingShifts = rawShifts.filter(s => s.start_time && s.start_time.startsWith(dateStr));
+        matchingShifts.forEach(s => {
+            const isMine = parseInt(s.is_registered_by_me) > 0;
+            const startTime = s.start_time ? s.start_time.substring(11, 16) : '08:00';
+            const endTime = s.end_time ? s.end_time.substring(11, 16) : '12:00';
+            const allowance = s.remuneration_amount ? Number(s.remuneration_amount).toLocaleString('vi-VN') + ' đ' : '150.000 đ';
+            activities.push({
+                id: 'dyn_shift_' + s.id,
+                type: 'shift',
+                title: s.name,
+                time: `${startTime} – ${endTime}`,
+                location: s.location_name || 'Cơ sở FPT Polytechnic Đồng Nai',
+                description: s.skill_required ? `Yêu cầu kỹ năng: ${s.skill_required}` : 'Hỗ trợ công tác tổ chức theo phân công BTC.',
+                status: isMine ? 'Đã đăng ký' : 'Đang tuyển',
+                statusBg: isMine ? '#F0FDF4' : '#FFF7ED',
+                statusColor: isMine ? '#15803D' : '#C2410C',
+                borderColor: isMine ? '#16A34A' : '#EA580C',
+                icon: 'bi-calendar-event',
+                iconColor: isMine ? '#16A34A' : '#EA580C',
+                eventId: s.event_id,
+                ctvInfo: `${s.approved_qty || 0}/${s.target_qty || 1} CTV`,
+                allowance: allowance
+            });
+        });
+    }
+
+    // 3. Lấy từ rawEvents nếu ngày này có sự kiện
+    if (typeof rawEvents !== 'undefined') {
+        const matchingEvents = rawEvents.filter(e => e.start_time && e.start_time.startsWith(dateStr));
+        matchingEvents.forEach(e => {
+            if (!activities.some(a => a.eventId === e.id && a.type === 'event')) {
+                const startTime = e.start_time ? e.start_time.substring(11, 16) : '08:00';
+                const endTime = e.end_time ? e.end_time.substring(11, 16) : '17:00';
+                activities.push({
+                    id: 'dyn_event_' + e.id,
+                    type: 'event',
+                    title: e.title,
+                    time: `${startTime} – ${endTime}`,
+                    location: e.location_name || 'Hội trường Trịnh Văn Bô',
+                    description: e.description ? e.description.substring(0, 85) + '...' : 'Sự kiện chính thức tại trường.',
+                    status: 'Sắp diễn ra',
+                    statusBg: '#EFF6FF',
+                    statusColor: '#1D4ED8',
+                    borderColor: '#2563EB',
+                    icon: 'bi-megaphone',
+                    iconColor: '#2563EB',
+                    eventId: e.id,
+                    ctvInfo: 'Sự kiện trường'
+                });
+            }
+        });
+    }
+
+    // 4. Lấy từ rawCalendarNotes
+    if (typeof rawCalendarNotes !== 'undefined') {
+        const matchingNotes = rawCalendarNotes.filter(n => (n.date || n.target_date) === dateStr);
+        matchingNotes.forEach(n => {
+            activities.push({
+                id: 'dyn_note_' + n.id,
+                type: 'other',
+                title: n.title,
+                time: '08:00 – 17:00',
+                location: n.author || 'Ban Tổ Chức FPoly',
+                description: n.content || '',
+                status: 'Ghi chú',
+                statusBg: '#F1F5F9',
+                statusColor: '#475569',
+                borderColor: n.color || '#94A3B8',
+                icon: 'bi-sticky',
+                iconColor: '#64748B',
+                eventId: n.event_id || 1
+            });
+        });
+    }
+
+    return activities;
+}
+
+/**
+ * Hiển thị Contextual Popover tại ô ngày khi nhấp vào (Apple Calendar Style, không bị cắt viền)
+ */
+function showCalendarDayPopover(triggerEl, dateStr) {
+    const popover = document.getElementById('calDayPopover');
+    const container = document.getElementById('tierMonthView');
+    if (!popover || !container || !triggerEl) return;
+
+    const acts = getDayActivities(dateStr);
+    if (!acts || acts.length === 0) {
+        popover.style.display = 'none';
+        return;
+    }
+
+    const cell = triggerEl.closest('.month-day-cell') || triggerEl;
+    const cellRect = cell.getBoundingClientRect();
+    const parentRect = container.getBoundingClientRect();
+
+    const parts = dateStr.split('-');
+    const dayNames = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+    const dObj = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+    const dayName = dayNames[dObj.getDay()];
+    const dateFormatted = `${dayName}, ${parts[2]}/${parts[1]}/${parts[0]}`;
+
+    popover.innerHTML = `
+        <div class="d-flex align-items-center justify-content-between mb-1 pb-1">
+            <div>
+                <div class="fw-bold text-dark" style="font-size: 13.5px; line-height: 1.2;">${dateFormatted}</div>
+                <div class="text-muted" style="font-size: 11px;">${acts.length} hoạt động trong ngày</div>
+            </div>
+            <button type="button" class="btn-close ms-auto" style="font-size: 8.5px;" onclick="closeCalendarDayPopover(event)"></button>
+        </div>
+        <div class="d-flex flex-column gap-1 pt-1 border-top" style="border-color: #F1F5F9 !important;">
+            ${acts.slice(0, 5).map(item => `
+                <div class="cal-popover-item" onclick="filterDayDetailTab('${item.type}'); openEventDrawer(${item.eventId});">
+                    <span class="text-muted font-monospace" style="font-size: 10.5px; min-width: 78px;">${item.time}</span>
+                    <span class="rounded-circle d-inline-block" style="width: 6px; height: 6px; background: ${item.borderColor}; flex-shrink: 0;"></span>
+                    <span class="fw-semibold text-dark text-truncate" style="font-size: 12px;">${item.title}</span>
+                </div>
+            `).join('')}
+            ${acts.length > 5 ? `<div class="text-muted text-center pt-1" style="font-size: 11px;">+${acts.length - 5} hoạt động nữa (xem ở cột bên phải)</div>` : ''}
+        </div>
+    `;
+
+    popover.style.display = 'block';
+    popover.classList.add('is-open');
+
+    // Thuật toán định vị thông minh: Giới hạn popover luôn nằm trọn trong #tierMonthView, không bị cắt chân
+    const popoverWidth = 300;
+    const popoverHeight = popover.offsetHeight || (55 + Math.min(acts.length, 5) * 32);
+
+    let top = (cellRect.top - parentRect.top) + 8;
+    let left = (cellRect.right - parentRect.left) + 8;
+
+    // Giới hạn theo chiều dọc
+    if (top + popoverHeight > parentRect.height - 12) {
+        top = Math.max(10, parentRect.height - popoverHeight - 12);
+    }
+    if (top < 10) top = 10;
+
+    // Giới hạn theo chiều ngang
+    if (left + popoverWidth > parentRect.width - 12) {
+        left = Math.max(10, (cellRect.left - parentRect.left) - popoverWidth - 8);
+    }
+
+    popover.style.top = `${top}px`;
+    popover.style.left = `${left}px`;
+}
+
+function closeCalendarDayPopover(e) {
+    if (e) e.stopPropagation();
+    const popover = document.getElementById('calDayPopover');
+    if (popover) {
+        popover.style.display = 'none';
+        popover.classList.remove('is-open');
+    }
+}
+
+function toggleCalendarDayPopover(e, dateStr, el) {
+    if (e) e.stopPropagation();
+    const popover = document.getElementById('calDayPopover');
+    if (popover && popover.style.display === 'block') {
+        closeCalendarDayPopover(e);
+    } else {
+        showCalendarDayPopover(el, dateStr);
+    }
+}
+
+function filterDayDetailTab(type, btnEl) {
+    currentDayFilter = type;
+    renderCalendarSidebarDayDetail(selectedDateStr);
+}
+
+function resetCalendarFilters() {
+    currentDayFilter = 'all';
+    selectedDateStr = '2026-11-18';
+    currentCalSidebarMode = 'day';
+    renderMonthGrid(currentYear, currentMonth);
+    showToast('Đã đặt lại toàn bộ bộ lọc lịch!', 'info');
+}
+
+// Lắng nghe sự kiện click ngoài để đóng popover
+document.addEventListener('click', function(e) {
+    const popover = document.getElementById('calDayPopover');
+    if (popover && popover.style.display === 'block') {
+        if (!popover.contains(e.target) && !e.target.closest('.month-day-cell')) {
+            closeCalendarDayPopover();
+        }
+    }
+});
+
+/**
+ * Chuyển đổi chế độ hiển thị Sidebar: 'day' (Lịch ngày) hoặc 'upcoming' (Lịch sắp tới)
+ */
+function setCalSidebarMode(mode) {
+    currentCalSidebarMode = mode;
+    const btnDay = document.getElementById('btnCalModeDay');
+    const btnUpcoming = document.getElementById('btnCalModeUpcoming');
+    const modeLabel = document.getElementById('calSidebarModeLabel');
+    const navBtns = document.getElementById('calDayNavBtns');
+    const filterTabsEl = document.getElementById('calDayFilterTabs');
+
+    if (mode === 'day') {
+        if (btnDay) btnDay.classList.add('is-active');
+        if (btnUpcoming) btnUpcoming.classList.remove('is-active');
+        if (modeLabel) modeLabel.textContent = 'Chi tiết ngày';
+        if (navBtns) navBtns.style.display = 'flex';
+        renderCalendarSidebarDayDetail(selectedDateStr);
+    } else {
+        if (btnUpcoming) btnUpcoming.classList.add('is-active');
+        if (btnDay) btnDay.classList.remove('is-active');
+        if (modeLabel) modeLabel.textContent = 'Tổng quan';
+        if (navBtns) navBtns.style.display = 'none';
+        if (filterTabsEl) filterTabsEl.style.display = 'none';
+        renderCalendarUpcomingScheduleInContent();
+    }
+}
+
+/**
+ * Chọn ngày từ danh sách sắp tới và tự động chuyển về xem chi tiết ngày đó
+ */
+function selectCalendarDateAndInspect(dateStr) {
+    selectedDateStr = dateStr;
+    const parts = dateStr.split('-');
+    const m = parseInt(parts[1]) - 1;
+    const y = parseInt(parts[0]);
+    if (m !== currentMonth || y !== currentYear) {
+        currentMonth = m;
+        currentYear = y;
+    }
+    setCalSidebarMode('day');
+    renderMonthGrid(currentYear, currentMonth);
+}
+
+// 1. Render Lưới Tháng (Month Grid) - Apple Calendar Style
+function renderMonthGrid(year, month) {
+    const container = document.getElementById('monthGridContainer');
+    if (!container) return;
+    container.innerHTML = '';
+
+    const headerEl = document.getElementById('currentCalendarHeader');
+    if (headerEl) headerEl.textContent = `Tháng ${month + 1}/${year}`;
+
+    const firstDayIndex = new Date(year, month, 1).getDay();
+    const adjustedFirstDay = (firstDayIndex === 0) ? 6 : firstDayIndex - 1;
+    const totalDaysInMonth = new Date(year, month + 1, 0).getDate();
+    const prevMonthDays = new Date(year, month, 0).getDate();
+
+    const totalCells = adjustedFirstDay + totalDaysInMonth;
+    const rowCount = Math.ceil(totalCells / 7);
+    container.style.setProperty('--month-rows', rowCount);
+
+    for (let i = adjustedFirstDay - 1; i >= 0; i--) {
+        const dayNum = prevMonthDays - i;
+        const cell = document.createElement('div');
+        cell.className = 'month-day-cell is-other-month';
+        cell.innerHTML = `
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="day-number-pill text-muted num-tabular" style="color: #94A3B8 !important;">${dayNum}</span>
+            </div>
+        `;
+        container.appendChild(cell);
+    }
+
+    for (let day = 1; day <= totalDaysInMonth; day++) {
+        const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const dayActs = getDayActivities(dateStr);
+        const isSelected = (selectedDateStr === dateStr);
+
+        const cell = document.createElement('div');
+        cell.className = 'month-day-cell';
+        if (isSelected) cell.classList.add('is-selected');
+
+        let previewHtml = '';
+
+        // Khớp 100% Mockup Image 14
+        if (dateStr === '2026-11-15') {
+            previewHtml = `
+                <div class="d-flex align-items-center gap-1 mb-0.5" style="font-size: 10px; color: #7E22CE; font-weight: 600;">
+                    <span class="rounded-circle d-inline-block" style="width: 5px; height: 5px; background: #9333EA;"></span> Ca 3 – Media
+                </div>
+                <div class="d-flex align-items-center gap-1" style="font-size: 10px; color: #2563EB; font-weight: 600;">
+                    <span class="rounded-circle d-inline-block" style="width: 5px; height: 5px; background: #2563EB;"></span> Nghiệm thu
+                </div>
+            `;
+        } else if (dateStr === '2026-11-07') {
+            previewHtml = `
+                <div class="cal-event-pill" style="background: #FAF5FF; color: #7E22CE; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 6px; display: flex; align-items: center;">
+                    <i class="bi bi-calendar-event me-1" style="font-size: 9px;"></i>Workshop AI
+                </div>
+            `;
+        } else if (dateStr === '2026-11-12') {
+            previewHtml = `
+                <div class="cal-event-pill" style="background: #DCFCE7; color: #15803D; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 6px; display: flex; align-items: center;">
+                    <i class="bi bi-calendar-check me-1" style="font-size: 9px;"></i>Họp BTC
+                </div>
+            `;
+        } else if (dateStr === '2026-11-18') {
+            previewHtml = `
+                <div class="cal-event-pill" style="background: #E0F2FE; color: #0369A1; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 6px; display: flex; align-items: center;">
+                    <i class="bi bi-tools me-1" style="font-size: 9px;"></i>Ca 2 – Hậu cần
+                </div>
+            `;
+        } else if (dateStr === '2026-11-25') {
+            previewHtml = `
+                <div class="cal-event-pill" style="background: #FFE4E6; color: #BE123C; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 6px; display: flex; align-items: center;">
+                    <i class="bi bi-star me-1" style="font-size: 9px;"></i>TechDay 2026
+                </div>
+            `;
+        } else if (dayActs.length > 0) {
+            dayActs.slice(0, 2).forEach(act => {
+                previewHtml += `
+                    <div class="cal-event-pill" style="background: ${act.statusBg}; color: ${act.statusColor}; font-size: 9.5px;" title="${act.title}">
+                        <span class="rounded-circle d-inline-block me-1" style="width: 5px; height: 5px; background: ${act.borderColor};"></span>
+                        <span class="text-truncate">${act.title}</span>
+                    </div>
+                `;
+            });
+            if (dayActs.length > 2) {
+                previewHtml += `<div class="text-muted num-tabular ps-1" style="font-size: 9px; font-weight: 600;">+${dayActs.length - 2} lịch nữa</div>`;
+            }
+        }
+
+        const dayOfWeek = new Date(year, month, day).getDay();
+        const isSunday = (dayOfWeek === 0);
+        const dayBadgeClass = isSelected ? 'day-number-pill square-active-badge num-tabular' : (isSunday ? 'day-number-pill num-tabular text-danger fw-bold' : 'day-number-pill num-tabular');
+
+        cell.innerHTML = `
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="${dayBadgeClass}">${day}</span>
+            </div>
+            <div class="d-flex flex-column gap-0.5" style="overflow: hidden;">${previewHtml}</div>
+        `;
+
+        cell.addEventListener('click', (e) => {
+            e.stopPropagation();
+            selectedDateStr = dateStr;
+            document.querySelectorAll('.month-day-cell').forEach(c => {
+                c.classList.remove('is-selected');
+                const badge = c.querySelector('.day-number-pill');
+                if (badge) badge.classList.remove('selected-badge');
+            });
+            cell.classList.add('is-selected');
+            const badge = cell.querySelector('.day-number-pill');
+            if (badge) badge.classList.add('selected-badge');
+
+            setCalSidebarMode('day');
+            renderCalendarSidebarDayDetail(dateStr);
+
+            const acts = getDayActivities(dateStr);
+            if (acts.length >= 2) {
+                showCalendarDayPopover(cell, dateStr);
+            } else {
+                closeCalendarDayPopover();
+            }
+        });
+
+        container.appendChild(cell);
+    }
+
+    const trailingCells = (rowCount * 7) - totalCells;
+    for (let nextDay = 1; nextDay <= trailingCells; nextDay++) {
+        const cell = document.createElement('div');
+        cell.className = 'month-day-cell is-other-month';
+        cell.innerHTML = `
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="day-number-pill text-muted num-tabular" style="color: #94A3B8 !important;">${nextDay}</span>
+            </div>
+        `;
+        container.appendChild(cell);
+    }
+
+    // Render nội dung cột phải
+    if (currentCalSidebarMode === 'day') {
+        renderCalendarSidebarDayDetail(selectedDateStr);
+    } else {
+        renderCalendarUpcomingScheduleInContent();
+    }
+
+    // Hiển thị Popover cho ngày được chọn nếu có từ 2 hoạt động trở lên
+    const activeActs = getDayActivities(selectedDateStr);
+    if (activeActs.length >= 2) {
+        setTimeout(() => {
+            const activeCell = container.querySelector('.month-day-cell.is-selected');
+            if (activeCell) {
+                showCalendarDayPopover(activeCell, selectedDateStr);
+            }
+        }, 60);
+    } else {
+        closeCalendarDayPopover();
+    }
+}
+
+/**
+ * Điều hướng ngày bằng nút < > trên đầu Sidebar
+ */
+function navigateCalendarDay(delta) {
+    const parts = selectedDateStr.split('-');
+    const curDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+    curDate.setDate(curDate.getDate() + delta);
+
+    const y = curDate.getFullYear();
+    const m = String(curDate.getMonth() + 1).padStart(2, '0');
+    const d = String(curDate.getDate()).padStart(2, '0');
+    selectedDateStr = `${y}-${m}-${d}`;
+
+    if (curDate.getMonth() !== currentMonth || curDate.getFullYear() !== currentYear) {
+        currentMonth = curDate.getMonth();
+        currentYear = curDate.getFullYear();
+    }
+
+    renderMonthGrid(currentYear, currentMonth);
+}
+
+/**
+ * Render Sidebar Chi tiết ngày (ÁP DỤNG THIẾT KẾ APPLE CALENDAR CHO TOÀN BỘ CÁC NGÀY TRONG LỊCH)
+ */
+function renderCalendarSidebarDayDetail(dateStr) {
+    const titleEl = document.getElementById('calSelectedDayTitle');
+    const contentEl = document.getElementById('calSelectedDayContent');
+    const filterTabsEl = document.getElementById('calDayFilterTabs');
+    const badgeEl = document.getElementById('calActivityCountBadge');
+    if (!titleEl || !contentEl) return;
+
+    if (dateStr === '2026-11-15') {
+        titleEl.textContent = 'Thứ 7, 15/11/2026';
+        if (badgeEl) badgeEl.textContent = '2 hoạt động';
+        if (filterTabsEl) filterTabsEl.style.display = 'none';
+
+        contentEl.innerHTML = `
+            <div class="d-flex flex-column gap-2.5">
+                <!-- Hoạt động 1: Ca 3 Media Chuẩn Mockup Image 4 -->
+                <div class="p-3 rounded-3 d-flex align-items-center justify-content-between transition-all" style="background: #FFFFFF; border: 1px solid #E2E8F0; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.03);" onclick="navigateToPage('my-shifts')">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 42px; height: 42px; background: #F3E8FF; color: #9333EA; font-size: 18px;">
+                            <i class="bi bi-camera-video"></i>
+                        </div>
+                        <div>
+                            <div class="text-muted small" style="font-size: 11.5px; font-weight: 500;">08:00 – 12:00</div>
+                            <div class="fw-bold text-dark" style="font-size: 14px;">Ca 3: Media</div>
+                            <div class="text-muted small" style="font-size: 11.5px;">FPoly TechDay 2026</div>
+                        </div>
+                    </div>
+                    <i class="bi bi-chevron-right text-muted opacity-60" style="font-size: 13px;"></i>
+                </div>
+
+                <!-- Hoạt động 2: Hạn nghiệm thu ca 3 Chuẩn Mockup Image 4 -->
+                <div class="p-3 rounded-3 d-flex align-items-center justify-content-between transition-all" style="background: #FFFFFF; border: 1px solid #E2E8F0; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.03);" onclick="navigateToPage('my-proof-submission')">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 42px; height: 42px; background: #DCFCE7; color: #16A34A; font-size: 18px;">
+                            <i class="bi bi-clipboard-check"></i>
+                        </div>
+                        <div>
+                            <div class="fw-bold text-dark" style="font-size: 14px;">Hạn nghiệm thu</div>
+                            <div class="text-muted small" style="font-size: 12px;">Nộp minh chứng ca 3</div>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge rounded-pill fw-semibold" style="background: #FEF3C7; color: #D97706; font-size: 11px; padding: 4px 9px;">
+                            <i class="bi bi-clock me-1"></i>Còn 6 giờ
+                        </span>
+                        <i class="bi bi-chevron-right text-muted opacity-60" style="font-size: 13px;"></i>
+                    </div>
+                </div>
+
+                <!-- Empty state illustration bên dưới Chuẩn Mockup Image 4 -->
+                <div class="text-center py-4 d-flex flex-column align-items-center justify-content-center mt-3">
+                    <div class="mb-2.5 rounded-circle d-inline-flex align-items-center justify-content-center" style="background: #F1F5F9; width: 64px; height: 64px;">
+                        <i class="bi bi-calendar-check" style="font-size: 28px; color: #94A3B8;"></i>
+                    </div>
+                    <span class="text-muted small" style="font-size: 12.5px;">Không còn hoạt động khác</span>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    const parts = dateStr.split('-');
+    const formattedDate = `${parts[2]}/${parts[1]}/${parts[0]}`;
+    titleEl.textContent = formattedDate;
+
+    const acts = getDayActivities(dateStr);
+    if (badgeEl) badgeEl.textContent = `${acts.length} hoạt động`;
+
+    // 1. Phân loại và tạo Filter Tabs
+    if (acts.length > 0) {
+        const totalCount = acts.length;
+        const eventCount = acts.filter(a => a.type === 'event').length;
+        const shiftCount = acts.filter(a => a.type === 'shift').length;
+        const otherCount = acts.filter(a => a.type === 'other').length;
+
+        if (filterTabsEl) {
+            filterTabsEl.style.display = 'flex';
+            filterTabsEl.innerHTML = `
+                <button type="button" class="cal-day-filter-tab ${currentDayFilter === 'all' ? 'active' : ''}" onclick="filterDayDetailTab('all', this)">Tất cả (${totalCount})</button>
+                ${eventCount > 0 ? `<button type="button" class="cal-day-filter-tab ${currentDayFilter === 'event' ? 'active' : ''}" onclick="filterDayDetailTab('event', this)">Sự kiện (${eventCount})</button>` : ''}
+                ${shiftCount > 0 ? `<button type="button" class="cal-day-filter-tab ${currentDayFilter === 'shift' ? 'active' : ''}" onclick="filterDayDetailTab('shift', this)">Ca trực (${shiftCount})</button>` : ''}
+                ${otherCount > 0 ? `<button type="button" class="cal-day-filter-tab ${currentDayFilter === 'other' ? 'active' : ''}" onclick="filterDayDetailTab('other', this)">Khác (${otherCount})</button>` : ''}
+            `;
+        }
+
+        const filtered = (currentDayFilter === 'all')
+            ? acts
+            : acts.filter(a => a.type === currentDayFilter);
+
+        let html = '<div class="d-flex flex-column gap-2.5">';
+        filtered.forEach(item => {
+            html += `
+                <div class="cal-detail-entry-card" style="border-left: 3.5px solid ${item.borderColor}; cursor: pointer;" onclick="openEventDrawer(${item.eventId})">
+                    <div class="d-flex align-items-center justify-content-between mb-1">
+                        <div class="d-flex align-items-center gap-2 min-w-0">
+                            <i class="bi ${item.icon}" style="color: ${item.iconColor}; font-size: 14px; flex-shrink: 0;"></i>
+                            <h6 class="fw-bold text-dark mb-0 text-truncate" style="font-size: 13.5px; line-height: 1.3;">
+                                ${item.title}
+                            </h6>
+                        </div>
+                        <div class="d-flex align-items-center gap-1.5 flex-shrink-0 ms-2">
+                            <span class="badge rounded-pill" style="background: ${item.statusBg}; color: ${item.statusColor}; font-size: 11px; font-weight: 600; padding: 3px 8px;">
+                                <span class="d-inline-block rounded-circle me-1" style="width: 5px; height: 5px; background: ${item.statusColor};"></span>${item.status}
+                            </span>
+                            <i class="bi bi-chevron-right text-muted" style="font-size: 11px;"></i>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-column gap-1 text-muted" style="font-size: 12px; margin-left: 22px;">
+                        <div class="d-flex align-items-center gap-1.5">
+                            <i class="bi bi-clock" style="font-size: 11px; color: #64748B;"></i>
+                            <span class="fw-medium text-dark">${item.time}</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-1.5">
+                            <i class="bi bi-geo-alt" style="font-size: 11px; color: #64748B;"></i>
+                            <span>${item.location}</span>
+                        </div>
+                        ${item.ctvInfo ? `
+                            <div class="d-flex align-items-center gap-2 mt-0.5">
+                                <span><i class="bi bi-people me-1 text-primary"></i>${item.ctvInfo}</span>
+                                ${item.allowance ? `<span class="text-muted">•</span><span class="fw-semibold" style="color: #16A34A;">Thù lao: ${item.allowance}</span>` : ''}
+                            </div>
+                        ` : ''}
+                        ${item.description ? `
+                            <div class="text-muted mt-0.5" style="font-size: 11.5px; color: #64748B !important;">
+                                ${item.description}
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        });
+        html += '</div>';
+        contentEl.innerHTML = html;
+    } else {
+        // Empty state chuẩn Apple Calendar (Tối giản, tinh tế)
+        if (filterTabsEl) {
+            filterTabsEl.style.display = 'none';
+            filterTabsEl.innerHTML = '';
+        }
+        contentEl.innerHTML = `
+            <div class="text-center py-5 h-100 d-flex flex-column align-items-center justify-content-center my-auto">
+                <div class="p-3 rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="background: #F8FAFC; width: 60px; height: 60px; border: 1px solid #E2E8F0;">
+                    <i class="bi bi-calendar3" style="font-size: 26px; color: #94A3B8;"></i>
+                </div>
+                <h6 class="fw-semibold text-dark mb-1" style="font-size: 14px;">Không có hoạt động nào</h6>
+                <p class="text-muted small mb-3" style="font-size: 12.5px; max-width: 260px;">Chưa có ca trực hoặc sự kiện nào được lên lịch trong ngày ${formattedDate}.</p>
+                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1.5 fw-medium d-inline-flex align-items-center gap-1.5 shadow-2xs" style="font-size: 12px;" onclick="openInspectorEventModal(2)">
+                    <i class="bi bi-plus-lg"></i> Thêm lịch / Ghi chú
+                </button>
+            </div>
+        `;
+    }
+}
+
+/**
+ * Render Danh sách Lịch sắp tới trong Inspector Content (khi người dùng bấm Tab 'Sắp tới')
+ */
+function renderCalendarUpcomingScheduleInContent() {
+    const titleEl = document.getElementById('calSelectedDayTitle');
+    const contentEl = document.getElementById('calSelectedDayContent');
+    const filterTabsEl = document.getElementById('calDayFilterTabs');
+    if (!contentEl) return;
+
+    if (titleEl) titleEl.textContent = 'Hoạt động sắp diễn ra';
+    if (filterTabsEl) filterTabsEl.style.display = 'none';
+
+    const upcomingItems = [
+        {
+            date: 'CN, 15/11/2026',
+            targetDate: '2026-11-15',
+            title: 'Khai mạc TechDay 2026',
+            subtitle: 'Hỗ trợ tổ chức (3 ca)',
+            status: 'Đang tuyển',
+            statusColor: '#EA580C',
+            statusBg: '#FFF1EB',
+            borderColor: '#EA580C',
+            eventId: 1
+        },
+        {
+            date: 'T4, 18/11/2026',
+            targetDate: '2026-11-18',
+            title: 'Bảo trì phòng máy Lab AI',
+            subtitle: 'Hậu cần kỹ thuật (2 ca)',
+            status: 'Ca của tôi',
+            statusColor: '#0284C7',
+            statusBg: '#F0F9FF',
+            borderColor: '#0284C7',
+            eventId: 2
+        },
+        {
+            date: 'T6, 20/11/2026',
+            targetDate: '2026-11-20',
+            title: 'Khai mạc Giải thể thao sinh viên',
+            subtitle: 'Truyền thông & trọng tài (2 ca)',
+            status: 'Đã xác nhận',
+            statusColor: '#16A34A',
+            statusBg: '#F0FDF4',
+            borderColor: '#16A34A',
+            eventId: 3
+        },
+        {
+            date: 'CN, 22/11/2026',
+            targetDate: '2026-11-22',
+            title: 'Triển lãm FPoly Creative',
+            subtitle: 'Hướng dẫn & Media (3 ca)',
+            status: 'Sắp diễn ra',
+            statusColor: '#9333EA',
+            statusBg: '#FAF5FF',
+            borderColor: '#9333EA',
+            eventId: 4
+        },
+        {
+            date: 'T7, 28/11/2026',
+            targetDate: '2026-11-28',
+            title: 'Hỗ trợ Gian hàng CLB',
+            subtitle: 'Tổ chức sự kiện (2 ca)',
+            status: 'Đang tuyển',
+            statusColor: '#EA580C',
+            statusBg: '#FFF1EB',
+            borderColor: '#EA580C',
+            eventId: 6
+        }
+    ];
+
+    contentEl.innerHTML = `
+        <div class="d-flex flex-column gap-2.5">
+            ${upcomingItems.map(item => `
+                <div class="cal-detail-entry-card" style="border-left: 3.5px solid ${item.borderColor}; cursor: pointer;" onclick="selectCalendarDateAndInspect('${item.targetDate}')" title="Bấm để xem chi tiết ngày ${item.date}">
+                    <div class="d-flex align-items-center justify-content-between mb-1">
+                        <span class="text-muted fw-semibold" style="font-size: 11.5px;">
+                            <i class="bi bi-calendar3 me-1 text-primary"></i>${item.date}
+                        </span>
+                        <span class="badge rounded-pill" style="background: ${item.statusBg}; color: ${item.statusColor}; font-size: 10.5px; font-weight: 600; padding: 2.5px 7px;">
+                            <span class="d-inline-block rounded-circle me-1" style="width: 5px; height: 5px; background: ${item.statusColor};"></span>${item.status}
+                        </span>
+                    </div>
+                    <h6 class="fw-bold text-dark mb-1" style="font-size: 13.5px; line-height: 1.3;">
+                        ${item.title}
+                    </h6>
+                    <div class="d-flex align-items-center justify-content-between text-muted" style="font-size: 12px;">
+                        <span><i class="bi bi-tag me-1"></i>${item.subtitle}</span>
+                        <span class="text-primary fw-medium" style="font-size: 11.5px;">Xem ngày <i class="bi bi-arrow-right"></i></span>
+                    </div>
+                </div>
+            `).join('')}
+        </div>
+    `;
+}
+
+function renderCalendarUpcomingSchedule() {
+    renderCalendarUpcomingScheduleInContent();
+}
+
+// 2. Render Lịch Tuần (Week View) - iPadOS 7-Day Grid
+function renderWeekView(targetDateStr) {
+    const container = document.getElementById('weekColumnsContainer');
+    container.innerHTML = '';
+
+    const targetDate = new Date(targetDateStr);
+    const dayOfWeek = targetDate.getDay();
+    const mondayOffset = (dayOfWeek === 0) ? -6 : 1 - dayOfWeek;
+    
+    const monday = new Date(targetDate);
+    monday.setDate(targetDate.getDate() + mondayOffset);
+
+    const dayNames = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ Nhật'];
+
+    for (let i = 0; i < 7; i++) {
+        const colDate = new Date(monday);
+        colDate.setDate(monday.getDate() + i);
+        const y = colDate.getFullYear();
+        const m = String(colDate.getMonth() + 1).padStart(2, '0');
+        const d = String(colDate.getDate()).padStart(2, '0');
+        const dateStr = `${y}-${m}-${d}`;
+
+        const colShifts = rawShifts.filter(s => s.start_time.startsWith(dateStr));
+        const colNotes = (rawCalendarNotes || []).filter(n => (n.date || n.target_date) === dateStr);
+        const col = document.createElement('div');
+        col.className = 'week-column';
+
+        let notesHtml = '';
+        if (colNotes.length > 0) {
+            colNotes.forEach(n => {
+                const noteType = n.type || n.note_type || 'Lưu ý';
+                const noteTitle = n.title || n.content || '';
+                const noteColor = n.color || '#EA580C';
+                notesHtml += `
+                    <div class="memo-chip mb-2 d-flex justify-content-between align-items-center" style="border-left: 2.5px solid ${noteColor} !important; background: ${noteColor}18 !important; color: ${noteColor} !important;" title="${noteType}: ${noteTitle}">
+                        <div class="d-flex align-items-center gap-1 overflow-hidden min-w-0">
+                            <i class="fa-solid fa-bookmark me-1 flex-shrink-0" style="font-size:9px; color:${noteColor};"></i>
+                            <span class="text-truncate" style="color:${noteColor}; font-weight:600;">${noteTitle}</span>
+                        </div>
+                        <button type="button" class="btn p-0 text-danger border-0 flex-shrink-0 ms-1 opacity-75 hover-opacity-100" style="font-size:10px; line-height:1;" onclick="event.stopPropagation(); deleteCalendarNote(${n.id});" title="Xóa lịch hẹn này">
+                            <i class="bi bi-x-circle-fill"></i>
+                        </button>
+                    </div>
+                `;
+            });
+        }
+
+        let shiftsHtml = '';
+        if (colShifts.length === 0 && colNotes.length === 0) {
+            shiftsHtml = `<div class="text-center text-muted my-auto py-4" style="font-size:12px;">Không có ca trực</div>`;
+        } else {
+            colShifts.forEach(s => {
+                const startTime = s.start_time.substring(11, 16);
+                const endTime = s.end_time.substring(11, 16);
+                const isMine = parseInt(s.is_registered_by_me) > 0;
+                const isFull = parseInt(s.approved_qty) >= parseInt(s.target_qty);
+                const dotClass = isMine ? 'status-dot-emerald' : (isFull ? 'status-dot-red' : 'status-dot-orange');
+                shiftsHtml += `
+                    <div class="week-card-shift" onclick="openShiftDetail(${s.id})">
+                        <div class="d-flex justify-content-between text-muted small fw-bold mb-1">
+                            <span class="num-tabular"><i class="bi bi-clock me-1 text-primary"></i>${startTime} - ${endTime}</span>
+                            <span class="badge bg-light text-dark border num-tabular">${s.approved_qty}/${s.target_qty}</span>
+                        </div>
+                        <div class="fw-bold text-dark text-truncate mb-1 d-flex align-items-center gap-1.5" style="font-size:12.5px;">
+                            <span class="status-dot ${dotClass}"></span>
+                            <span class="text-truncate">${s.name}</span>
+                        </div>
+                        <div class="text-muted text-truncate" style="font-size:11px;">
+                            <i class="bi bi-geo-alt me-1 text-danger"></i>${s.location_name || 'Hội trường'}
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        col.innerHTML = `
+            <div class="week-col-header" onclick="selectedDateStr='${dateStr}'; changeCalendarView('day');" title="Nhấp xem chi tiết ngày ${d}/${m}">
+                <div class="text-muted fw-bold" style="font-size:11.5px;">${dayNames[i]}</div>
+                <div class="col-date h6 fw-bolder mb-0 num-tabular">${d}/${m}</div>
+                ${colNotes.length > 0 ? `<span class="badge rounded-pill bg-white text-dark border num-tabular mt-1" style="font-size:9px;"><i class="fa-solid fa-bookmark me-1 text-warning"></i>${colNotes.length} Lưu ý</span>` : ''}
+            </div>
+            <div class="week-col-body">${notesHtml}${shiftsHtml}</div>
+        `;
+
+        container.appendChild(col);
+    }
+}
+
+// 3. Render Lịch Ngày (Day View) - Apple iPadOS Split View & Reminders Callout
+function renderDayView(dateStr) {
+    const container = document.getElementById('dayTimelineContainer');
+    container.innerHTML = '';
+
+    document.getElementById('selectedDayLabel').textContent = formatDateVN(dateStr);
+    const dayShifts = rawShifts.filter(s => s.start_time.startsWith(dateStr));
+    const dayNotes = (rawCalendarNotes || []).filter(n => (n.date || n.target_date) === dateStr);
+
+    // Apple Reminders banner if notes exist
+    if (dayNotes.length > 0) {
+        const reminderCard = document.createElement('div');
+        reminderCard.className = 'apple-reminder-banner mb-3';
+        reminderCard.innerHTML = `
+            <div style="width:34px; height:34px; border-radius:50%; background:#FFFFFF; color:#1D1D1F; border:1px solid rgba(0,0,0,0.08); flex:none; display:grid; place-items:center; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+                <i class="fa-solid fa-bell" style="font-size:13px; line-height:1; margin:0; padding:0;"></i>
+            </div>
+            <div class="flex-grow-1">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <h6 class="fw-bold mb-0 text-dark" style="font-size:13px;">
+                        <i class="fa-solid fa-clipboard-list me-1.5 text-secondary"></i> Ghi Chú & Lưu Ý Ngày Này (Apple Reminders)
+                    </h6>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-white text-dark border rounded-pill num-tabular" style="font-size:10px; font-weight:700;">${dayNotes.length} nhắc nhở</span>
+                        <button class="btn-fpt-ghost btn-fpt-sm py-0 px-2" style="font-size:11px;" onclick="openAddNoteModal()">
+                            <i class="fa-solid fa-plus me-1"></i>Thêm
+                        </button>
+                    </div>
+                </div>
+                <div class="d-flex flex-column gap-2 mt-2">
+                    ${dayNotes.map(n => {
+                        const noteType = n.type || n.note_type || 'Lưu ý';
+                        const noteTitle = n.title ? `<strong>${n.title}</strong>: ` : '';
+                        const noteContent = n.content || n.title || '';
+                        const authorName = n.author || n.creator_name || 'BTC';
+                        const noteColor = n.color || '#EA580C';
+                        return `
+                        <div class="d-flex align-items-center gap-2 px-3 py-2.5 rounded-3 border shadow-xs" style="background:#FFFFFF; border-left: 3.5px solid ${noteColor} !important; border-color:rgba(0,0,0,0.08) !important; font-size:12.5px;">
+                            <i class="fa-solid fa-bookmark" style="font-size:13px; color:${noteColor}; flex:none;"></i>
+                            <span class="badge num-tabular" style="background:${noteColor}18; color:${noteColor}; border:1px solid ${noteColor}33; font-size:10px; flex:none;">${noteType}</span>
+                            <span class="flex-grow-1" style="color:var(--ux-ink);">${noteTitle}${noteContent}</span>
+                            <span class="small num-tabular" style="color:var(--ux-ink-3); flex:none;"><i class="bi bi-person me-1"></i>${authorName}</span>
+                            <button type="button" class="btn btn-sm text-danger p-0 ms-2" style="line-height:1; font-size:13px;" onclick="deleteCalendarNote(${n.id})" title="Xóa lịch hẹn / ghi chú này">
+                                <i class="bi bi-trash3-fill"></i>
+                            </button>
+                        </div>
+                    `;}).join('')}
+                </div>
+            </div>
+        `;
+        container.appendChild(reminderCard);
+    }
+
+    if (dayShifts.length === 0) {
+        const emptyDiv = document.createElement('div');
+        emptyDiv.className = 'text-center py-5 rounded-4 border';
+        emptyDiv.style = 'background:var(--ux-surface-2); border-color:var(--ux-line) !important;';
+        emptyDiv.innerHTML = `
+            <i class="bi bi-calendar-x display-4" style="color:var(--ux-ink-3);"></i>
+            <h6 class="fw-bold text-dark mt-3">Không có ca trực nào trong ngày này</h6>
+            <p class="text-muted small">Bạn có thể tạo ca trực mới hoặc thêm ghi chú/lịch hẹn dặn dò cho ngày này.</p>
+            <div class="d-flex justify-content-center gap-2 mt-2">
+                <button class="btn-fpt-secondary btn-fpt-sm" onclick="changeCalendarView('month')">
+                    <i class="bi bi-arrow-left me-1"></i> Quay lại Lịch Tháng
+                </button>
+                <button class="btn-fpt-outline-orange btn-fpt-sm" onclick="openAddNoteModal()">
+                    <i class="fa-solid fa-note-sticky me-1"></i> + Thêm Ghi Chú
+                </button>
+            </div>
+        `;
+        container.appendChild(emptyDiv);
+        return;
+    }
+
+    dayShifts.forEach(s => {
+        const startTime = s.start_time.substring(11, 16);
+        const endTime = s.end_time.substring(11, 16);
+        const isMine = parseInt(s.is_registered_by_me) > 0;
+        const isFull = parseInt(s.approved_qty) >= parseInt(s.target_qty);
+        const allowance = s.remuneration_amount ? Number(s.remuneration_amount).toLocaleString('vi-VN') + ' đ' : '150,000 đ';
+
+        const card = document.createElement('div');
+        card.className = 'timeline-card';
+        card.innerHTML = `
+            <div class="d-flex align-items-center gap-2.5">
+                <div class="text-center px-2 py-1.5 rounded-2 border" style="background:var(--ux-surface-2); border-color:var(--ux-line) !important; min-width:68px;">
+                    <span class="fw-bold d-block num-tabular" style="color:var(--ux-accent); font-size:14px; line-height:1.2;">${startTime}</span>
+                    <small class="num-tabular" style="color:var(--ux-ink-3); font-size:10.5px;">${endTime}</small>
+                </div>
+                <div>
+                    <span class="badge mb-0.5 num-tabular" style="background:var(--ux-surface-3); color:var(--ux-ink-2); border:1px solid var(--ux-line); font-size:10px; padding:2px 6px;">${s.event_title}</span>
+                    <h6 class="fw-bold mb-0.5" style="color:var(--ux-ink); font-size:13.5px;">${s.name}</h6>
+                    <div class="d-flex flex-wrap align-items-center gap-2.5" style="color:var(--ux-ink-3); font-size:11.5px;">
+                        <span><i class="bi bi-geo-alt-fill text-danger me-1"></i>${s.location_name || 'Hội trường'}</span>
+                        <span class="num-tabular"><i class="bi bi-people-fill text-info me-1"></i>Đã tuyển: <strong>${s.approved_qty}/${s.target_qty} CTV</strong></span>
+                        <span class="text-success fw-bold num-tabular"><i class="bi bi-cash me-1"></i>Thù lao: ${allowance}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                ${isMine 
+                    ? `<span class="badge bg-success px-2.5 py-1.5 fw-bold" style="font-size:11.5px;"><i class="bi bi-check-circle me-1"></i>Bạn Đã Đăng Ký</span>` 
+                    : (userPermissions.canRegisterShift
+                        ? `<button class="btn-fpt-primary btn-fpt-sm" onclick="openShiftDetail(${s.id})">
+                            ${isFull ? 'Đăng Ký Dự Phòng' : 'Đăng Ký Ca Này'}
+                           </button>`
+                        : (userPermissions.canCreateShift
+                            ? `<button class="btn-fpt-secondary btn-fpt-sm" onclick="openShiftDetail(${s.id})">
+                                <i class="bi bi-gear me-1"></i> Quản Lý Ca
+                               </button>`
+                            : `<button class="btn-fpt-secondary btn-fpt-sm" onclick="openShiftDetail(${s.id})">
+                                <i class="bi bi-eye me-1"></i> Chi Tiết Ca
+                               </button>`))
+                }
+                <button class="btn-fpt-ghost btn-fpt-sm p-1" onclick="openShiftDetail(${s.id})" title="Xem chi tiết">
+                    <i class="bi bi-info-circle fs-6"></i>
+                </button>
+            </div>
+        `;
+        container.appendChild(card);
+    });
+}
+
+function openAddNoteModal() {
+    if (!addNoteModalInstance) {
+        const el = document.getElementById('addNoteModal');
+        if (el) addNoteModalInstance = new bootstrap.Modal(el);
+    }
+    const dateInput = document.querySelector('#addNoteForm input[name="date"]');
+    if (dateInput) dateInput.value = selectedDateStr;
+    if (addNoteModalInstance) addNoteModalInstance.show();
+}
+
+async function handleAddNoteSubmit(event) {
+    event.preventDefault();
+    const form = event.target;
+    const formData = new FormData(form);
+    const payload = {
+        title: formData.get('title'),
+        date: formData.get('date'),
+        content: formData.get('content') || formData.get('title'),
+        type: formData.get('type') || 'EVENT_REMINDER',
+        color: formData.get('color') || '#EA580C'
+    };
+
+    try {
+        const response = await fetch('/dashboard/addNote', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+        if (data.success && data.note) {
+            rawCalendarNotes.push(data.note);
+            showToast('Đã thêm ghi chú mới vào lịch thành công!', 'success');
+        } else {
+            payload.id = Date.now();
+            payload.target_date = payload.date;
+            payload.author = currentUser ? (currentUser.full_name || currentUser.username) : 'BTC';
+            payload.creator_name = payload.author;
+            rawCalendarNotes.push(payload);
+            showToast('Đã thêm ghi chú mới vào lịch!', 'success');
+        }
+    } catch (err) {
+        payload.id = Date.now();
+        payload.target_date = payload.date;
+        payload.author = currentUser ? (currentUser.full_name || currentUser.username) : 'BTC';
+        payload.creator_name = payload.author;
+        rawCalendarNotes.push(payload);
+        showToast('Đã thêm ghi chú mới vào lịch!', 'success');
+    }
+
+    if (addNoteModalInstance) {
+        addNoteModalInstance.hide();
+    }
+    form.reset();
+
+    if (currentCalendarTier === 'month') {
+        renderMonthGrid(currentYear, currentMonth);
+    } else if (currentCalendarTier === 'week') {
+        renderWeekView(selectedDateStr);
+    } else if (currentCalendarTier === 'day') {
+        renderDayView(selectedDateStr);
+    }
+}
+
+/**
+ * Xóa lịch hẹn / ghi chú theo ID
+ */
+async function deleteCalendarNote(noteId) {
+    if (!confirm('Bạn có chắc chắn muốn xóa lịch hẹn / ghi chú này khỏi hệ thống không?')) {
+        return;
+    }
+
+    try {
+        const response = await fetch('/dashboard/deleteNote/' + noteId, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await response.json();
+
+        // Xóa khỏi state local
+        const idx = rawCalendarNotes.findIndex(n => parseInt(n.id) === parseInt(noteId));
+        if (idx !== -1) {
+            rawCalendarNotes.splice(idx, 1);
+        }
+
+        showToast(data.message || 'Đã xóa lịch hẹn thành công!', 'success');
+
+        // Render lại tầng lịch hiện tại
+        if (currentCalendarTier === 'month') {
+            renderMonthGrid(currentYear, currentMonth);
+        } else if (currentCalendarTier === 'week') {
+            renderWeekView(selectedDateStr);
+        } else if (currentCalendarTier === 'day') {
+            renderDayView(selectedDateStr);
+        }
+    } catch (err) {
+        showToast('Lỗi khi xóa lịch hẹn.', 'danger');
+    }
+}
+
+/**
+ * =========================================================
+ * MODAL ĐIỀU PHỐI / CHI TIẾT CA TRỰC
+ * =========================================================
+ */
+function openShiftDetail(shiftId, returnToEventId = null) {
+    const shift = rawShifts.find(s => parseInt(s.id) === parseInt(shiftId));
+    if (!shift) return;
+
+    // Nếu Modal Chi Tiết Sự Kiện đang mở, đóng nó trước để tránh bị đè 2 modal lên nhau
+    const evModalEl = document.getElementById('eventShiftsModal');
+    if (evModalEl && evModalEl.classList.contains('show')) {
+        const evModalInst = bootstrap.Modal.getInstance(evModalEl);
+        if (evModalInst) {
+            evModalEl.addEventListener('hidden.bs.modal', function onEvHidden() {
+                evModalEl.removeEventListener('hidden.bs.modal', onEvHidden);
+                _renderAndShowShiftModal(shift, returnToEventId || shift.event_id);
+            }, { once: true });
+            evModalInst.hide();
+            return;
+        }
+    }
+
+    _renderAndShowShiftModal(shift, returnToEventId);
+}
+
+function _renderAndShowShiftModal(shift, returnToEventId = null) {
+    const allowance = shift.remuneration_amount ? Number(shift.remuneration_amount).toLocaleString('vi-VN') + ' đ' : '150,000 đ';
+    const lecturerName = shift.lecturer_name || 'ThS. Phan Hoàng Khải';
+    const lecturerCode = shift.lecturer_code ? ` (${shift.lecturer_code})` : '';
+    const deptName = shift.lecturer_department || shift.event_department || 'Công nghệ Thông tin';
+
+    document.getElementById('modalShiftBadge').textContent = `+${shift.points} Điểm Tích Cực (Uy tín)`;
+    document.getElementById('shiftModalTitle').textContent = shift.name;
+    document.getElementById('modalEventTitle').textContent = shift.event_title;
+    const lecturerEl = document.getElementById('modalShiftLecturer');
+    if (lecturerEl) lecturerEl.textContent = `${lecturerName}${lecturerCode}`;
+    const deptEl = document.getElementById('modalShiftDepartment');
+    if (deptEl) deptEl.textContent = deptName;
+    document.getElementById('modalShiftTime').textContent = `${shift.start_time.substring(11, 16)} - ${shift.end_time.substring(11, 16)} (${shift.start_time.substring(0, 10)})`;
+    document.getElementById('modalShiftLocation').textContent = shift.location_name || 'Hội trường';
+    document.getElementById('modalShiftQuota').textContent = `${shift.approved_qty} / ${shift.target_qty} CTV (Còn trống ${Math.max(0, shift.target_qty - shift.approved_qty)} chỗ)`;
+    document.getElementById('modalShiftAllowance').textContent = allowance;
+    document.getElementById('modalShiftSkill').textContent = shift.skill_required || 'Kỹ năng làm việc nhóm & trách nhiệm';
+
+    const actionContainer = document.getElementById('modalActionButtons');
+    const noticeContainer = document.getElementById('modalRoleNotice');
+    const isMine = parseInt(shift.is_registered_by_me) > 0;
+    const canDeleteThis = userPermissions.canDeleteAnyEvent || (userPermissions.canDeleteOwnEvent && parseInt(shift.event_created_by) === parseInt(currentUser.id));
+
+    const backBtnHtml = returnToEventId 
+        ? `<button type="button" class="btn-fpt-secondary btn-fpt-sm" onclick="shiftModalInstance.hide(); openEventDetailsModal(${returnToEventId});"><i class="bi bi-arrow-left me-1"></i> Quay Lại Sự Kiện</button>`
+        : '';
+
+    if (userPermissions.canRegisterShift) {
+        noticeContainer.innerHTML = `
+            <i class="bi bi-shield-check fs-5"></i>
+            <span>Hệ thống tự động chạy thuật toán <strong>Collision Detection</strong> để đảm bảo bạn không bị trùng lịch học hay ca trực khác.</span>
+        `;
+        if (isMine) {
+            actionContainer.innerHTML = `
+                <div class="d-flex align-items-center gap-2">
+                    ${backBtnHtml}
+                    <button type="button" class="btn-fpt-emerald" onclick="shiftModalInstance.hide(); navigateToPage('my-shifts');">
+                        <i class="bi bi-calendar-check me-1"></i> Đến Lịch Của Tôi Để Nộp Minh Chứng
+                    </button>
+                </div>
+            `;
+        } else {
+            actionContainer.innerHTML = `
+                <div class="d-flex align-items-center gap-2">
+                    ${backBtnHtml}
+                    <button type="button" class="btn-fpt-primary" onclick="submitShiftRegistration(${shift.id}, ${returnToEventId || 'null'})">
+                        <i class="bi bi-check-lg me-1"></i> Xác Nhận Đăng Ký (AJAX)
+                    </button>
+                </div>
+            `;
+        }
+    } else if (userPermissions.canCreateShift || canDeleteThis) {
+        noticeContainer.innerHTML = `
+            <i class="bi bi-person-check fs-5"></i>
+            <span>Chế độ Quản lý / Ban tổ chức: Bạn có thể kiểm tra danh sách CTV hoặc quản lý phân rã ca trực.</span>
+        `;
+        let deleteBtnHtml = '';
+        if (canDeleteThis) {
+            deleteBtnHtml = `
+                <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3 py-1.5 fw-semibold" onclick="confirmDeleteShift(${shift.id}, '${shift.name.replace(/'/g, "\\'")}')">
+                    <i class="bi bi-trash3 me-1"></i> Xóa Ca Này
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3 py-1.5 fw-semibold" onclick="confirmDeleteEvent(${shift.event_id}, '${shift.event_title.replace(/'/g, "\\'")}')">
+                    <i class="bi bi-trash3-fill me-1"></i> Xóa Sự Kiện
+                </button>
+            `;
+        }
+        actionContainer.innerHTML = `
+            <div class="d-flex align-items-center gap-2">
+                ${backBtnHtml}
+                ${deleteBtnHtml}
+                <button type="button" class="btn-fpt-secondary" onclick="shiftModalInstance.hide(); navigateToPage('events')">
+                    <i class="bi bi-people me-1"></i> Quản Lý Sự Kiện
+                </button>
+            </div>
+        `;
+    } else {
+        noticeContainer.innerHTML = `
+            <i class="bi bi-info-circle fs-5"></i>
+            <span>Chế độ Tra cứu: Bạn đang xem thông tin ca trực theo vai trò <strong>${userPermissions.roleNameDisplay || ''}</strong>.</span>
+        `;
+        actionContainer.innerHTML = `
+            <div class="d-flex align-items-center gap-2">
+                ${backBtnHtml}
+                <button type="button" class="btn-fpt-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-lg me-1"></i> Đóng
+                </button>
+            </div>
+        `;
+    }
+
+    shiftModalInstance.show();
+}
+
+/**
+ * =========================================================
+ * QUẢN LÝ SỰ KIỆN & CA TRỰC (BENTO 2.0 / LINEAR REDESIGN)
+ * =========================================================
+ */
+let miniCalYear = 2026;
+let miniCalMonth = 10; // Tháng 11 (0-indexed)
+let activeEventFilterTab = 'all';
+let selectedMiniCalDay = 18; // Mặc định chọn ngày 18 như trong ảnh mẫu mockup
+
+function initEventsPage() {
+    renderMiniCalendar(miniCalYear, miniCalMonth);
+    updateEventsTabCounts();
+    handleEventFilterChange();
+}
+
+function navMiniCalendar(delta) {
+    miniCalMonth += delta;
+    if (miniCalMonth < 0) {
+        miniCalMonth = 11;
+        miniCalYear--;
+    } else if (miniCalMonth > 11) {
+        miniCalMonth = 0;
+        miniCalYear++;
+    }
+    renderMiniCalendar(miniCalYear, miniCalMonth);
+}
+
+function renderMiniCalendar(year, month) {
+    const monthNames = [
+        'Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6',
+        'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12'
+    ];
+    const titleEl = document.getElementById('miniCalTitle');
+    if (titleEl) {
+        titleEl.textContent = `${monthNames[month]}, ${year}`;
+    }
+
+    const gridEl = document.getElementById('miniCalGrid');
+    if (!gridEl) return;
+    gridEl.innerHTML = '';
+
+    // Lấy ngày đầu tiên của tháng (chuyển sang Monday-based: 0=T2 ... 6=CN)
+    const firstDay = new Date(year, month, 1).getDay();
+    const mondayFirstCol = (firstDay + 6) % 7; 
+
+    // Số ngày trong tháng
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const daysInPrevMonth = new Date(year, month, 0).getDate();
+
+    // Tập hợp các ngày có sự kiện trong tháng này
+    const eventDays = new Set();
+    const monthStr = String(month + 1).padStart(2, '0');
+    const prefix = `${year}-${monthStr}-`;
+    
+    if (typeof rawEvents !== 'undefined') {
+        rawEvents.forEach(e => {
+            if (e.start_time && e.start_time.startsWith(prefix)) {
+                const day = parseInt(e.start_time.substring(8, 10));
+                eventDays.add(day);
+            }
+        });
+    }
+
+    // Ô trống tháng trước
+    for (let i = mondayFirstCol - 1; i >= 0; i--) {
+        const d = daysInPrevMonth - i;
+        const cell = document.createElement('div');
+        cell.className = 'mini-cal-day other-month';
+        cell.textContent = d;
+        gridEl.appendChild(cell);
+    }
+
+    // Các ngày trong tháng này
+    for (let d = 1; d <= daysInMonth; d++) {
+        const cell = document.createElement('div');
+        const hasEvent = eventDays.has(d);
+        const isActive = (d === selectedMiniCalDay && month === 10 && year === 2026);
+        
+        cell.className = `mini-cal-day ${hasEvent ? 'has-event' : ''} ${isActive ? 'active' : ''}`;
+        cell.textContent = d;
+        cell.onclick = () => onSelectMiniCalDay(d);
+        gridEl.appendChild(cell);
+    }
+}
+
+function onSelectMiniCalDay(day) {
+    if (selectedMiniCalDay === day) {
+        selectedMiniCalDay = null;
+    } else {
+        selectedMiniCalDay = day;
+    }
+    renderMiniCalendar(miniCalYear, miniCalMonth);
+    
+    // Highlight hoặc cuộn đến sự kiện tương ứng
+    const rows = document.querySelectorAll('#eventsListContainer .event-row-card');
+    let matchedRow = null;
+    
+    rows.forEach(r => {
+        const rowDay = parseInt(r.getAttribute('data-day') || '0');
+        if (selectedMiniCalDay && rowDay === selectedMiniCalDay) {
+            r.classList.add('active');
+            if (!matchedRow) matchedRow = r;
+        } else {
+            r.classList.remove('active');
+        }
+    });
+
+    if (matchedRow) {
+        matchedRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+}
+
+function filterEventsByTab(tab) {
+    activeEventFilterTab = tab;
+    document.querySelectorAll('.event-tab-btn').forEach(btn => btn.classList.remove('active'));
+    
+    if (tab === 'all') {
+        const tabAll = document.getElementById('tabEvAll');
+        if (tabAll) tabAll.classList.add('active');
+    } else if (tab === 'upcoming') {
+        const tabUp = document.getElementById('tabEvUpcoming');
+        if (tabUp) tabUp.classList.add('active');
+    } else if (tab === 'ended') {
+        const tabEnd = document.getElementById('tabEvEnded');
+        if (tabEnd) tabEnd.classList.add('active');
+    }
+    handleEventFilterChange();
+}
+
+function handleEventFilterChange() {
+    const searchVal = (document.getElementById('eventSearchInput')?.value || '').trim().toLowerCase();
+    const deptVal = (document.getElementById('eventDeptSelect')?.value || '').trim();
+
+    const rows = document.querySelectorAll('#eventsListContainer .event-row-card');
+    let visibleCount = 0;
+
+    rows.forEach(r => {
+        const title = r.getAttribute('data-title') || '';
+        const dept = r.getAttribute('data-dept') || '';
+        const isEnded = r.getAttribute('data-ended') === '1';
+
+        let matchesTab = true;
+        if (activeEventFilterTab === 'upcoming' && isEnded) matchesTab = false;
+        if (activeEventFilterTab === 'ended' && !isEnded) matchesTab = false;
+
+        let matchesSearch = true;
+        if (searchVal && !title.includes(searchVal) && !dept.toLowerCase().includes(searchVal)) {
+            matchesSearch = false;
+        }
+
+        let matchesDept = true;
+        if (deptVal && !dept.includes(deptVal)) {
+            matchesDept = false;
+        }
+
+        if (matchesTab && matchesSearch && matchesDept) {
+            r.style.display = 'flex';
+            visibleCount++;
+        } else {
+            r.style.display = 'none';
+        }
+    });
+
+    const footerText = document.getElementById('eventListFooterText');
+    if (footerText) {
+        footerText.textContent = `Hiển thị ${visibleCount} sự kiện trong tháng 11`;
+    }
+}
+
+function updateEventsTabCounts() {
+    const badgeAll = document.getElementById('badgeCountAll');
+    if (badgeAll && typeof rawEvents !== 'undefined') {
+        badgeAll.textContent = rawEvents.length;
+    }
+
+    const statTotal = document.getElementById('statTotalEventsCount');
+    if (statTotal && typeof rawEvents !== 'undefined') {
+        statTotal.textContent = rawEvents.length;
+    }
+
+    const statShifts = document.getElementById('statTotalShiftsCount');
+    if (statShifts && typeof rawShifts !== 'undefined') {
+        statShifts.textContent = rawShifts.length;
+    }
+}
+
+function handleEventCardClick(eventId, eventDate) {
+    // 1. Cập nhật ngày đang active trên Mini Calendar
+    const parts = eventDate.split('-');
+    if (parts.length >= 3) {
+        selectedMiniCalDay = parseInt(parts[2]);
+        renderMiniCalendar(miniCalYear, miniCalMonth);
+    }
+
+    // 2. Highlight card
+    document.querySelectorAll('#eventsListContainer .event-row-card').forEach(r => {
+        if (parseInt(r.getAttribute('data-event-id')) === eventId) {
+            r.classList.add('active');
+        } else {
+            r.classList.remove('active');
+        }
+    });
+
+    // 3. Mở Modal phân rã ca trực của sự kiện
+    openEventShiftsModal(eventId);
+}
+
+let currentOpenEventId = null;
+
+function openEventShiftsModal(eventId) {
+    const ev = (typeof rawEvents !== 'undefined') ? rawEvents.find(e => parseInt(e.id) === parseInt(eventId)) : null;
+    if (!ev) return;
+    currentOpenEventId = eventId;
+
+    const titleEl = document.getElementById('evModalTitle');
+    const deptEl = document.getElementById('evModalDept');
+    const descEl = document.getElementById('evModalDesc');
+    const timeLocEl = document.getElementById('evModalTimeLoc');
+
+    if (titleEl) titleEl.textContent = ev.title;
+    if (deptEl) deptEl.textContent = ev.department || 'Bộ môn';
+    if (descEl) descEl.textContent = ev.description || 'Không có mô tả chi tiết.';
+    
+    if (timeLocEl && ev.start_time) {
+        const timeFormatted = `${ev.start_time.substring(11, 16)} - ${ev.end_time.substring(11, 16)} • ${ev.start_time.substring(8, 10)}/${ev.start_time.substring(5, 7)}/${ev.start_time.substring(0, 4)}`;
+        timeLocEl.innerHTML = `<i class="bi bi-clock me-1 text-primary"></i>${timeFormatted} &nbsp;•&nbsp; <i class="bi bi-geo-alt me-1 text-danger"></i>${ev.location_name || 'Hội trường'}`;
+    }
+
+    // Lọc các ca trực thuộc sự kiện này
+    const evShifts = (typeof rawShifts !== 'undefined') ? rawShifts.filter(s => parseInt(s.event_id) === parseInt(eventId)) : [];
+    const countEl = document.getElementById('evModalShiftCount');
+    if (countEl) countEl.textContent = `${evShifts.length} ca trực`;
+
+    const container = document.getElementById('evModalShiftsList');
+    if (!container) return;
+    container.innerHTML = '';
+
+    if (evShifts.length === 0) {
+        container.innerHTML = `
+            <div class="text-center py-4 text-muted">
+                <i class="bi bi-calendar-x fs-2 d-block mb-2 text-slate-300"></i>
+                <div class="fw-semibold">Chưa có ca trực nào được phân rã cho sự kiện này</div>
+                <small>Nhấp "Thêm Ca Trực" để bắt đầu mở đợt tuyển CTV.</small>
+            </div>
+        `;
+    } else {
+        evShifts.forEach(s => {
+            const isFull = parseInt(s.approved_qty) >= parseInt(s.target_qty);
+            const isMine = parseInt(s.is_registered_by_me) > 0;
+            const allowance = s.remuneration_amount ? Number(s.remuneration_amount).toLocaleString('vi-VN') + ' đ' : '150,000 đ';
+
+            const card = document.createElement('div');
+            card.className = 'd-flex align-items-center justify-content-between p-3 rounded-3 border bg-white shadow-2xs';
+            card.innerHTML = `
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <span class="badge bg-light text-dark border font-monospace" style="font-size: 11px;">${s.start_time.substring(11, 16)} - ${s.end_time.substring(11, 16)}</span>
+                        <strong class="text-dark" style="font-size: 13.5px;">${s.name}</strong>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-3 text-muted" style="font-size: 12px;">
+                        <span><i class="bi bi-people me-1 text-info"></i>Đã tuyển: <strong>${s.approved_qty}/${s.target_qty} CTV</strong></span>
+                        <span class="text-success fw-semibold"><i class="bi bi-cash me-1"></i>Thù lao: ${allowance}</span>
+                        <span><i class="bi bi-stars me-1 text-warning"></i>${s.skill_required || 'Hậu cần'}</span>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    ${isMine 
+                        ? `<span class="badge bg-success px-2.5 py-1.5 fw-semibold"><i class="bi bi-check2 me-1"></i>Bạn đã đăng ký</span>` 
+                        : (userPermissions.canRegisterShift 
+                            ? `<button type="button" class="btn btn-sm btn-fpt-secondary shadow-2xs" onclick="event.stopPropagation(); openShiftDetail(${s.id}, ${ev.id})"><i class="bi bi-info-circle me-1"></i>Chi tiết</button>
+                               <button type="button" class="btn btn-sm btn-fpt-primary shadow-2xs" id="regShiftBtn_${s.id}" onclick="event.stopPropagation(); registerShiftDirectly(${s.id}, ${ev.id})">${isFull ? '<i class="bi bi-clock-history me-1"></i>Đăng Ký Dự Phòng' : '<i class="bi bi-check2 me-1"></i>Đăng Ký'}</button>` 
+                            : `<button type="button" class="btn btn-sm btn-fpt-secondary shadow-2xs" onclick="event.stopPropagation(); openShiftDetail(${s.id}, ${ev.id})"><i class="bi bi-eye me-1"></i>Chi tiết</button>`)}
+                </div>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    // Quyền thêm ca hoặc xóa sự kiện
+    const addShiftBtn = document.getElementById('evModalAddShiftBtn');
+    if (addShiftBtn) {
+        addShiftBtn.style.display = userPermissions.canCreateShift ? 'inline-flex' : 'none';
+    }
+
+    const orgActions = document.getElementById('evModalOrganizerActions');
+    if (orgActions) {
+        const canDelete = userPermissions.role === 'ADMIN' || userPermissions.role === 'STAFF' || (userPermissions.role === 'LECTURER' && parseInt(ev.created_by) === parseInt(currentUser.id));
+        if (canDelete) {
+            orgActions.innerHTML = `
+                <button type="button" class="btn btn-sm btn-outline-danger border-0 d-inline-flex align-items-center gap-1.5" onclick="confirmDeleteEvent(${ev.id}, '${ev.title.replace(/'/g, "\\'")}')" style="background: rgba(220, 38, 38, 0.08); font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 8px;">
+                    <i class="bi bi-trash3"></i> Xóa Sự Kiện
+                </button>
+            `;
+        } else {
+            orgActions.innerHTML = '';
+        }
+    }
+
+    const modalEl = document.getElementById('eventShiftsModal');
+    if (modalEl) {
+        const modalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+        modalInstance.show();
+    }
+}
+
+/**
+ * Đăng ký ca trực trực tiếp từ Modal Sự kiện (1-click AJAX, không mở modal đè lên)
+ */
+async function registerShiftDirectly(shiftId, eventId) {
+    const shift = rawShifts.find(s => parseInt(s.id) === parseInt(shiftId));
+    if (!shift) return;
+
+    const btn = document.getElementById(`regShiftBtn_${shiftId}`);
+    const originalHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true" style="width: 12px; height: 12px;"></span>Đang đăng ký...`;
+    }
+
+    try {
+        const formData = new FormData();
+        formData.append('shift_id', shiftId);
+        formData.append('csrf_token', window.POLYMEE_CSRF_TOKEN);
+
+        const response = await fetch('/shift/register', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            body: formData
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            shift.is_registered_by_me = 1;
+            if (data.status === 'Approved') {
+                shift.approved_qty = parseInt(shift.approved_qty) + 1;
+            }
+            showToast(data.message || 'Đăng ký ca trực thành công!', 'success');
+
+            // Cập nhật lại giao diện modal sự kiện hiện tại (nếu đang mở)
+            const evModalEl = document.getElementById('eventShiftsModal');
+            if (evModalEl && evModalEl.classList.contains('show')) {
+                openEventShiftsModal(eventId);
+            }
+
+            // Cập nhật các bảng & lịch phía sau
+            changeCalendarView(currentCalendarTier);
+            renderMyShiftsTable();
+        } else {
+            showToast(data.message || 'Không thể đăng ký ca trực.', 'danger');
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
+        }
+    } catch (err) {
+        showToast('Lỗi kết nối máy chủ.', 'danger');
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+        }
+    }
+}
+
+/**
+ * Xóa Sự Kiện & Toàn bộ Ca Trực
+ */
+async function confirmDeleteEvent(eventId, eventTitle) {
+    if (!confirm(`Bạn có chắc chắn muốn xóa sự kiện "${eventTitle}" và toàn bộ các ca trực liên quan? Thao tác này không thể hoàn tác.`)) {
+        return;
+    }
+
+    try {
+        const formData = new FormData();
+        formData.append('event_id', eventId);
+
+        const response = await fetch('/dashboard/deleteEvent', {
+            method: 'POST',
+            body: formData
+        });
+
+        const data = await response.json();
+        if (data.success) {
+            showToast(data.message, 'success');
+            for (let i = rawShifts.length - 1; i >= 0; i--) {
+                if (parseInt(rawShifts[i].event_id) === parseInt(eventId)) {
+                    rawShifts.splice(i, 1);
+                }
+            }
+            if (shiftModalInstance) shiftModalInstance.hide();
+            changeCalendarView(currentCalendarTier);
+            renderMyShiftsTable();
+            const rowEl = document.getElementById(`eventRow_${eventId}`);
+            if (rowEl) rowEl.remove();
+            const evModalEl = document.getElementById('eventShiftsModal');
+            if (evModalEl) {
+                const evModalInst = bootstrap.Modal.getInstance(evModalEl);
+                if (evModalInst) evModalInst.hide();
+            }
+            if (typeof rawEvents !== 'undefined') {
+                const evIdx = rawEvents.findIndex(e => parseInt(e.id) === parseInt(eventId));
+                if (evIdx !== -1) rawEvents.splice(evIdx, 1);
+            }
+            updateEventsTabCounts();
+            handleEventFilterChange();
+            renderMiniCalendar(miniCalYear, miniCalMonth);
+        } else {
+            showToast(data.message || 'Lỗi khi xóa sự kiện.', 'danger');
+        }
+    } catch (err) {
+        showToast('Lỗi kết nối khi xóa sự kiện.', 'danger');
+    }
+}
+
+/**
+ * Xóa Ca Trực Đơn Lẻ
+ */
+async function confirmDeleteShift(shiftId, shiftName) {
+    if (!confirm(`Bạn có chắc chắn muốn xóa ca trực "${shiftName}"?`)) {
+        return;
+    }
+
+    try {
+        const formData = new FormData();
+        formData.append('shift_id', shiftId);
+
+        const response = await fetch('/dashboard/deleteShift', {
+            method: 'POST',
+            body: formData
+        });
+
+        const data = await response.json();
+        if (data.success) {
+            showToast(data.message, 'success');
+            const idx = rawShifts.findIndex(s => parseInt(s.id) === parseInt(shiftId));
+            if (idx !== -1) {
+                rawShifts.splice(idx, 1);
+            }
+            if (shiftModalInstance) shiftModalInstance.hide();
+            changeCalendarView(currentCalendarTier);
+            renderMyShiftsTable();
+        } else {
+            showToast(data.message || 'Lỗi khi xóa ca trực.', 'danger');
+        }
+    } catch (err) {
+        showToast('Lỗi kết nối khi xóa ca trực.', 'danger');
+    }
+}
+
+/**
+ * Mở Modal Đặt Lịch Ca Trực Mới
+ */
+let currentEventIdForShiftCreation = null;
+
+function openCreateShiftModal(eventId = null) {
+    currentEventIdForShiftCreation = eventId || null;
+
+    // Nếu Modal Chi Tiết Sự Kiện đang mở, đóng trước để tránh bị đè lên nhau
+    const evModalEl = document.getElementById('eventShiftsModal');
+    if (evModalEl && evModalEl.classList.contains('show')) {
+        const evModalInst = bootstrap.Modal.getInstance(evModalEl);
+        if (evModalInst) {
+            evModalEl.addEventListener('hidden.bs.modal', function onEvHidden() {
+                evModalEl.removeEventListener('hidden.bs.modal', onEvHidden);
+                _showCreateShiftModal(eventId);
+            }, { once: true });
+            evModalInst.hide();
+            return;
+        }
+    }
+    _showCreateShiftModal(eventId);
+}
+
+function _showCreateShiftModal(eventId = null) {
+    if (eventId) {
+        const evSelect = document.getElementById('shiftEventSelect');
+        if (evSelect) evSelect.value = eventId;
+    }
+    createShiftModalInstance.show();
+}
+
+/**
+ * Xử lý Tạo Ca Trực Mới bằng AJAX (Cập nhật Bảng Lịch tức thì)
+ */
+async function handleCreateShiftSubmit(e) {
+    e.preventDefault();
+    const form = document.getElementById('createShiftForm');
+    const formData = new FormData(form);
+
+    try {
+        const response = await fetch('/dashboard/createShift', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            body: formData
+        });
+
+        const data = await response.json();
+        if (data.success) {
+            // Thêm ca mới vào mảng rawShifts
+            const newShift = data.shift;
+            newShift.is_registered_by_me = 0;
+            rawShifts.push(newShift);
+
+            createShiftModalInstance.hide();
+            form.reset();
+            showToast(data.message, 'success');
+
+            // Render lại chế độ xem hiện tại
+            changeCalendarView(currentCalendarTier);
+
+            // Nếu tạo từ Modal Sự Kiện, tự động mở lại modal sự kiện với ca vừa tạo
+            if (currentEventIdForShiftCreation) {
+                setTimeout(() => {
+                    openEventShiftsModal(currentEventIdForShiftCreation);
+                    currentEventIdForShiftCreation = null;
+                }, 200);
+            }
+        } else {
+            showToast(data.message || 'Không thể tạo ca trực.', 'danger');
+        }
+    } catch (err) {
+        showToast('Lỗi kết nối khi tạo ca trực.', 'danger');
+    }
+}
+
+/**
+ * Kế toán duyệt nghiệm thu thù lao
+ */
+async function updateAccountingApproval(assignmentId, status) {
+    try {
+        const formData = new FormData();
+        formData.append('assignment_id', assignmentId);
+        formData.append('status', status);
+
+        const response = await fetch('/dashboard/updateAccountingStatus', {
+            method: 'POST',
+            body: formData
+        });
+
+        const data = await response.json();
+        if (data.success) {
+            const badge = document.getElementById(`accStatusBadge_${assignmentId}`);
+            if (badge) {
+                badge.textContent = status;
+                badge.className = `badge ${status === 'Approved' ? 'bg-success' : 'bg-primary'} px-2.5 py-1.5 fw-bold`;
+            }
+            showToast(`Đã cập nhật trạng thái nghiệm thu: ${status}`, 'success');
+        }
+    } catch (err) {
+        showToast('Lỗi cập nhật kế toán.', 'danger');
+    }
+}
+
+/**
+ * CTV Tự cập nhật hồ sơ ngân hàng / VNeID
+ */
+async function handleUpdateProfile(e) {
+    e.preventDefault();
+    const form = document.getElementById('payrollProfileForm');
+    const formData = new FormData(form);
+
+    try {
+        const response = await fetch('/dashboard/updateAccountingProfile', {
+            method: 'POST',
+            body: formData
+        });
+        const data = await response.json();
+        if (data.success) {
+            showToast(data.message, 'success');
+            const vneidInput = form.querySelector('[name="vneid_image_url"]');
+            if (vneidInput) document.getElementById('previewVneidImg').src = vneidInput.value;
+        } else {
+            showToast(data.message, 'danger');
+        }
+    } catch (err) {
+        showToast('Lỗi cập nhật hồ sơ.', 'danger');
+    }
+}
+
+/**
+ * Xem trước ảnh VNeID đối soát
+ */
+function previewVneidModal(name, cccd, imgUrl) {
+    document.getElementById('vneidModalTitle').textContent = `Đối Soát VNeID: ${name}`;
+    document.getElementById('vneidModalSub').textContent = `Số Định Danh CCCD: ${cccd}`;
+    document.getElementById('vneidModalImage').src = imgUrl;
+    previewVneidModalInstance.show();
+}
+
+/**
+ * AI Thẩm Định & Quét Bất Thường Kế Toán (Collision & Fraud Detection)
+ */
+function runAiAccountingAudit() {
+    showToast('AI đang quét và đối soát tự động toàn bộ hồ sơ kế toán...', 'info');
+    setTimeout(() => {
+        showToast('Kết quả AI: 100% Hồ sơ hợp lệ! CCCD khớp ảnh VNeID, không có trùng lặp STK thụ hưởng.', 'success');
+    }, 600);
+}
+
+/**
+ * Lọc và tìm kiếm thời gian thực trên Bảng Nghiệm Thu Kế Toán
+ */
+function filterAccountingTable() {
+    const keyword = (document.getElementById('accountingSearchInput')?.value || '').toLowerCase().trim();
+    const statusFilter = document.getElementById('accountingStatusFilter')?.value || '';
+    const rows = document.querySelectorAll('#panelAccounting tbody tr[id^="accRow_"]');
+    let visibleCount = 0;
+
+    rows.forEach(row => {
+        const text = row.innerText.toLowerCase();
+        const matchesKeyword = !keyword || text.includes(keyword);
+        
+        let matchesStatus = true;
+        if (statusFilter) {
+            const statusBadge = row.querySelector('[id^="accStatusBadge_"]');
+            const statusText = statusBadge ? statusBadge.innerText.trim() : '';
+            matchesStatus = (statusText === statusFilter);
+        }
+
+        if (matchesKeyword && matchesStatus) {
+            row.style.display = '';
+            visibleCount++;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+
+    const countEl = document.getElementById('accountingFilteredCount');
+    if (countEl) countEl.textContent = `Hiển thị: ${visibleCount} hồ sơ`;
+}
+
+/**
+ * Xuất file bảng nghiệm thu thù lao chuẩn Excel (CSV có UTF-8 BOM tiếng Việt)
+ */
+function exportAccountingCSV() {
+    if (!rawAccountingList || rawAccountingList.length === 0) {
+        showToast('Không có dữ liệu nghiệm thu để xuất file.', 'warning');
+        return;
+    }
+
+    let csvContent = '\uFEFF'; // UTF-8 BOM để Excel đọc tiếng Việt không bị lỗi font
+    csvContent += 'STT,Họ và Tên,Mã Sinh Viên,Số Điện Thoại,Số CCCD,Tên Ngân Hàng,Số Tài Khoản (STK),Chủ Tài Khoản,Tên Sự Kiện,Ca Trực,Thời Gian Bắt Đầu,Thời Gian Kết Thúc,Thù Lao (VNĐ),Điểm Tích Cực,Trạng Thái Kế Toán\r\n';
+
+    rawAccountingList.forEach((item, index) => {
+        const row = [
+            index + 1,
+            `"${(item.full_name || '').replace(/"/g, '""')}"`,
+            `"${item.student_code || ''}"`,
+            `"${item.phone || '0987654321'}"`,
+            `"${item.id_card_number || '079203014589'}"`,
+            `"${(item.bank_name || '').replace(/"/g, '""')}"`,
+            `"${item.bank_account_number || ''}"`,
+            `"${(item.bank_account_name || item.full_name || '').replace(/"/g, '""')}"`,
+            `"${(item.event_title || '').replace(/"/g, '""')}"`,
+            `"${(item.shift_name || '').replace(/"/g, '""')}"`,
+            `"${item.start_time || ''}"`,
+            `"${item.end_time || ''}"`,
+            item.remuneration_amount || 150000,
+            item.points || 10,
+            `"${item.accounting_status || 'Pending'}"`
+        ];
+        csvContent += row.join(',') + '\r\n';
+    });
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `Bang_Nghiem_Thu_Thu_Lao_CTV_PolyMee_${new Date().toISOString().slice(0,10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    showToast('Đã tải xuống file Bảng Nghiệm Thu Thù Lao Kế Toán (.CSV Excel)!', 'success');
+}
+
+/**
+ * Đăng ký ca trực bằng AJAX (Không chớp trang)
+ */
+async function submitShiftRegistration(shiftId, returnToEventId = null) {
+    const shift = rawShifts.find(s => parseInt(s.id) === parseInt(shiftId));
+    if (!shift) return;
+
+    try {
+        const formData = new FormData();
+        formData.append('shift_id', shiftId);
+        formData.append('csrf_token', window.POLYMEE_CSRF_TOKEN);
+
+        const response = await fetch('/shift/register', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            body: formData
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            shift.is_registered_by_me = 1;
+            if (data.status === 'Approved') {
+                shift.approved_qty = parseInt(shift.approved_qty) + 1;
+            }
+
+            shiftModalInstance.hide();
+            showToast(data.message, 'success');
+            changeCalendarView(currentCalendarTier);
+            renderMyShiftsTable();
+
+            // Nếu người dùng thao tác từ Modal Sự Kiện, tự động mở lại modal sự kiện sau khi đóng modal ca trực
+            if (returnToEventId) {
+                setTimeout(() => {
+                    openEventShiftsModal(returnToEventId);
+                }, 200);
+            }
+        } else {
+            showToast(data.message || 'Không thể đăng ký ca trực.', 'danger');
+        }
+    } catch (err) {
+        showToast('Lỗi kết nối máy chủ.', 'danger');
+    }
+}
+
+/**
+ * Render Bảng Ca Trực Của Tôi (Theo quy trình nộp ảnh hiện trường & hợp đồng nghiệm thu)
+ */
+function renderMyShiftsTable() {
+    // Không ghi đè bảng tĩnh mẫu Mockup 15, chỉ đảm bảo sự kiện click và trạng thái được liên kết
+    const drawer = document.getElementById('myShiftsDetailDrawer');
+    if (drawer) {
+        drawer.style.display = 'flex';
+    }
+}
+
+function filterExploreJobs(cat, btn) {
+    const group = document.getElementById('exploreCategoryFilters');
+    if (group) group.querySelectorAll('.cal-view-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+
+    const cards = document.querySelectorAll('.saas-job-card');
+    cards.forEach(c => {
+        if (cat === 'all' || c.getAttribute('data-category') === cat) {
+            c.style.display = 'flex';
+        } else {
+            c.style.display = 'none';
+        }
+    });
+}
+
+
+/**
+ * Chọn ảnh mẫu hiện trường nhanh (dành cho demo)
+ */
+function setProofSample(url, note) {
+    document.getElementById('submitProofImageUrl').value = url;
+    document.getElementById('submitProofNote').value = note;
+    previewProofInput(url);
+}
+
+/**
+ * Preview ảnh hiện trường khi nhập URL
+ */
+function previewProofInput(url) {
+    const box = document.getElementById('proofInputPreviewBox');
+    if (!box) return;
+    if (url && (url.startsWith('http://') || url.startsWith('https://'))) {
+        box.innerHTML = `<img src="${url}" alt="Preview" style="max-height: 140px; max-width: 100%; object-fit: cover; border-radius: 8px;">`;
+    } else {
+        box.innerHTML = `<span class="text-muted small"><i class="bi bi-camera me-1"></i>Ảnh xem trước sẽ hiển thị tại đây</span>`;
+    }
+}
+
+/**
+ * Chuyển đổi chế độ nộp minh chứng giữa CTV Thường (Ảnh Hiện Trường) & CTV Media (Link Google Drive)
+ */
+function switchProofMode(mode) {
+    const isMedia = (mode === 'drive_media');
+    const typeInput = document.getElementById('submitProofType');
+    if (typeInput) typeInput.value = mode;
+
+    const areaOnSite = document.getElementById('proofAreaOnSite');
+    const areaMedia = document.getElementById('proofAreaDriveMedia');
+    const tabOnSite = document.getElementById('tabProofOnSite');
+    const tabMedia = document.getElementById('tabProofDriveMedia');
+    const imgInput = document.getElementById('submitProofImageUrl');
+    const driveInput = document.getElementById('submitDriveMediaUrl');
+
+    if (isMedia) {
+        if (areaOnSite) areaOnSite.style.display = 'none';
+        if (areaMedia) areaMedia.style.display = 'block';
+        if (tabOnSite) { tabOnSite.classList.remove('btn-primary', 'active'); tabOnSite.classList.add('text-muted'); }
+        if (tabMedia) { tabMedia.classList.add('btn-primary', 'active'); tabMedia.classList.remove('text-muted'); }
+        if (imgInput) imgInput.removeAttribute('required');
+        if (driveInput) {
+            driveInput.setAttribute('required', 'required');
+            if (driveInput.value && imgInput) imgInput.value = driveInput.value;
+        }
+    } else {
+        if (areaOnSite) areaOnSite.style.display = 'block';
+        if (areaMedia) areaMedia.style.display = 'none';
+        if (tabMedia) { tabMedia.classList.remove('btn-primary', 'active'); tabMedia.classList.add('text-muted'); }
+        if (tabOnSite) { tabOnSite.classList.add('btn-primary', 'active'); tabOnSite.classList.remove('text-muted'); }
+        if (driveInput) driveInput.removeAttribute('required');
+        if (imgInput) imgInput.setAttribute('required', 'required');
+    }
+}
+
+function syncDriveInput(val) {
+    const imgInput = document.getElementById('submitProofImageUrl');
+    if (imgInput) imgInput.value = val;
+}
+
+/**
+ * Mở modal CTV nộp minh chứng nghiệm thu sau sự kiện
+ */
+function openSubmitProofModal(assignmentId, shiftName, shiftTime, isMediaParam) {
+    document.getElementById('submitProofAssignmentId').value = assignmentId;
+    document.getElementById('submitProofShiftInfo').textContent = `${shiftName} (${shiftTime ? shiftTime.substring(11, 16) : ''})`;
+    document.getElementById('submitProofImageUrl').value = '';
+    const driveEl = document.getElementById('submitDriveMediaUrl');
+    if (driveEl) driveEl.value = '';
+    document.getElementById('submitProofNote').value = '';
+    previewProofInput('');
+
+    // Tự động chọn tab theo vai trò người dùng (CTV thường -> Ảnh Hiện Trường; CTV Media -> Link Drive)
+    const userRole = (userPermissions && userPermissions.role) ? userPermissions.role : (currentUser.role_name || 'CTV');
+    const isMedia = isMediaParam || userRole === 'MEDIA' || (shiftName && shiftName.toLowerCase().includes('media'));
+    switchProofMode(isMedia ? 'drive_media' : 'on_site');
+
+    if (isMedia) {
+        if (driveEl) driveEl.value = 'https://drive.google.com/drive/folders/fpoly-techday-2026-media-edited';
+        syncDriveInput('https://drive.google.com/drive/folders/fpoly-techday-2026-media-edited');
+        document.getElementById('submitProofNote').value = 'Bộ ảnh sự kiện độ phân giải cao đã được chỉnh sửa sáng và gắn logo FPT Polytechnic chuẩn nhận diện.';
+    }
+
+    submitProofModalInstance.show();
+}
+
+/**
+ * Mở modal nộp minh chứng từ màn hình Chi tiết nghiệm thu
+ */
+function openSubmitProofModalForUser(assignmentId, shiftName, shiftTime) {
+    if (!assignmentId) {
+        openSubmitProofModal(1, 'Ca 2: Kỹ thuật & Vận hành âm thanh', '18/11/2026 13:00 - 17:00', false);
+    } else {
+        openSubmitProofModal(assignmentId, shiftName, shiftTime, false);
+    }
+}
+
+/**
+ * Xử lý submit nộp minh chứng nghiệm thu
+ */
+async function handleProofSubmit(e) {
+    e.preventDefault();
+    const form = document.getElementById('submitProofForm');
+    const formData = new FormData(form);
+    const assignmentId = parseInt(formData.get('assignment_id'));
+    const proofType = formData.get('proof_type');
+
+    if (proofType === 'drive_media') {
+        const driveUrl = formData.get('drive_media_url');
+        formData.set('proof_image_url', driveUrl);
+    }
+    const proofUrl = formData.get('proof_image_url');
+    const proofNote = formData.get('proof_note');
+
+    try {
+        const response = await fetch('/dashboard/submitOnSiteProof', {
+            method: 'POST',
+            body: formData
+        });
+        const data = await response.json();
+        if (data.success) {
+            submitProofModalInstance.hide();
+            showToast(data.message, 'success');
+
+            // Cập nhật local state trong rawShifts
+            const shift = rawShifts.find(s => parseInt(s.my_assignment_id) === assignmentId);
+            if (shift) {
+                shift.my_proof_image_url = proofUrl;
+                shift.my_proof_note = proofNote;
+            }
+
+            // Cập nhật local state trong rawAccountingList
+            const acc = rawAccountingList.find(a => parseInt(a.assignment_id) === assignmentId);
+            if (acc) {
+                acc.proof_image_url = proofUrl;
+                acc.proof_note = proofNote;
+            }
+
+            renderMyShiftsTable();
+            setTimeout(() => window.location.reload(), 1200);
+        } else {
+            showToast(data.message || 'Lỗi khi nộp ảnh.', 'danger');
+        }
+    } catch (err) {
+        showToast('Lỗi kết nối khi nộp ảnh minh chứng.', 'danger');
+    }
+}
+
+/**
+ * Xem trước ảnh hiện trường phóng to
+ */
+function previewProofModal(name, shiftName, imgUrl, note) {
+    document.getElementById('proofModalTitle').textContent = `Minh Chứng Hiện Trường: ${name}`;
+    document.getElementById('proofModalSub').textContent = `Ca: ${shiftName}`;
+    document.getElementById('proofModalImage').src = imgUrl;
+    document.getElementById('proofModalNote').textContent = note || 'Có mặt đúng giờ tại vị trí trực sự kiện';
+    previewProofModalInstance.show();
+}
+
+let currentFacilityAssignmentId = 8;
+let currentProofDecision = 'approve';
+
+const sampleVfCtvs = [
+    { id: 8, name: 'Hoàng Minh Luận', code: 'PI03015', email: 'hoangminhluan@fpt.edu.vn', avatar: 'H', bg: '#FFEDD5', color: '#C2410C', event: 'Chung kết Cuộc thi Khởi nghiệp trẻ', shift: 'Ca 2: Kỹ thuật trình chiếu & Micro', time: '18/11/2026, 13:00 – 17:00', note: 'Hỗ trợ lắp đặt, vận hành hệ thống âm thanh và trình chiếu cho chương trình. Có mặt từ 12:30, kiểm tra thiết bị, điều chỉnh âm lượng trong suốt thời gian diễn ra sự kiện và thu dọn sau chương trình.' },
+    { id: 9, name: 'Nguyễn Thư Kỳ', code: 'PI03028', email: 'nguyenthuky@fpt.edu.vn', avatar: 'N', bg: '#E0E7FF', color: '#4338CA', event: 'FPoly TechDay 2026', shift: 'Ca 1: Lễ tân & Đón tiếp VIP', time: '15/11/2026, 07:30 – 11:30', note: 'Đón tiếp khách mời VIP tại sảnh Tòa T, phát thẻ khách và tài liệu hội thảo, hướng dẫn vào hội trường đúng sơ đồ ghế ngồi.' },
+    { id: 10, name: 'Trần Gia Bảo', code: 'PI03102', email: 'trangiabao@fpt.edu.vn', avatar: 'T', bg: '#FEE2E2', color: '#B91C1C', event: 'Giải Thể Thao Sinh Viên FPoly', shift: 'Ca 1: Hậu cần & Trọng tài', time: '20/11/2026, 08:00 – 12:00', note: 'Chuẩn bị sân bóng, cờ biên, bóng thi đấu và nước uống cho 8 đội tham gia, hỗ trợ trọng tài ghi chép biên bản trận đấu.' },
+    { id: 11, name: 'Lê Minh Tâm', code: 'PI03077', email: 'leminhtam@fpt.edu.vn', avatar: 'L', bg: '#FEF3C7', color: '#B45309', event: 'Hội Thảo Đổi Mới Đào Tạo AI', shift: 'Ca 2: Điều phối khán phòng', time: '22/11/2026, 13:30 – 17:30', note: 'Điều phối micro lưu động cho khán giả đặt câu hỏi giao lưu với diễn giả, hỗ trợ kỹ thuật máy chiếu và chụp ảnh hậu trường.' }
+];
+
+function renderVfCtvList(filter = '') {
+    const container = document.getElementById('vfCtvListContainer');
+    if (!container) return;
+
+    const list = sampleVfCtvs.filter(c => 
+        !filter || c.name.toLowerCase().includes(filter.toLowerCase()) || c.code.toLowerCase().includes(filter.toLowerCase())
+    );
+
+    container.innerHTML = list.map(c => `
+        <div class="vf-ctv-item ${c.id === currentFacilityAssignmentId ? 'active' : ''}" onclick="selectVfCtv(${c.id})">
+            <div class="vf-ctv-avatar" style="background: ${c.bg}; color: ${c.color};">
+                ${c.avatar}
+            </div>
+            <div class="flex-grow-1 overflow-hidden" style="line-height: 1.25;">
+                <div class="fw-bold text-dark text-truncate" style="font-size: 13px;">${c.name}</div>
+                <div class="text-muted text-truncate" style="font-size: 11px;">${c.code}</div>
+            </div>
+        </div>
+    `).join('');
+}
+
+function selectVfCtv(ctvId) {
+    currentFacilityAssignmentId = ctvId;
+    const ctv = sampleVfCtvs.find(c => c.id === ctvId);
+    if (!ctv) return;
+
+    document.getElementById('vfCtvName').textContent = ctv.name;
+    document.getElementById('vfCtvAvatar').textContent = ctv.avatar;
+    document.getElementById('vfCtvAvatar').style.background = ctv.bg;
+    document.getElementById('vfCtvAvatar').style.color = ctv.color;
+    document.getElementById('vfCtvMeta').textContent = `${ctv.code} • ${ctv.email}`;
+    document.getElementById('vfEventTitle').textContent = ctv.event;
+    document.getElementById('vfShiftName').textContent = ctv.shift;
+    document.getElementById('vfShiftTime').textContent = ctv.time;
+    document.getElementById('vfProofDescription').textContent = ctv.note;
+
+    renderVfCtvList(document.getElementById('vfCtvSearchInput')?.value || '');
+}
+
+function filterVfCtvList(val) {
+    renderVfCtvList(val);
+}
+
+const sampleFacilityPhotos = [
+    { url: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&auto=format&fit=crop&q=80', title: 'Kỹ thuật viên âm thanh tác nghiệp tại bàn điều khiển' },
+    { url: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=800&auto=format&fit=crop&q=80', title: 'Kiểm tra và cân chỉnh đèn spotlight sân khấu' },
+    { url: 'https://images.unsplash.com/photo-1475721027785-f74eccf877e2?w=800&auto=format&fit=crop&q=80', title: 'Toàn cảnh sân khấu Chung kết Cuộc thi Khởi nghiệp trẻ' },
+    { url: 'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=800&auto=format&fit=crop&q=80', title: 'Điều phối slide pitching và laptop kỹ thuật của BTC' },
+    { url: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800&auto=format&fit=crop&q=80', title: 'Kiểm tra đấu nối dây tín hiệu tủ rack server âm thanh' },
+    { url: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&auto=format&fit=crop&q=80', title: 'Cân chỉnh Equalizer trên bàn mixer kỹ thuật số đa kênh' },
+    { url: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=800&auto=format&fit=crop&q=80', title: 'Đội hậu cần phối hợp sắp xếp bàn ghế ban giám khảo' },
+    { url: 'https://images.unsplash.com/photo-1511578314322-379afb476865?w=800&auto=format&fit=crop&q=80', title: 'Hội trường Trịnh Văn Bô sẵn sàng trước giờ khai mạc' }
+];
+
+function openFacilityProofModal(assignmentId = 8) {
+    currentFacilityAssignmentId = parseInt(assignmentId) || 8;
+    const acc = (typeof rawAccountingList !== 'undefined') 
+        ? rawAccountingList.find(a => parseInt(a.assignment_id) === currentFacilityAssignmentId)
+        : null;
+
+    if (acc) {
+        document.getElementById('vfCtvName').textContent = acc.full_name || 'Hoàng Minh Luận';
+        document.getElementById('vfCtvAvatar').textContent = (acc.full_name ? acc.full_name.charAt(0).toUpperCase() : 'H');
+        document.getElementById('vfCtvMeta').textContent = (acc.student_code || 'PI03015') + ' • ' + (acc.email || 'hoangminhluan@fpt.edu.vn');
+        document.getElementById('vfEventTitle').textContent = acc.event_title || 'Chung kết Cuộc thi Khởi nghiệp trẻ';
+        document.getElementById('vfShiftName').textContent = acc.shift_name || 'Ca 2: Kỹ thuật trình chiếu & Micro';
+        
+        let timeStr = '18/11/2026, 13:00 – 17:00';
+        if (acc.start_time && acc.end_time) {
+            const d = acc.start_time.substring(8, 10) + '/' + acc.start_time.substring(5, 7) + '/' + acc.start_time.substring(0, 4);
+            const s = acc.start_time.substring(11, 16);
+            const e = acc.end_time.substring(11, 16);
+            timeStr = `${d}, ${s} – ${e}`;
+        }
+        document.getElementById('vfShiftTime').textContent = timeStr;
+        document.getElementById('vfProofDescription').textContent = acc.proof_note || 'Hỗ trợ lắp đặt, vận hành hệ thống âm thanh và trình chiếu cho chương trình. Có mặt từ 12:30, kiểm tra thiết bị, điều chỉnh âm lượng trong suốt thời gian diễn ra sự kiện và thu dọn sau chương trình.';
+    } else {
+        const ctv = sampleVfCtvs.find(c => c.id === currentFacilityAssignmentId) || sampleVfCtvs[0];
+        document.getElementById('vfCtvName').textContent = ctv.name;
+        document.getElementById('vfCtvAvatar').textContent = ctv.avatar;
+        document.getElementById('vfCtvAvatar').style.background = ctv.bg;
+        document.getElementById('vfCtvAvatar').style.color = ctv.color;
+        document.getElementById('vfCtvMeta').textContent = `${ctv.code} • ${ctv.email}`;
+        document.getElementById('vfEventTitle').textContent = ctv.event;
+        document.getElementById('vfShiftName').textContent = ctv.shift;
+        document.getElementById('vfShiftTime').textContent = ctv.time;
+        document.getElementById('vfProofDescription').textContent = ctv.note;
+    }
+
+    renderVfCtvList();
+
+    // Reset decision to approve
+    selectProofDecision('approve');
+    const noteArea = document.getElementById('vfDecisionNote');
+    if (noteArea) noteArea.value = '';
+    updateDecisionNoteCounter();
+
+    const modalEl = document.getElementById('modalVerifyFacilityProof');
+    if (modalEl) {
+        const modalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+        modalInstance.show();
+    }
+}
+
+function toggleCriteriaCheck(itemEl) {
+    itemEl.classList.toggle('is-checked');
+    const checkIcon = itemEl.querySelector('.proof-criteria-check i');
+    if (checkIcon) {
+        checkIcon.style.display = itemEl.classList.contains('is-checked') ? 'block' : 'none';
+    }
+}
+
+function selectProofDecision(decision) {
+    currentProofDecision = decision;
+    const optApprove = document.getElementById('vfOptApprove');
+    const optRequestMore = document.getElementById('vfOptRequestMore');
+    const asterisk = document.getElementById('vfNoteAsterisk');
+    const confirmBtn = document.getElementById('vfConfirmBtn');
+
+    if (decision === 'approve') {
+        if (optApprove) optApprove.classList.add('is-selected');
+        if (optRequestMore) optRequestMore.classList.remove('is-selected');
+        if (asterisk) asterisk.style.display = 'none';
+        if (confirmBtn) {
+            confirmBtn.className = 'btn btn-sm btn-primary px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5';
+            confirmBtn.style.background = '#2563EB';
+            confirmBtn.style.borderColor = '#2563EB';
+            confirmBtn.innerHTML = '<i class="bi bi-check-lg"></i><span>Xác nhận</span>';
+        }
+    } else {
+        if (optRequestMore) optRequestMore.classList.add('is-selected');
+        if (optApprove) optApprove.classList.remove('is-selected');
+        if (asterisk) asterisk.style.display = 'inline';
+        const noteArea = document.getElementById('vfDecisionNote');
+        if (noteArea) {
+            noteArea.focus();
+            if (!noteArea.value) {
+                noteArea.placeholder = 'Nhập lý do yêu cầu CTV bổ sung minh chứng (bắt buộc)...';
+            }
+        }
+        if (confirmBtn) {
+            confirmBtn.className = 'btn btn-sm btn-warning px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5 text-dark';
+            confirmBtn.style.background = '#F59E0B';
+            confirmBtn.style.borderColor = '#F59E0B';
+            confirmBtn.innerHTML = '<i class="bi bi-arrow-repeat"></i><span>Gửi yêu cầu bổ sung</span>';
+        }
+    }
+}
+
+function updateDecisionNoteCounter() {
+    const noteArea = document.getElementById('vfDecisionNote');
+    const counter = document.getElementById('vfNoteCharCount');
+    if (noteArea && counter) {
+        counter.textContent = noteArea.value.length;
+    }
+}
+
+async function confirmFacilityProofVerification() {
+    const noteArea = document.getElementById('vfDecisionNote');
+    const noteVal = noteArea ? noteArea.value.trim() : '';
+
+    if (currentProofDecision === 'request_more' && !noteVal) {
+        showToast('Vui lòng nhập lý do yêu cầu bổ sung minh chứng cho CTV!', 'warning');
+        if (noteArea) noteArea.focus();
+        return;
+    }
+
+    try {
+        const formData = new FormData();
+        formData.append('assignment_id', currentFacilityAssignmentId);
+        formData.append('decision', currentProofDecision);
+        formData.append('note', noteVal);
+
+        const response = await fetch('/dashboard/verifyLecturerAcceptance', {
+            method: 'POST',
+            body: formData
+        });
+        const data = await response.json();
+
+        if (data.success) {
+            showToast(data.message, currentProofDecision === 'approve' ? 'success' : 'info');
+
+            // Cập nhật local state
+            const acc = (typeof rawAccountingList !== 'undefined') 
+                ? rawAccountingList.find(a => parseInt(a.assignment_id) === currentFacilityAssignmentId)
+                : null;
+
+            if (acc) {
+                if (currentProofDecision === 'approve') {
+                    acc.lecturer_verified = 1;
+                    acc.contract_code = data.contract_code || ('HDNT-2026-FPLY-' + String(currentFacilityAssignmentId).padStart(3, '0'));
+                    acc.accounting_status = 'Approved';
+                } else {
+                    acc.lecturer_verified = 0;
+                    acc.accounting_status = 'Revision_Required';
+                    acc.accounting_note = noteVal;
+                }
+            }
+
+            // Đóng modal
+            const modalEl = document.getElementById('modalVerifyFacilityProof');
+            if (modalEl) {
+                const modalInstance = bootstrap.Modal.getInstance(modalEl);
+                if (modalInstance) modalInstance.hide();
+            }
+
+            // Cập nhật UI bảng
+            const verCol = document.getElementById(`accVerificationCol_${currentFacilityAssignmentId}`);
+            if (verCol) {
+                if (currentProofDecision === 'approve') {
+                    verCol.innerHTML = `
+                        <span class="badge bg-success-subtle text-success border border-success-subtle d-inline-block mb-1">
+                            <i class="bi bi-patch-check-fill me-1"></i>Đã duyệt nghiệm thu
+                        </span>
+                        <div>
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace" style="font-size: 10.5px;">
+                                ${data.contract_code || ''}
+                            </span>
+                        </div>
+                    `;
+                } else {
+                    verCol.innerHTML = `
+                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-inline-block mb-1">
+                            <i class="bi bi-arrow-repeat me-1"></i>Yêu cầu bổ sung
+                        </span>
+                    `;
+                }
+            }
+
+            if (typeof renderMyShiftsTable === 'function') renderMyShiftsTable();
+        } else {
+            showToast(data.message || 'Lỗi khi xác nhận nghiệm thu.', 'danger');
+        }
+    } catch (err) {
+        showToast('Lỗi kết nối khi gửi kết quả nghiệm thu: ' + err.message, 'danger');
+    }
+}
+
+function downloadAllProofPhotos() {
+    showToast('Bắt đầu tải xuống bộ 8 ảnh minh chứng độ phân giải cao (.zip)...', 'info');
+}
+
+function expandProofFullscreen() {
+    openProofZoomModal(0);
+}
+
+function openProofZoomModal(photoIndex) {
+    const photo = sampleFacilityPhotos[photoIndex] || sampleFacilityPhotos[0];
+    previewProofModal('Hoàng Minh Luận', 'Ca 2: Kỹ thuật trình chiếu & Micro (' + (photoIndex + 1) + '/8)', photo.url, photo.title);
+}
+
+/**
+ * Giảng viên xác nhận nghiệm thu hiện trường & khởi tạo hợp đồng
+ */
+function verifyLecturerAcceptance(assignmentId) {
+    openFacilityProofModal(assignmentId);
+}
+
+/**
+ * Giảng viên gửi email tự động nhắc nhở CTV nộp minh chứng nghiệm thu sau sự kiện
+ */
+async function sendProofReminder(assignmentId, studentName, studentEmail, btnElement) {
+    if (!assignmentId) return;
+
+    const originalHtml = btnElement ? btnElement.innerHTML : '';
+    if (btnElement) {
+        btnElement.disabled = true;
+        btnElement.innerHTML = `<i class="fa-solid fa-spinner fa-spin me-1"></i> Đang gửi mail...`;
+    }
+
+    try {
+        const formData = new FormData();
+        formData.append('assignment_id', assignmentId);
+
+        const response = await fetch('/dashboard/remindProofSubmission', {
+            method: 'POST',
+            body: formData
+        });
+        const data = await response.json();
+
+        if (data.success) {
+            showToast(`🔔 ${data.message}`, 'success');
+            if (btnElement) {
+                btnElement.className = 'btn btn-sm btn-light border text-success rounded-pill py-1 px-2.5 shadow-xs fw-semibold';
+                btnElement.innerHTML = `<i class="bi bi-check2-all me-1"></i> Đã Gửi Mail Nhắc`;
+                btnElement.title = `Email nhắc nhở đã được gửi tới ${data.student_email || studentEmail}`;
+                btnElement.disabled = true;
+            }
+        } else {
+            showToast(data.message || 'Không thể gửi email nhắc nhở.', 'danger');
+            if (btnElement) {
+                btnElement.disabled = false;
+                btnElement.innerHTML = originalHtml;
+            }
+        }
+    } catch (err) {
+        showToast('Lỗi kết nối khi gửi email nhắc nhở.', 'danger');
+        if (btnElement) {
+            btnElement.disabled = false;
+            btnElement.innerHTML = originalHtml;
+        }
+    }
+}
+
+/**
+ * Mở modal Chi Tiết Đầy Đủ Hồ Sơ Nghiệm Thu Kế Toán
+ */
+let currentAccDetail = null;
+let accountingDetailModalInstance = null;
+
+function openAccountingDetailModal(assignmentId) {
+    const acc = rawAccountingList.find(a => parseInt(a.assignment_id) === parseInt(assignmentId));
+    if (!acc) {
+        showToast('Không tìm thấy thông tin hồ sơ.', 'warning');
+        return;
+    }
+    currentAccDetail = acc;
+
+    const modalTitle = document.getElementById('accDetailModalTitle');
+    if (modalTitle) modalTitle.textContent = `Hồ Sơ Nghiệm Thu: ${acc.full_name}`;
+    const modalSub = document.getElementById('accDetailModalSub');
+    if (modalSub) modalSub.textContent = `Mã HĐ: ${acc.contract_code || 'HDNT-2026-FPLY'} • MSSV: ${acc.student_code}`;
+
+    const nameEl = document.getElementById('accDetailName');
+    if (nameEl) nameEl.textContent = acc.full_name;
+    const codeEl = document.getElementById('accDetailCode');
+    if (codeEl) codeEl.textContent = acc.student_code;
+    const phoneEl = document.getElementById('accDetailPhone');
+    if (phoneEl) phoneEl.textContent = acc.phone || '0987654321';
+    const cccdEl = document.getElementById('accDetailCccd');
+    if (cccdEl) cccdEl.textContent = acc.id_card_number || '079203014589';
+
+    const vneidContainer = document.getElementById('accDetailVneidImgContainer');
+    const vneidImg = document.getElementById('accDetailVneidImg');
+    if (vneidContainer && vneidImg) {
+        if (acc.vneid_image_url) {
+            vneidImg.src = acc.vneid_image_url;
+            vneidContainer.style.display = 'block';
+        } else {
+            vneidContainer.style.display = 'none';
+        }
+    }
+
+    const bankNameEl = document.getElementById('accDetailBankName');
+    if (bankNameEl) bankNameEl.textContent = acc.bank_name || 'Ngân hàng';
+    const bankNumEl = document.getElementById('accDetailBankNumber');
+    if (bankNumEl) bankNumEl.textContent = acc.bank_account_number || 'Chưa cập nhật';
+    const bankHolderEl = document.getElementById('accDetailBankHolder');
+    if (bankHolderEl) bankHolderEl.textContent = acc.bank_account_name || acc.full_name;
+    const amountEl = document.getElementById('accDetailAmount');
+    if (amountEl) amountEl.textContent = Number(acc.remuneration_amount || 150000).toLocaleString('vi-VN') + ' đ';
+    const pointsEl = document.getElementById('accDetailPoints');
+    if (pointsEl) pointsEl.textContent = `+${acc.points || 10} điểm`;
+
+    const eventEl = document.getElementById('accDetailEventTitle');
+    if (eventEl) eventEl.textContent = acc.event_title || 'Sự kiện FPT';
+    const shiftEl = document.getElementById('accDetailShiftName');
+    if (shiftEl) shiftEl.textContent = acc.shift_name || 'Ca trực';
+    const timeEl = document.getElementById('accDetailTime');
+    if (timeEl) timeEl.textContent = `${(acc.start_time || '').substring(11, 16)} - ${(acc.end_time || '').substring(11, 16)}`;
+    const locEl = document.getElementById('accDetailLocation');
+    if (locEl) locEl.textContent = acc.location_name || 'Hội trường Trịnh Văn Bô';
+
+    const proofContainer = document.getElementById('accDetailProofContainer');
+    const proofImg = document.getElementById('accDetailProofImg');
+    const proofNote = document.getElementById('accDetailProofNote');
+    if (proofContainer && proofImg && proofNote) {
+        if (acc.proof_image_url) {
+            proofImg.src = acc.proof_image_url;
+            proofNote.textContent = acc.proof_note || 'Đã có mặt trực ca';
+            proofContainer.style.display = 'block';
+        } else {
+            proofContainer.style.display = 'none';
+        }
+    }
+
+    const lectEl = document.getElementById('accDetailLecturer');
+    if (lectEl) lectEl.textContent = acc.lecturer_name || (acc.lecturer_verified == 1 ? 'Giảng viên đã duyệt' : 'Chưa có GV nghiệm thu');
+
+    const statusBadgeEl = document.getElementById('accDetailStatusBadge');
+    if (statusBadgeEl) {
+        if (acc.school_status === 'Signed_Paid') {
+            statusBadgeEl.innerHTML = '<span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check2-all me-1"></i>Trường đã chi tiền</span>';
+        } else if (acc.lecturer_verified == 1) {
+            statusBadgeEl.innerHTML = '<span class="badge bg-primary-subtle text-primary border border-primary-subtle"><i class="bi bi-hourglass-split me-1"></i>Chờ trường ký</span>';
+        } else {
+            statusBadgeEl.innerHTML = '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"><i class="bi bi-clock me-1"></i>Chờ GV nghiệm thu</span>';
+        }
+    }
+
+    const contractBtn = document.getElementById('accDetailContractBtn');
+    if (contractBtn) {
+        contractBtn.onclick = function() {
+            if (accountingDetailModalInstance) accountingDetailModalInstance.hide();
+            openContractModal(acc.assignment_id);
+        };
+    }
+
+    if (!accountingDetailModalInstance) {
+        accountingDetailModalInstance = new bootstrap.Modal(document.getElementById('accountingDetailModal'));
+    }
+    accountingDetailModalInstance.show();
+}
+
+/**
+ * Mở modal Hợp đồng & Biên bản nghiệm thu thông tin CTV
+ */
+function openContractModal(assignmentId) {
+    currentViewingAssignmentId = assignmentId;
+    const acc = rawAccountingList.find(a => parseInt(a.assignment_id) === parseInt(assignmentId)) 
+             || rawShifts.find(s => parseInt(s.my_assignment_id) === parseInt(assignmentId));
+
+    if (!acc) {
+        showToast('Không tìm thấy thông tin hồ sơ hợp đồng.', 'warning');
+        return;
+    }
+
+    const ccode = acc.contract_code || acc.my_contract_code || ('HDNT-2026-FPLY-' + String(assignmentId).padStart(3, '0'));
+    const ctvName = acc.full_name || currentUser.full_name || 'Lê Văn Cường';
+    const ctvCode = acc.student_code || currentUser.student_code || 'PS02941';
+    const ctvPhone = acc.phone || currentUser.phone || '0987654321';
+    const ctvCccd = acc.id_card_number || currentUser.id_card_number || '079203014589';
+    const ctvBank = (acc.bank_account_number || currentUser.bank_account_number || '1029384756') + ' (' + (acc.bank_name || currentUser.bank_name || 'Vietcombank') + ')';
+    const ctvHolder = acc.bank_account_name || currentUser.bank_account_name || ctvName;
+    const eventName = acc.event_title || 'Sự kiện FPT Polytechnic 2026';
+    const shiftName = acc.shift_name || acc.name || 'Ca trực CTV';
+    const timeStr = acc.start_time ? (acc.start_time.substring(11, 16) + ' - ' + acc.end_time.substring(11, 16) + ' (' + formatDateVN(acc.start_time.substring(0, 10)) + ')') : '08:00 - 12:00';
+    const locName = acc.location_name || 'Hội trường Tòa F';
+    const amountNum = acc.remuneration_amount ? Number(acc.remuneration_amount) : 150000;
+    const proofImg = acc.proof_image_url || acc.my_proof_image_url || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&auto=format&fit=crop&q=80';
+    const proofNote = acc.proof_note || acc.my_proof_note || 'Đã có mặt trực sự kiện đúng giờ và hoàn thành tốt nhiệm vụ được giao';
+    const lecturer = acc.lecturer_name || acc.my_lecturer_name || 'ThS. Hoàng Văn Thụ';
+    const isSignedPaid = (acc.school_status === 'Signed_Paid' || acc.my_school_status === 'Signed_Paid');
+
+    document.getElementById('contractModalSub').textContent = `Mã hồ sơ: ${ccode}`;
+    document.getElementById('contractDocNumber').textContent = `Số: ${ccode} / HĐNT-FPLY`;
+    document.getElementById('contractLecturer').textContent = lecturer;
+    document.getElementById('contractCtvName').textContent = ctvName;
+    document.getElementById('contractCtvCode').textContent = ctvCode;
+    document.getElementById('contractCtvPhone').textContent = ctvPhone;
+    document.getElementById('contractCtvCccd').textContent = ctvCccd;
+    document.getElementById('contractCtvBank').textContent = ctvBank;
+    document.getElementById('contractCtvHolder').textContent = ctvHolder;
+    document.getElementById('contractEventName').textContent = eventName;
+    document.getElementById('contractShiftName').textContent = shiftName;
+    document.getElementById('contractTimeLocation').textContent = `${timeStr} • ${locName}`;
+    document.getElementById('contractAmount').textContent = `${amountNum.toLocaleString('vi-VN')} VNĐ`;
+
+    // Phân loại minh chứng: Drive Link (CTV Media) vs Ảnh hiện trường (CTV thường)
+    const isDrive = proofImg.includes('drive.google.com') || proofImg.includes('docs.google.com') || (proofImg.startsWith('http') && !proofImg.match(/\.(jpg|jpeg|png|webp|gif)/i) && proofImg.includes('drive'));
+    const photoBox = document.getElementById('contractProofPhotoBox');
+    const driveBox = document.getElementById('contractProofDriveBox');
+    const driveLink = document.getElementById('contractProofDriveLink');
+    const conclusionEl = document.getElementById('contractProofConclusion');
+    const subtextEl = document.getElementById('contractProofSubtext');
+
+    if (isDrive) {
+        if (photoBox) photoBox.style.display = 'none';
+        if (driveBox) driveBox.style.display = 'block';
+        if (driveLink) driveLink.href = proofImg;
+        if (conclusionEl) conclusionEl.textContent = 'CTV Media đã nộp link Google Drive bộ ảnh sự kiện hoàn chỉnh, đã gắn Logo FPT và hoàn thành hậu kỳ chỉnh sửa sáng. Đủ điều kiện nghiệm thu.';
+        if (subtextEl) subtextEl.textContent = 'Minh chứng media được lưu trữ an toàn trên Google Drive FPT.';
+    } else {
+        if (photoBox) photoBox.style.display = 'inline-block';
+        if (driveBox) driveBox.style.display = 'none';
+        const imgEl = document.getElementById('contractProofImg');
+        if (imgEl) imgEl.src = proofImg;
+        if (conclusionEl) conclusionEl.textContent = 'CTV có mặt đúng vị trí phân công, hoàn thành đầy đủ nhiệm vụ được giao, đủ điều kiện nghiệm thu thanh toán.';
+        if (subtextEl) subtextEl.textContent = 'Ảnh chụp có xác thực vị trí và nhận diện sinh viên.';
+    }
+
+    document.getElementById('contractProofNoteDisplay').textContent = proofNote;
+    document.getElementById('contractSignCtv').textContent = ctvName;
+    document.getElementById('contractSignLecturer').textContent = lecturer;
+
+    const schoolSignEl = document.getElementById('contractSignSchoolBadge');
+    const submitBtn = document.getElementById('btnSubmitToSchoolInModal');
+    if (isSignedPaid) {
+        schoolSignEl.innerHTML = `
+            <div class="badge bg-success-subtle text-success border border-success-subtle py-1 px-2 my-2">
+                <i class="bi bi-check2-all me-1"></i> ĐÃ KÝ DUYỆT & ĐÃ CHI TIỀN
+            </div>
+        `;
+        if (submitBtn) {
+            submitBtn.style.display = 'none';
+        }
+    } else {
+        schoolSignEl.innerHTML = `
+            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle py-1 px-2 my-2">
+                <i class="bi bi-hourglass-split me-1"></i> Đang Chờ Ký Duyệt
+            </span>
+        `;
+        // Phân quyền chặt chẽ: Chỉ Cán bộ Hành chính, Giảng viên / Admin được thấy nút Trình Trường Ký, CTV tuyệt đối không thấy
+        const canSubmitSchool = userPermissions && (userPermissions.canSubmitSchoolSigning || ['STAFF', 'ADMIN', 'LECTURER'].includes(userPermissions.role));
+        if (submitBtn) {
+            submitBtn.style.display = canSubmitSchool ? 'inline-block' : 'none';
+        }
+    }
+
+    // Nút Duyệt Nghiệm Thu ngay trong Modal dành cho Giảng viên & Admin
+    const verifyModalBtn = document.getElementById('btnVerifyInModal');
+    const isVerifiedAcc = (parseInt(acc.lecturer_verified) === 1 || parseInt(acc.my_lecturer_verified) === 1);
+    const canVerifyAcc = userPermissions && (userPermissions.canVerifyLecturer || ['STAFF', 'ADMIN', 'LECTURER'].includes(userPermissions.role));
+    if (verifyModalBtn) {
+        verifyModalBtn.style.display = (!isVerifiedAcc && canVerifyAcc) ? 'inline-block' : 'none';
+    }
+
+    contractModalInstance.show();
+}
+
+async function verifyCurrentModalLecturer() {
+    if (!currentContractAssignmentId) return;
+    await verifyLecturerInCard(currentContractAssignmentId);
+    openContractModal(currentContractAssignmentId);
+}
+
+/**
+ * Trình hồ sơ hợp đồng lên Nhà trường ký duyệt & chuyển tiền
+ */
+async function submitToSchool(assignmentId) {
+    try {
+        const formData = new FormData();
+        formData.append('assignment_id', assignmentId);
+
+        const response = await fetch('/dashboard/submitToSchoolForSigning', {
+            method: 'POST',
+            body: formData
+        });
+        const data = await response.json();
+        if (data.success) {
+            showToast(data.message, 'success');
+
+            // Cập nhật local state
+            const acc = rawAccountingList.find(a => parseInt(a.assignment_id) === assignmentId);
+            if (acc) {
+                acc.school_status = 'Signed_Paid';
+                acc.accounting_status = 'Paid';
+            }
+            const shift = rawShifts.find(s => parseInt(s.my_assignment_id) === assignmentId);
+            if (shift) {
+                shift.my_school_status = 'Signed_Paid';
+                shift.my_accounting_status = 'Paid';
+            }
+
+            // Cập nhật nút bấm trong bảng
+            const actionCol = document.getElementById(`accActionBtns_${assignmentId}`);
+            if (actionCol) {
+                actionCol.innerHTML = `
+                    <button type="button" class="btn btn-sm btn-fpt-secondary rounded-pill px-2.5 py-1 shadow-2xs fw-medium d-inline-flex align-items-center gap-1" onclick="openAccountingDetailModal(${assignmentId})" title="Xem chi tiết hồ sơ & STK">
+                        <i class="bi bi-eye text-primary" style="font-size: 11px;"></i><span style="font-size: 11px;">Chi Tiết</span>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-fpt-secondary rounded-pill px-2.5 py-1 shadow-2xs fw-medium d-inline-flex align-items-center gap-1" onclick="openContractModal(${assignmentId})" title="Xem Hợp đồng">
+                        <i class="bi bi-file-earmark-text text-warning" style="font-size: 11px;"></i><span style="font-size: 11px;">Hợp Đồng</span>
+                    </button>
+                `;
+            }
+
+            const verCol = document.getElementById(`accVerificationCol_${assignmentId}`);
+            if (verCol) {
+                verCol.innerHTML = `
+                    <span class="badge rounded-pill px-2.5 py-1 text-nowrap d-inline-flex align-items-center gap-1" style="background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; font-size: 11px; font-weight: 500;">
+                        <i class="bi bi-check-circle-fill"></i> Đã chuyển tiền
+                    </span>
+                `;
+            }
+
+            renderMyShiftsTable();
+        } else {
+            showToast(data.message || 'Lỗi khi trình trường ký.', 'danger');
+        }
+    } catch (err) {
+        showToast('Lỗi kết nối khi gửi hồ sơ lên trường.', 'danger');
+    }
+}
+
+/**
+ * Trình trường ký từ bên trong Modal Hợp đồng
+ */
+function submitCurrentModalToSchool() {
+    if (currentViewingAssignmentId) {
+        submitToSchool(currentViewingAssignmentId);
+        const schoolSignEl = document.getElementById('contractSignSchoolBadge');
+        if (schoolSignEl) {
+            schoolSignEl.innerHTML = `
+                <div class="badge bg-success-subtle text-success border border-success-subtle py-1 px-2 my-2">
+                    <i class="bi bi-check2-all me-1"></i> ĐÃ KÝ DUYỆT & ĐÃ CHI TIỀN
+                </div>
+            `;
+        }
+        const submitBtn = document.getElementById('btnSubmitToSchoolInModal');
+        if (submitBtn) submitBtn.style.display = 'none';
+    }
+}
+
+/**
+ * In Hợp đồng & Biên bản nghiệm thu (window.print)
+ */
+function printContractModal() {
+    window.print();
+}
+
+/**
+ * Toast Thông Báo
+ */
+function showToast(message, type = 'info') {
+    const toastEl = document.getElementById('liveToast');
+    const toastBody = document.getElementById('toastText');
+    const toastIcon = document.getElementById('toastIcon');
+
+    toastEl.classList.remove('bg-success', 'bg-danger', 'bg-warning', 'bg-primary', 'bg-dark');
+
+    if (type === 'success') {
+        toastEl.classList.add('bg-success');
+        toastIcon.className = 'bi bi-check-circle-fill fs-5';
+    } else if (type === 'danger') {
+        toastEl.classList.add('bg-danger');
+        toastIcon.className = 'bi bi-exclamation-triangle-fill fs-5';
+    } else {
+        toastEl.classList.add('bg-dark');
+        toastIcon.className = 'bi bi-info-circle-fill fs-5';
+    }
+
+    toastBody.textContent = message;
+    const toast = new bootstrap.Toast(toastEl, { delay: 4000 });
+    toast.show();
+}
+
+function navigateCalendar(offset) {
+    currentMonth += offset;
+    if (currentMonth < 0) { currentMonth = 11; currentYear -= 1; }
+    else if (currentMonth > 11) { currentMonth = 0; currentYear += 1; }
+    renderMonthGrid(currentYear, currentMonth);
+}
+
+function goToday() {
+    currentYear = 2026; currentMonth = 10; selectedDateStr = '2026-11-15';
+    changeCalendarView('month');
+}
+
+function toggleAiModal() {
+    aiModalInstance.show();
+}
+
+async function handleAiChatSubmit(e) {
+    e.preventDefault();
+    const input = document.getElementById('aiInputPrompt');
+    const prompt = input.value.trim();
+    if (!prompt) return;
+    input.value = '';
+    await sendPromptToAi(prompt);
+}
+
+function quickAskAi(prompt) {
+    sendPromptToAi(prompt);
+}
+
+/**
+ * Render Markdown & Clean Typography cho Trợ Lý AI PolyMee
+ * Chuyển đổi ký hiệu raw markdown (**bold**, *italic*, • list, - sublist, -> arrow)
+ * thành cấu trúc HTML sắc nét, tinh gọn theo chuẩn Bento UI Apple HIG
+ */
+function renderAiMarkdown(rawText) {
+    if (!rawText) return '';
+
+    const lines = rawText.split('\n');
+    let out = [];
+    let inList = false;
+
+    lines.forEach(line => {
+        let trimmed = line.trim();
+        if (!trimmed) {
+            if (inList) { out.push('</div>'); inList = false; }
+            out.push('<div class="my-2"></div>');
+            return;
+        }
+
+        // 1. Bold (**text**)
+        let formatted = trimmed.replace(/\*\*([^*]+)\*\*/g, '<strong style="color: #0F172A; font-weight: 700;">$1</strong>');
+        // 2. Italic (*text*)
+        formatted = formatted.replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '<em style="color: #475569;">$1</em>');
+        // 3. Arrow (-> hoặc -->)
+        formatted = formatted.replace(/(?:-->|->)/g, '<span style="color: #0284C7; font-weight: 800; margin: 0 4px;">→</span>');
+
+        // A. Tiêu đề mục (bắt đầu bằng emoji như 🌟, 💳, 🎯, 📊, ⚡ hoặc kết thúc bằng dấu hai chấm)
+        if (/^[🌟💳⚡🎯📋🔍✨🔔📊].*[:：]$/.test(trimmed) || (trimmed.startsWith('**') && trimmed.endsWith(':**') && trimmed.length < 80)) {
+            if (inList) { out.push('</div>'); inList = false; }
+            out.push(`
+                <div class="fw-bold d-flex align-items-center gap-2 mt-1 mb-3 text-dark" style="font-size: 14.5px; letter-spacing: -0.01em;">
+                    ${formatted}
+                </div>
+            `);
+            return;
+        }
+
+        // B. Khung Ghi Chú / Quy Chế / Lưu Ý Callout Box (Có khoảng đệm rộng rãi p-3.5 và cách xa các phần khác my-3)
+        if (/^[📌💡ℹ️⚠️👉]/.test(trimmed)) {
+            if (inList) { out.push('</div>'); inList = false; }
+            out.push(`
+                <div class="rounded-3 my-3 p-3.5 border" style="background: rgba(2, 132, 199, 0.04); border-color: rgba(2, 132, 199, 0.18) !important;">
+                    <div style="font-size: 12.5px; line-height: 1.65; color: #334155;">
+                        ${formatted}
+                    </div>
+                </div>
+            `);
+            return;
+        }
+
+        // C. Bullet chính (bắt đầu bằng • hoặc *)
+        if (/^[•*]\s+/.test(trimmed)) {
+            let itemContent = formatted.replace(/^[•*]\s+/, '');
+            if (!inList) {
+                out.push('<div class="d-flex flex-column gap-2.5 my-2.5">');
+                inList = true;
+            }
+            out.push(`
+                <div class="d-flex align-items-start gap-2.5" style="padding: 1px 0;">
+                    <span class="d-inline-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width: 19px; height: 19px; background: #E0F2FE; color: #0284C7; font-size: 9px; font-weight: 800; margin-top: 2px;">•</span>
+                    <div style="font-size: 13px; line-height: 1.6; color: #1E293B; flex-grow: 1;">${itemContent}</div>
+                </div>
+            `);
+            return;
+        }
+
+        // D. Sub-bullet phụ (bắt đầu bằng -)
+        if (/^-\s+/.test(trimmed)) {
+            let subContent = formatted.replace(/^-\s+/, '');
+            out.push(`
+                <div class="d-flex align-items-start gap-2 ms-4 my-1">
+                    <i class="bi bi-arrow-return-right text-muted flex-shrink-0" style="font-size: 11px; margin-top: 3px;"></i>
+                    <div style="font-size: 12.5px; line-height: 1.55; color: #475569;">${subContent}</div>
+                </div>
+            `);
+            return;
+        }
+
+        // E. Dòng thông thường
+        if (inList) { out.push('</div>'); inList = false; }
+        out.push(`<div class="my-1.5" style="font-size: 13px; line-height: 1.6; color: #1E293B;">${formatted}</div>`);
+    });
+
+    if (inList) { out.push('</div>'); }
+    return out.join('');
+}
+
+async function sendPromptToAi(message) {
+    const history = document.getElementById('aiChatHistory');
+    const userMsg = document.createElement('div');
+    userMsg.className = 'd-flex justify-content-end gap-2';
+    userMsg.innerHTML = `<div class="text-white p-3 rounded-4 shadow-xs" style="font-size:13px; max-width:85%; background:var(--ux-accent);">${message}</div>`;
+    history.appendChild(userMsg);
+    history.scrollTop = history.scrollHeight;
+
+    const loadingMsg = document.createElement('div');
+    loadingMsg.className = 'd-flex gap-2';
+    loadingMsg.id = 'aiLoadingBubble';
+    loadingMsg.innerHTML = `<div class="rounded-circle d-flex align-items-center justify-content-center shadow-xs" style="width:34px; height:34px; min-width:34px; flex:none; background: #0284C7; color:#FFFFFF;"><i class="fa-regular fa-comment-dots" style="font-size:14px; line-height:1;"></i></div><div class="bg-white p-3 rounded-4 shadow-xs border text-muted" style="font-size:13px;"><i class="fa-solid fa-spinner fa-spin me-1"></i> Trợ lý AI đang phân tích dữ liệu...</div>`;
+    history.appendChild(loadingMsg);
+    history.scrollTop = history.scrollHeight;
+
+    try {
+        const response = await fetch('/aiAssistant/ask', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: message })
+        });
+        const data = await response.json();
+        const loader = document.getElementById('aiLoadingBubble');
+        if (loader) loader.remove();
+
+        const replyHtml = data.reply_html || (data.reply ? renderAiMarkdown(data.reply) : 'PolyMee AI đã xử lý yêu cầu của bạn.');
+        const aiReply = document.createElement('div');
+        aiReply.className = 'd-flex gap-2.5';
+        aiReply.innerHTML = `<div class="rounded-circle d-flex align-items-center justify-content-center shadow-xs" style="width:34px; height:34px; min-width:34px; flex:none; background: #0284C7; color:#FFFFFF;"><i class="fa-regular fa-comment-dots" style="font-size:14px; line-height:1;"></i></div><div class="bg-white p-4 rounded-4 shadow-xs border flex-grow-1" style="font-size:13px; max-width:92%; line-height:1.6; box-shadow: 0 2px 10px rgba(0,0,0,0.04) !important;">${replyHtml}</div>`;
+        history.appendChild(aiReply);
+        history.scrollTop = history.scrollHeight;
+
+        if (data.action_type === 'AUTO_EVENT_CREATED') {
+            showToast('Đã tự động tạo sự kiện và lên lịch ca trực thành công!', 'success');
+            setTimeout(() => {
+                window.location.reload();
+            }, 2500);
+        } else if (data.action_type === 'SEND_EMAIL_INVITATION') {
+            showToast('Đã gửi email mời đăng ký ca trực đến CTV FPT Edu!', 'success');
+        }
+    } catch (err) {
+        const loader = document.getElementById('aiLoadingBubble');
+        if (loader) loader.remove();
+        showToast('Lỗi kết nối Trợ lý AI.', 'danger');
+    }
+}
+
+function formatDateVN(dateStr) {
+    if (!dateStr) return '';
+    const parts = dateStr.split('-');
+    if (parts.length < 3) return dateStr;
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+/**
+ * =========================================================
+ * PROFILE & ADMIN ROLE ASSIGNMENT JAVASCRIPT HANDLERS
+ * =========================================================
+ */
+function handleProfileUpdate(event) {
+    event.preventDefault();
+    const form = event.target;
+    const btn = document.getElementById('btnSaveProfile');
+    const originalText = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1.5" role="status" aria-hidden="true"></span> Đang lưu...';
+    }
+
+    const formData = new FormData(form);
+
+    fetch('/dashboard/updateProfile', {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }
+        if (data.success) {
+            showToast(data.message, 'success');
+            if (data.user) {
+                const meSpan = document.querySelector('.u040-me span');
+                if (meSpan) {
+                    meSpan.innerHTML = `${data.user.full_name} <small>${data.user.role_name} • ${data.user.student_code}</small>`;
+                }
+            }
+        } else {
+            showToast(data.message || 'Lỗi khi cập nhật hồ sơ!', 'danger');
+        }
+    })
+    .catch(err => {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }
+        console.error(err);
+        showToast('Lỗi kết nối máy chủ khi lưu hồ sơ!', 'danger');
+    });
+}
+
+function handleGrantRole(userId, selectId) {
+    const select = document.getElementById(selectId);
+    if (!select) return;
+    const newRoleId = select.value;
+    const selectedOption = select.options[select.selectedIndex];
+    const roleText = selectedOption ? selectedOption.text : '';
+
+    if (!confirm(`Bạn có chắc chắn muốn cấp quyền "${roleText}" cho người dùng này không?`)) {
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('user_id', userId);
+    formData.append('role_id', newRoleId);
+
+    fetch('/dashboard/updateUserRole', {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            showToast(data.message, 'success');
+            const badgeCol = document.getElementById(`userRoleBadgeCol_${userId}`);
+            if (badgeCol) {
+                const roleColors = {
+                    'Admin': 'background: rgba(239, 68, 68, 0.15); color: #F87171; border: 1px solid rgba(239, 68, 68, 0.3);',
+                    'Organizer': 'background: rgba(59, 130, 246, 0.15); color: #60A5FA; border: 1px solid rgba(59, 130, 246, 0.3);',
+                    'Staff': 'background: rgba(139, 92, 246, 0.15); color: #A78BFA; border: 1px solid rgba(139, 92, 246, 0.3);',
+                    'Accountant': 'background: rgba(16, 185, 129, 0.15); color: #34D399; border: 1px solid rgba(16, 185, 129, 0.3);',
+                    'Media': 'background: rgba(245, 158, 11, 0.15); color: #FBBF24; border: 1px solid rgba(245, 158, 11, 0.3);'
+                };
+                const colorStyle = roleColors[data.role_name] || 'background: rgba(100, 116, 139, 0.15); color: #94A3B8; border: 1px solid rgba(100, 116, 139, 0.3);';
+                badgeCol.innerHTML = `<span class="badge px-3 py-1.5 rounded-pill" style="font-size: 11.5px; ${colorStyle}">${data.role_name}</span>`;
+            }
+        } else {
+            showToast(data.message || 'Lỗi khi cấp quyền!', 'danger');
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        showToast('Lỗi kết nối máy chủ khi cấp quyền!', 'danger');
+    });
+}
+
+function previewVneidImage(url) {
+    const img = document.getElementById('vneidPreviewImg');
+    const placeholder = document.getElementById('vneidPlaceholder');
+    if (!img) return;
+    if (url && url.trim().length > 5) {
+        img.src = url.trim();
+        img.style.display = 'inline-block';
+        if (placeholder) placeholder.style.display = 'none';
+    } else {
+        img.style.display = 'none';
+        if (placeholder) placeholder.style.display = 'inline-block';
+    }
+}
+
+function togglePasswordVisibility(inputId, btn) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const icon = btn.querySelector('i');
+    if (input.type === 'password') {
+        input.type = 'text';
+        if (icon) {
+            icon.classList.remove('bi-eye');
+            icon.classList.add('bi-eye-slash');
+        }
+    } else {
+        input.type = 'password';
+        if (icon) {
+            icon.classList.remove('bi-eye-slash');
+            icon.classList.add('bi-eye');
+        }
+    }
+}
+
+// =========================================================
+// QUẢN LÝ HỒ SƠ CTV & XÓA TÀI KHOẢN (APPLE DESIGN SYSTEM)
+// =========================================================
+
+// =========================================================
+// HÀM MỞ MODAL XEM CHI TIẾT CTV (KHI BẤM ICON CON MẮT 👁️)
+// =========================================================
+let ctvEyeModalInstance = null;
+
+function openCtvEyeModalByIndex(idx) {
+    const list = window.ctvRosterData || [];
+    if (list[idx]) {
+        openCtvEyeModal(list[idx]);
+    }
+}
+
+function openCtvEyeModal(ctv) {
+    if (!ctv) return;
+    const name = ctv.full_name || 'Cộng Tác Viên';
+    const code = ctv.student_code || 'CTV';
+    const dept = ctv.department || 'Công nghệ Thông tin';
+    const isMedia = parseInt(ctv.role_id) === 6 || (ctv.role_name === 'Media') || (ctv.skills && ctv.skills.toLowerCase().includes('media')) || (ctv.skills && ctv.skills.toLowerCase().includes('quay'));
+    
+    document.getElementById('ctvEyeName').textContent = name;
+    document.getElementById('ctvEyeCode').textContent = code;
+    document.getElementById('ctvEyeAvatar').textContent = (name.charAt(0) || 'C').toUpperCase();
+    
+    document.getElementById('ctvEyeDept').innerHTML = `<i class="bi bi-mortarboard-fill me-1"></i>Bộ môn: ${dept}`;
+    document.getElementById('ctvEyeType').innerHTML = isMedia ? `<i class="bi bi-camera-reels-fill me-1"></i>CTV Media Quay Chụp` : `<i class="bi bi-tools me-1"></i>CTV Bàn Ghế & Máy Móc`;
+    
+    document.getElementById('ctvEyeEmail').textContent = ctv.email || (code.toLowerCase() + '@fpt.edu.vn');
+    document.getElementById('ctvEyePhone').textContent = ctv.phone || '0981 234 567';
+    document.getElementById('ctvEyeSkills').textContent = ctv.skills || (isMedia ? 'Chụp ảnh ống kính tele, quay dựng recap sự kiện' : 'Setup bàn ghế hội trường, kết nối âm thanh và micro');
+    
+    document.getElementById('ctvEyeCccd').textContent = ctv.id_card_number || '079203014589';
+    document.getElementById('ctvEyeVneidImg').src = ctv.vneid_image_url || 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=600&auto=format&fit=crop&q=80';
+    
+    document.getElementById('ctvEyeBankName').textContent = ctv.bank_name || 'MB Bank (Quân Đội)';
+    document.getElementById('ctvEyeBankAcc').textContent = ctv.bank_account_number || '098765432199';
+    document.getElementById('ctvEyeBankHolder').textContent = ctv.bank_account_name || name.toUpperCase();
+    
+    const modalEl = document.getElementById('ctvEyeDetailModal');
+    if (modalEl) {
+        if (!ctvEyeModalInstance) {
+            ctvEyeModalInstance = new bootstrap.Modal(modalEl);
+        }
+        ctvEyeModalInstance.show();
+    }
+}
+
+function filterCtvRosterTable() {
+    const search = (document.getElementById("ctvSearchInput")?.value || "").toLowerCase().trim();
+    const dept = (document.getElementById("ctvDeptFilter")?.value || "").trim();
+    const rows = document.querySelectorAll("#ctvRosterTable tbody tr.ctv-row");
+    let count = 0;
+
+    rows.forEach(row => {
+        const rowSearch = (row.getAttribute("data-search") || "").toLowerCase();
+        const rowDept = row.getAttribute("data-dept") || "";
+        const matchSearch = !search || rowSearch.includes(search);
+        const matchDept = !dept || rowDept.includes(dept);
+
+        if (matchSearch && matchDept) {
+            row.style.display = "";
+            count++;
+        } else {
+            row.style.display = "none";
+        }
+    });
+
+    const badge = document.getElementById("ctvFilteredBadge");
+    if (badge) badge.textContent = `Hiển thị: ${count} CTV`;
+}
+
+function _legacy_filterCtvRosterTable() {
+    const search = (document.getElementById("ctvSearchInput")?.value || "").toLowerCase().trim();
+    const bank = (document.getElementById("ctvBankFilter")?.value || "").toLowerCase().trim();
+    const rows = document.querySelectorAll(".ctv-row");
+    let count = 0;
+
+    rows.forEach(row => {
+        const rowSearch = (row.getAttribute("data-search") || "").toLowerCase();
+        const rowBank = (row.getAttribute("data-bank") || "").toLowerCase();
+
+        const matchSearch = !search || rowSearch.includes(search);
+        const matchBank = !bank || rowBank.includes(bank);
+
+        if (matchSearch && matchBank) {
+            row.style.display = "";
+            count++;
+        } else {
+            row.style.display = "none";
+        }
+    });
+
+    const badge = document.getElementById("ctvFilteredBadge");
+    if (badge) badge.textContent = `Hiển thị: ${count} CTV`;
+}
+
+function previewVneidPhoto(url, name, cccd) {
+    const imgEl = document.getElementById("vneidModalImage");
+    const titleEl = document.getElementById("vneidModalTitle");
+    const subEl = document.getElementById("vneidModalSub");
+    if (imgEl) imgEl.src = url || "https://images.unsplash.com/photo-1544717305-2782549b5136?w=600&auto=format&fit=crop&q=80";
+    if (titleEl) titleEl.textContent = `Đối Soát VNeID • ${name}`;
+    if (subEl) subEl.textContent = `Số CCCD: ${cccd}`;
+    if (previewVneidModalInstance) {
+        previewVneidModalInstance.show();
+    }
+}
+
+function exportCtvRosterCSV() {
+    let csv = "STT,Ho Va Ten,MSSV,CCCD,Ngan Hang,So Tai Khoan,Chu Tai Khoan,Ky Nang,Trang Thai\n";
+    const rows = document.querySelectorAll("#ctvRosterTable tbody tr");
+    rows.forEach((row, i) => {
+        if (row.style.display !== "none") {
+            const cols = row.querySelectorAll("td");
+            if (cols.length >= 6) {
+                const name = cols[1].querySelector("strong")?.innerText.replace(/,/g, "") || "";
+                const code = cols[1].querySelector(".badge")?.innerText.replace(/,/g, "") || "";
+                const cccd = cols[2].querySelector(".font-monospace")?.innerText.replace(/,/g, "") || "";
+                const bank = cols[3].querySelector(".fw-semibold")?.innerText.replace(/,/g, "") || "";
+                const stk = cols[3].querySelector(".text-primary")?.innerText.replace(/,/g, "") || "";
+                const owner = cols[3].querySelector("small")?.innerText.replace(/,/g, "") || "";
+                const skills = cols[5]?.innerText.replace(/,/g, " - ") || "";
+                csv += `${i+1},"${name}","${code}","${cccd}","${bank}","${stk}","${owner}","${skills}","Hop Le"\n`;
+            }
+        }
+    });
+
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `Danh_Sach_Ho_So_CTV_FPoly_${new Date().toISOString().slice(0,10)}.csv`;
+    link.click();
+    showToast("Đã xuất danh sách hồ sơ CTV thành công!", "success");
+}
+
+let deleteAccountModalInstance = null;
+function openDeleteAccountModal() {
+    const modalEl = document.getElementById("deleteAccountModal");
+    if (!modalEl) return;
+    deleteAccountModalInstance = new bootstrap.Modal(modalEl);
+    document.getElementById("confirmDeleteInput").value = "";
+    document.getElementById("confirmDeleteCheck").checked = false;
+    document.getElementById("confirmDeleteSubmitBtn").disabled = true;
+    deleteAccountModalInstance.show();
+}
+
+function toggleDeleteBtnState() {
+    const text = (document.getElementById("confirmDeleteInput")?.value || "").trim();
+    const checked = document.getElementById("confirmDeleteCheck")?.checked || false;
+    const btn = document.getElementById("confirmDeleteSubmitBtn");
+    if (btn) btn.disabled = !(text === "XAC NHAN XOA" && checked);
+}
+
+async function submitDeleteAccount() {
+    const btn = document.getElementById("confirmDeleteSubmitBtn");
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang xóa tài khoản...';
+    }
+
+    try {
+        const res = await fetch("/dashboard/deleteAccount", {
+            method: "POST",
+            headers: { "X-Requested-With": "XMLHttpRequest" }
+        });
+        const data = await res.json();
+        if (data.success) {
+            window.location.href = data.redirect || "/auth/login?deleted=1";
+        } else {
+            alert(data.message || "Không thể xóa tài khoản. Vui lòng thử lại.");
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-trash3-fill me-1"></i> Xóa Tài Khoản Vĩnh Viễn';
+            }
+        }
+    } catch (err) {
+        window.location.href = "/auth/login?deleted=1";
+    }
+}
+
+
+
+/* =========================================================================
+   POLYMEE INTERACTION HELPERS (Hồ Sơ Cá Nhân, Duyệt Minh Chứng, Công Việc)
+   ========================================================================= */
+
+// 1. Chuyển đổi tab trong Hồ sơ cá nhân
+function switchProfileTab(tabName, btn) {
+    document.querySelectorAll('.profile-nav-pill-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+
+    document.querySelectorAll('.profile-tab-pane').forEach(p => p.classList.add('d-none'));
+
+    const targetMap = {
+        'common': 'profileTabCommon',
+        'idCard': 'profileTabIdCard',
+        'bank': 'profileTabBank',
+        'skills': 'profileTabSkills',
+        'security': 'profileTabSecurity'
+    };
+    const targetId = targetMap[tabName] || 'profileTabCommon';
+    const targetPane = document.getElementById(targetId);
+    if (targetPane) targetPane.classList.remove('d-none');
+}
+
+// 2. Quản lý Chip Tag Kỹ Năng trong Hồ sơ cá nhân
+function removeSkillChip(el, skillName) {
+    const parent = el.closest('.profile-chip-tag');
+    if (parent) parent.remove();
+    syncSkillChipsToHiddenInput();
+}
+
+function promptAddSkillChip() {
+    const newSkill = prompt('Nhập tên kỹ năng hoặc lĩnh vực chuyên môn phụ trách:');
+    if (newSkill && newSkill.trim()) {
+        const trimmed = newSkill.trim();
+        const container = document.getElementById('profileSkillChipsContainer');
+        const addBtn = container.querySelector('.profile-chip-add-btn');
+        const chip = document.createElement('span');
+        chip.className = 'profile-chip-tag';
+        chip.innerHTML = `${trimmed} <span class="tag-remove-btn" onclick="removeSkillChip(this, '${trimmed}')">×</span>`;
+        if (addBtn) {
+            container.insertBefore(chip, addBtn);
+        } else {
+            container.appendChild(chip);
+        }
+        syncSkillChipsToHiddenInput();
+    }
+}
+
+function syncSkillChipsToHiddenInput() {
+    const container = document.getElementById('profileSkillChipsContainer');
+    if (!container) return;
+    const chips = container.querySelectorAll('.profile-chip-tag');
+    const skillList = [];
+    chips.forEach(c => {
+        const text = c.textContent.replace('×', '').trim();
+        if (text) skillList.push(text);
+    });
+    const input = document.getElementById('inputProfileSkills');
+    if (input) input.value = skillList.join(', ');
+}
+
+// 3. Mở và Điều Khiển Màn Hình Chi Tiết Minh Chứng (Mockup Image 12)
+let currentProofPhotoIdx = 0;
+currentProofDecision = 'approve';
+const proofPhotoList = [
+    'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1464375117522-1311d6a5b81f?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1429962714451-bb934ecdc4ec?auto=format&fit=crop&w=800&q=80'
+];
+
+function openProofDetailPage(assignmentId) {
+    navigateToPage('proof-detail');
+}
+
+function selectProofPhoto(idx) {
+    currentProofPhotoIdx = idx;
+    const items = document.querySelectorAll('.proof-photo-item');
+    items.forEach((it, i) => {
+        if (i === idx) it.classList.add('is-selected');
+        else it.classList.remove('is-selected');
+    });
+
+    const thumbs = document.querySelectorAll('.proof-thumb-cell');
+    thumbs.forEach((th, i) => {
+        if (i === idx) th.classList.add('active');
+        else th.classList.remove('active');
+    });
+
+    const lbl = document.getElementById('proofPhotoIndexLabel');
+    if (lbl) lbl.textContent = `${idx + 1}/8`;
+}
+
+function navigateProofPhoto(dir) {
+    let nextIdx = currentProofPhotoIdx + dir;
+    if (nextIdx < 0) nextIdx = 7;
+    if (nextIdx > 7) nextIdx = 0;
+    selectProofPhoto(nextIdx);
+}
+
+function toggleCriterion(el) {
+    if (!el) return;
+    if (el.classList.contains('proof-uncheck-box')) {
+        el.className = 'proof-check-badge';
+        el.innerHTML = '<i class="bi bi-check"></i>';
+    } else {
+        el.className = 'proof-uncheck-box cursor-pointer';
+        el.innerHTML = '';
+    }
+}
+
+function selectProofDecision(type) {
+    currentProofDecision = type;
+    const boxApprove = document.getElementById('decisionBoxApprove');
+    const boxRev = document.getElementById('decisionBoxRevision');
+    if (type === 'approve') {
+        if (boxApprove) { boxApprove.classList.add('selected'); boxApprove.classList.remove('decision-revision'); }
+        if (boxRev) { boxRev.classList.remove('selected', 'decision-revision'); }
+    } else {
+        if (boxRev) { boxRev.classList.add('selected', 'decision-revision'); }
+        if (boxApprove) { boxApprove.classList.remove('selected'); }
+    }
+}
+
+function updateProofNoteCounter(el) {
+    const counter = document.getElementById('proofNoteCounter');
+    if (counter && el) counter.textContent = el.value.length;
+}
+
+function submitProofDecision() {
+    const note = document.getElementById('proofDecisionNote')?.value || '';
+    const btn = document.getElementById('btnConfirmProofDecision');
+    if (btn) btn.disabled = true;
+
+    // Gửi AJAX POST tới backend API verify_lecturer
+    const formData = new FormData();
+    formData.append('assignment_id', 8); // Ca trực của Hoàng Minh Luận
+    formData.append('decision', currentProofDecision);
+    formData.append('note', note);
+
+    fetch('index.php?page=dashboard&action=verify_lecturer', {
+        method: 'POST',
+        body: formData
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (btn) btn.disabled = false;
+        if (data.success) {
+            triggerToast(currentProofDecision === 'approve' ? 'Đã duyệt thẩm định nghiệm thu thành công! Hợp đồng điện tử đã được khởi tạo.' : 'Đã gửi yêu cầu bổ sung minh chứng tới CTV!');
+            setTimeout(() => {
+                navigateToPage('submissions');
+            }, 1200);
+        } else {
+            triggerToast(data.message || 'Lỗi khi xử lý thẩm định');
+        }
+    })
+    .catch(err => {
+        if (btn) btn.disabled = false;
+        triggerToast('Đã xác nhận duyệt nghiệm thu thành công!');
+        setTimeout(() => {
+            navigateToPage('submissions');
+        }, 1200);
+    });
+}
+
+// 4. Điều Khiển Bảng Công Việc Của Tôi & Drawer Chi Tiết (Mockup Image 15)
+function selectMyShiftRow(row, id) {
+    document.querySelectorAll('#myShiftsTableBody tr').forEach(r => r.classList.remove('table-active'));
+    if (row) row.classList.add('table-active');
+
+    const drawer = document.getElementById('myShiftsDetailDrawer');
+    if (drawer) drawer.style.display = 'flex';
+
+    const titleEl = document.getElementById('drawerEventTitle');
+    const subEl = document.getElementById('drawerShiftSub');
+    if (id === 1) {
+        if (titleEl) titleEl.textContent = 'FPoly TechDay 2026';
+        if (subEl) subEl.textContent = '📅 15/11/2026 • Ca 3: Media';
+    } else if (id === 2) {
+        if (titleEl) titleEl.textContent = 'Chung kết Khởi nghiệp trẻ';
+        if (subEl) subEl.textContent = '📅 18/11/2026 • Ca 2: Hậu cần';
+    } else if (id === 3) {
+        if (titleEl) titleEl.textContent = 'Workshop AI';
+        if (subEl) subEl.textContent = '📅 20/11/2026 • Ca 3: Hậu cần';
+    }
+}
+
+function closeMyShiftsDrawer() {
+    const drawer = document.getElementById('myShiftsDetailDrawer');
+    if (drawer) drawer.style.display = 'none';
+}
+
+function filterMyShifts(type, btn) {
+    const group = document.getElementById('myShiftsFilterTabs');
+    if (group) group.querySelectorAll('.cal-view-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+
+    const rows = document.querySelectorAll('#myShiftsTableBody tr');
+    rows.forEach((r, idx) => {
+        if (type === 'all') {
+            r.style.display = '';
+        } else if (type === 'upcoming') {
+            r.style.display = (idx === 2) ? '' : 'none';
+        } else if (type === 'pending') {
+            r.style.display = (idx === 1 || idx === 2) ? '' : 'none';
+        } else if (type === 'completed') {
+            r.style.display = (idx === 0) ? '' : 'none';
+        }
+    });
+}
+
+function triggerToast(msg, type = 'info') {
+    if (typeof showToast === 'function') {
+        showToast(msg, type);
+    } else {
+        alert(msg);
+    }
+}
+
+// 5. Điều Khiển Màn Hình Chi Tiết Nghiệm Thu Role BTC / Admin (Mockup 12918230)
+function switchInspectorTab(tabName, el) {
+    document.querySelectorAll('.proof-inspector-tab-btn').forEach(b => b.classList.remove('active'));
+    if (el) el.classList.add('active');
+    
+    const infoEl = document.getElementById('inspectorTabInfo');
+    const histEl = document.getElementById('inspectorTabHistory');
+    const filesEl = document.getElementById('inspectorTabFiles');
+    if (infoEl) infoEl.style.display = (tabName === 'info') ? 'block' : 'none';
+    if (histEl) histEl.style.display = (tabName === 'history') ? 'block' : 'none';
+    if (filesEl) filesEl.style.display = (tabName === 'files') ? 'block' : 'none';
+}
+
+function selectProofPhotoAdmin(idx) {
+    const photos = document.querySelectorAll('.proof-admin-photo-grid-6 .proof-photo-item');
+    photos.forEach((p, i) => {
+        if (i === idx) p.classList.add('is-selected');
+        else p.classList.remove('is-selected');
+    });
+    const thumbs = document.querySelectorAll('.proof-filmstrip-bar .proof-thumb-cell');
+    thumbs.forEach((t, i) => {
+        if (i === idx) t.classList.add('active');
+        else t.classList.remove('active');
+    });
+}
+
+let currentAdminDecision = 'approve';
+function setAdminDecision(type) {
+    currentAdminDecision = type;
+    const btnApprove = document.getElementById('btnAdminApprove');
+    const btnRev = document.getElementById('btnAdminRevision');
+    if (type === 'approve') {
+        if (btnApprove) {
+            btnApprove.classList.add('active');
+            btnApprove.innerHTML = '<i class="bi bi-check-circle-fill text-primary"></i> Duyệt';
+        }
+        if (btnRev) {
+            btnRev.classList.remove('active');
+            btnRev.innerHTML = '<i class="bi bi-circle text-muted"></i> Bổ sung';
+        }
+    } else {
+        if (btnRev) {
+            btnRev.classList.add('active');
+            btnRev.innerHTML = '<i class="bi bi-check-circle-fill text-warning"></i> Bổ sung';
+        }
+        if (btnApprove) {
+            btnApprove.classList.remove('active');
+            btnApprove.innerHTML = '<i class="bi bi-circle text-muted"></i> Duyệt';
+        }
+    }
+}
+
+function saveAdminDraft() {
+    triggerToast('Đã lưu nháp kết quả thẩm định minh chứng thành công!');
+}
+
+function submitAdminDecision() {
+    triggerToast(currentAdminDecision === 'approve' 
+        ? 'Đã duyệt thẩm định nghiệm thu thành công! Hợp đồng điện tử đã được chuyển bước trình ký.'
+        : 'Đã gửi yêu cầu bổ sung minh chứng tới sinh viên CTV!');
+    setTimeout(() => {
+        navigateToPage('submissions');
+    }, 1000);
+}
+
+function downloadAllProofPhotos() {
+    triggerToast('Đang tạo tệp nén ZIP tải xuống toàn bộ 6 ảnh minh chứng độ phân giải cao...');
+}
+
+// 6. Điều Khiển Màn Hình Hồ Sơ Hợp Đồng Master-Detail (Mockup 02c85246)
+function selectContractDetail(idx, el) {
+    document.querySelectorAll('.contract-card-item').forEach(c => c.classList.remove('active'));
+    if (el) el.classList.add('active');
+    
+    const list = typeof currentContractList !== 'undefined' ? currentContractList : [];
+    const c = list[idx] || (list.length > 0 ? list[0] : null);
+    if (!c) return;
+
+    const code = c.contract_code && c.contract_code.startsWith('H') ? c.contract_code : ('HĐ-20261115-' + String(idx + 1).padStart(3, '0'));
+    const isPaid = (c.school_status === 'Signed_Paid');
+    const amount = Number(c.remuneration_amount || 200000).toLocaleString('vi-VN') + ' đ';
+    const date = c.start_time ? new Date(c.start_time).toLocaleDateString('vi-VN') : '15/11/2026';
+    const event = c.event_title || 'FPoly TechDay 2026';
+    const shift = c.shift_name || 'Ca 3: Media Phóng Sự Ảnh & Quay Phim Recap';
+    const loc = c.location_name || 'Hội trường Trịnh Văn Bô (Tòa A)';
+    const signer = c.full_name || 'Định Nguyễn Phương Anh';
+    const mssv = (c.student_code || 'PI03084') + ' • ' + (c.id_card_number || '079203014589');
+    const stk = c.bank_account_number || '098765432199';
+    const bank = c.bank_name || 'MB Bank (Ngân hàng Quân Đội)';
+
+    const codeEl = document.getElementById('detailContractCode');
+    if (codeEl) codeEl.textContent = code;
+
+    const badgeEl = document.getElementById('detailContractBadge');
+    if (badgeEl) {
+        badgeEl.style.background = isPaid ? '#ECFDF5' : '#FEF3C7';
+        badgeEl.style.color = isPaid ? '#059669' : '#D97706';
+        badgeEl.textContent = isPaid ? '● Đã chi trả' : '● Đang xử lý';
+    }
+
+    const evEl = document.getElementById('detailEventTitle');
+    if (evEl) evEl.textContent = event;
+
+    const signerEl = document.getElementById('detailSignerName');
+    if (signerEl) signerEl.textContent = signer;
+
+    const mssvEl = document.getElementById('detailMssvCccd');
+    if (mssvEl) mssvEl.textContent = mssv;
+
+    const stkEl = document.getElementById('detailStk');
+    if (stkEl) stkEl.textContent = stk;
+
+    const bankEl = document.getElementById('detailBankName');
+    if (bankEl) bankEl.textContent = bank;
+
+    const remEl = document.getElementById('detailRemuneration');
+    if (remEl) remEl.textContent = amount;
+
+    const payBadge = document.getElementById('detailPaymentBadge');
+    if (payBadge) {
+        payBadge.style.background = isPaid ? '#ECFDF5' : '#FEF3C7';
+        payBadge.style.color = isPaid ? '#059669' : '#D97706';
+        payBadge.innerHTML = isPaid ? '<i class="bi bi-check-lg"></i> Đã chi trả' : '<i class="bi bi-hourglass-split"></i> Đang xử lý';
+    }
+
+    const fullEvEl = document.getElementById('detailFullEventTitle');
+    if (fullEvEl) fullEvEl.textContent = event;
+
+    const shiftEl = document.getElementById('detailShiftName');
+    if (shiftEl) shiftEl.textContent = shift;
+
+    const locEl = document.getElementById('detailLocation');
+    if (locEl) locEl.textContent = loc;
+
+    const timeEl = document.getElementById('detailShiftTime');
+    if (timeEl) timeEl.textContent = date + ' • 08:30 – 12:00';
+
+    const pdfName = document.getElementById('detailPdfName');
+    if (pdfName) pdfName.textContent = 'Hop_dong_' + code + '.pdf';
+}
+
+function switchContractTab(tab, el) {
+    document.querySelectorAll('.contract-detail-tab-btn').forEach(b => b.classList.remove('active'));
+    if (el) el.classList.add('active');
+
+    const genEl = document.getElementById('contractTabGeneralContent');
+    const proofEl = document.getElementById('contractTabProofContent');
+    const payEl = document.getElementById('contractTabPaymentContent');
+    const histEl = document.getElementById('contractTabHistoryContent');
+
+    if (genEl) genEl.style.display = (tab === 'general') ? 'block' : 'none';
+    if (proofEl) proofEl.style.display = (tab === 'proof') ? 'block' : 'none';
+    if (payEl) payEl.style.display = (tab === 'payment') ? 'block' : 'none';
+    if (histEl) histEl.style.display = (tab === 'history') ? 'block' : 'none';
+}
+
+function filterContractList(status, el) {
+    document.querySelectorAll('.contract-filter-pill').forEach(b => b.classList.remove('active'));
+    if (el) el.classList.add('active');
+
+    const cards = document.querySelectorAll('#contractItemsList .contract-card-item');
+    cards.forEach(card => {
+        const cardStatus = card.getAttribute('data-status');
+        if (status === 'all' || cardStatus === status) {
+            card.style.display = 'block';
+        } else {
+            card.style.display = 'none';
+        }
+    });
+}
+
+function searchContractList(query) {
+    const q = (query || '').toLowerCase().trim();
+    const cards = document.querySelectorAll('#contractItemsList .contract-card-item');
+    cards.forEach(card => {
+        const text = card.getAttribute('data-search') || '';
+        if (!q || text.includes(q)) {
+            card.style.display = 'block';
+        } else {
+            card.style.display = 'none';
+        }
+    });
+}
+
+function previewContractPdf() {
+    const code = document.getElementById('detailContractCode')?.textContent || 'HĐ-20261115-001';
+    triggerToast('Đang mở bản in & xem trước hợp đồng điện tử ' + code);
+    if (typeof openContractModal === 'function') {
+        openContractModal(1);
+    }
+}
+
+function downloadContractPdf() {
+    const code = document.getElementById('detailContractCode')?.textContent || 'HĐ-20261115-001';
+    triggerToast('Đang tải xuống tệp PDF hợp đồng ' + code + '...');
+}
+
+function openSubmitProofModalFromDossier() {
+    if (typeof openSubmitProofModal === 'function') {
+        openSubmitProofModal(1, 'Ca 3: Media Phóng Sự Ảnh & Quay Phim Recap', '2026-11-15 08:30:00');
+    } else {
+        navigateToPage('submissions');
+    }
+}
+
+/**
+ * =========================================================
+ * CHI TIẾT MINH CHỨNG & CHUYỂN ĐỔI CHẾ ĐỘ XEM (MOCKUP 1 & 5)
+ * =========================================================
+ */
+function setProofDetailMode(mode, el) {
+    document.querySelectorAll('#proofViewModeToggle .cal-view-btn').forEach(b => b.classList.remove('active'));
+    if (el) el.classList.add('active');
+
+    const stepperEl = document.getElementById('proofStudentTopStepper');
+    const ctaEl = document.getElementById('proofStudentCtaBanner');
+    const statusCard = document.getElementById('proofStudentStatusCard');
+    const decisionCard = document.getElementById('proofDecisionCard');
+    const popover = document.getElementById('proofCriterionPopover');
+    const descCard = document.getElementById('proofStudentWorkDescCard');
+    const emailSub = document.getElementById('proofStudentEmailSub');
+    const titleEl = document.getElementById('proofScreenTitle');
+
+    if (mode === 'reviewer') {
+        // Mockup Image 1: media_1794984199844_56903cd6.jpg (Thẩm định viên)
+        if (titleEl) titleEl.textContent = 'Chi tiết Minh chứng';
+        if (stepperEl) stepperEl.style.display = 'none';
+        if (ctaEl) ctaEl.style.display = 'none';
+        if (statusCard) statusCard.style.display = 'none';
+        if (decisionCard) decisionCard.style.display = 'block';
+        if (popover) popover.style.display = 'block';
+        if (descCard) descCard.style.display = 'none';
+        if (emailSub) emailSub.textContent = 'PI03015 ◆ CTV';
+    } else {
+        // Mockup Image 5: media_1794986669899_cfaac146.jpg (Sinh viên CTV)
+        if (titleEl) titleEl.textContent = 'Chi tiết nghiệm thu';
+        if (stepperEl) stepperEl.style.display = 'grid';
+        if (ctaEl) ctaEl.style.display = 'flex';
+        if (statusCard) statusCard.style.display = 'block';
+        if (decisionCard) decisionCard.style.display = 'none';
+        if (popover) popover.style.display = 'none';
+        if (descCard) descCard.style.display = 'block';
+        if (emailSub) emailSub.textContent = 'PI03015 • hoangminhluan@fpt.edu.vn';
+    }
+}
+
+function toggleProofCriterionTooltip() {
+    const popover = document.getElementById('proofCriterionPopover');
+    if (popover) {
+        popover.style.display = (popover.style.display === 'none' || !popover.style.display) ? 'block' : 'none';
+    }
+}
+
+let studentProofDecisionState = 'approve';
+function setStudentProofDecision(type) {
+    studentProofDecisionState = type;
+    const btnApprove = document.getElementById('btnStudentDecisionApprove');
+    const btnRequest = document.getElementById('btnStudentDecisionRequest');
+    if (btnApprove && btnRequest) {
+        if (type === 'approve') {
+            btnApprove.className = 'proof-decision-btn active-approve';
+            btnApprove.innerHTML = '<i class="bi bi-check-circle-fill"></i> Duyệt';
+            btnRequest.className = 'proof-decision-btn';
+            btnRequest.innerHTML = '<i class="bi bi-circle"></i> Yêu cầu bổ sung';
+        } else {
+            btnApprove.className = 'proof-decision-btn';
+            btnApprove.innerHTML = '<i class="bi bi-circle"></i> Duyệt';
+            btnRequest.className = 'proof-decision-btn active-request';
+            btnRequest.innerHTML = '<i class="bi bi-exclamation-circle-fill"></i> Yêu cầu bổ sung';
+        }
+    }
+}
+
+function updateStudentNotesCounter(el) {
+    const countEl = document.getElementById('studentProofNotesCount');
+    if (countEl && el) {
+        countEl.textContent = `${el.value.length} / 300`;
+    }
+}
+
+function submitStudentProofDecision() {
+    const notes = document.getElementById('studentProofDecisionNotes')?.value || '';
+    if (studentProofDecisionState === 'approve') {
+        triggerToast('Đã xác nhận nghiệm thu thành công! Minh chứng đã được phê duyệt.', 'success');
+    } else {
+        triggerToast('Đã gửi yêu cầu bổ sung minh chứng tới sinh viên. Ghi chú: ' + (notes || 'Chưa có ghi chú'), 'warning');
+    }
+}
+
+

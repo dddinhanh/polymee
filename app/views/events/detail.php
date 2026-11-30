@@ -10,18 +10,7 @@ $startTime = date('H:i', strtotime($event['start_time']));
 $endTime = date('H:i', strtotime($event['end_time']));
 ?>
 
-<!-- Breadcrumb -->
-<div class="bg-slate-100 border-b border-slate-200 py-3">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <nav class="flex items-center text-xs text-slate-500 gap-2">
-            <a href="/" class="hover:text-fpoly-primary transition">Trang chủ</a>
-            <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
-            <span class="hover:text-slate-700">Sự kiện</span>
-            <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
-            <span class="text-slate-900 font-semibold truncate max-w-md"><?= htmlspecialchars($event['title']) ?></span>
-        </nav>
-    </div>
-</div>
+
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -35,37 +24,37 @@ $endTime = date('H:i', strtotime($event['end_time']));
                     <?php if (!empty($event['banner_url']) && str_starts_with($event['banner_url'], 'http')): ?>
                         <img src="<?= htmlspecialchars($event['banner_url']) ?>" alt="<?= htmlspecialchars($event['title']) ?>" class="w-full h-full object-cover opacity-90">
                     <?php else: ?>
-                        <div class="w-full h-full flex flex-col items-center justify-center text-[#86868B] bg-gradient-to-tr from-[#F5F5F7] via-orange-50/50 to-[#F5F5F7] p-8 text-center">
-                            <i class="fa-solid fa-bullhorn text-5xl text-orange-500/60 mb-3"></i>
-                            <h2 class="text-xl font-bold text-white"><?= htmlspecialchars($event['title']) ?></h2>
-                            <p class="text-xs text-slate-400 mt-1">Sự kiện chính thức FPT Polytechnic</p>
+                        <div class="w-full h-full flex flex-col items-center justify-center text-[#86868B] bg-slate-50 p-8 text-center border-b border-slate-200">
+                            <i class="fa-solid fa-bullhorn text-4xl text-orange-600 mb-3"></i>
+                            <h2 class="text-xl font-bold text-slate-900"><?= htmlspecialchars($event['title']) ?></h2>
+                            <p class="text-xs text-slate-500 mt-1">Sự kiện chính thức FPT Polytechnic</p>
                         </div>
                     <?php endif; ?>
 
                     <div class="absolute top-4 left-4">
-                        <span class="px-3 py-1 rounded-lg text-xs font-bold bg-emerald-500 text-white shadow-md">
+                        <span class="px-3 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-xs">
                             <i class="fa-solid fa-circle-check mr-1"></i><?= htmlspecialchars($event['status'] ?? 'Published') ?>
                         </span>
                     </div>
 
-                    <div class="absolute bottom-4 left-4 right-4 bg-white/90 backdrop-blur-md rounded-xl p-4 border border-[#E5E5EA] text-[#1D1D1F] shadow-sm">
+                    <div class="absolute bottom-4 left-4 right-4 bg-white/95 backdrop-blur-md rounded-xl p-4 border border-slate-200 text-slate-900 shadow-xs">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                             <div class="flex items-center gap-2">
-                                <div class="w-7 h-7 rounded-lg bg-orange-500/20 text-orange-400 flex items-center justify-center">
+                                <div class="w-7 h-7 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center">
                                     <i class="fa-regular fa-calendar"></i>
                                 </div>
                                 <div>
-                                    <div class="text-[10px] text-slate-400 uppercase font-semibold">Ngày diễn ra</div>
-                                    <div class="font-bold text-white"><?= $startDate ?> (<?= $startTime ?> - <?= $endTime ?>)</div>
+                                    <div class="text-[10px] text-slate-500 font-semibold">Ngày diễn ra</div>
+                                    <div class="font-bold text-slate-900"><?= $startDate ?> (<?= $startTime ?> - <?= $endTime ?>)</div>
                                 </div>
                             </div>
                             <div class="flex items-center gap-2">
-                                <div class="w-7 h-7 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center">
+                                <div class="w-7 h-7 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center">
                                     <i class="fa-solid fa-location-dot"></i>
                                 </div>
                                 <div>
-                                    <div class="text-[10px] text-slate-400 uppercase font-semibold">Địa điểm / Hội trường</div>
-                                    <div class="font-bold text-white truncate"><?= htmlspecialchars($event['location_name'] ?? 'Chưa xác định') ?></div>
+                                    <div class="text-[10px] text-slate-500 font-semibold">Địa điểm / Hội trường</div>
+                                    <div class="font-bold text-slate-900 truncate"><?= htmlspecialchars($event['location_name'] ?? 'Chưa xác định') ?></div>
                                 </div>
                             </div>
                         </div>
@@ -126,11 +115,11 @@ $endTime = date('H:i', strtotime($event['end_time']));
                         $shiftEnd = date('H:i - d/m/Y', strtotime($shift['end_time']));
                         $targetQty = (int)$shift['target_qty'];
                         $approvedQty = (int)$shift['approved_qty'];
-                        $isRegistered = (bool)$shift['is_registered'];
+                        $isRegistered = (bool)($shift['is_registered'] ?? false);
                         $isFull = ($approvedQty >= $targetQty);
                         $remaining = max(0, $targetQty - $approvedQty);
                         ?>
-                        <div id="shiftCard-<?= $shift['id'] ?>" class="p-5 rounded-xl border <?= $isRegistered ? 'border-emerald-300 bg-emerald-50/30' : ($isFull ? 'border-slate-200 bg-slate-50/50' : 'border-slate-200 bg-white hover:border-orange-400') ?> transition-all shadow-sm">
+                        <div id="shiftCard-<?= $shift['id'] ?>" class="p-5 rounded-xl border <?= $isRegistered ? 'border-emerald-300 bg-emerald-50/30' : ($isFull ? 'border-slate-200 bg-slate-50/50' : 'border-slate-200 bg-white hover:border-slate-300') ?> transition-colors shadow-xs">
                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                                 
                                 <!-- Shift Info -->
@@ -192,7 +181,7 @@ $endTime = date('H:i', strtotime($event['end_time']));
                                             Hết Chỗ
                                         </button>
                                     <?php else: ?>
-                                        <button type="button" onclick="registerShift(<?= $shift['id'] ?>, '<?= htmlspecialchars(addslashes($shift['name'])) ?>')" id="btnRegister-<?= $shift['id'] ?>" class="px-5 py-2.5 rounded-xl bg-fpoly-primary hover:bg-fpoly-hover text-white text-xs font-bold shadow-md shadow-orange-500/20 transition-all hover:scale-105 flex items-center gap-1.5">
+                                        <button type="button" onclick="registerShift(<?= $shift['id'] ?>, '<?= htmlspecialchars(addslashes($shift['name'])) ?>')" id="btnRegister-<?= $shift['id'] ?>" class="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5">
                                             <i class="fa-solid fa-user-plus"></i>
                                             <span>Đăng Ký Ca</span>
                                         </button>
@@ -214,7 +203,7 @@ $endTime = date('H:i', strtotime($event['end_time']));
             <!-- Student Profile Card in Current Session -->
             <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
                 <div class="flex items-center gap-3">
-                    <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-fpoly-primary to-orange-400 text-white flex items-center justify-center font-bold text-lg shadow-md shadow-orange-500/20">
+                    <div class="w-12 h-12 rounded-xl bg-orange-600 text-white flex items-center justify-center font-bold text-lg">
                         <?= mb_substr($currentUser['full_name'] ?? 'S', 0, 1) ?>
                     </div>
                     <div>
@@ -234,32 +223,32 @@ $endTime = date('H:i', strtotime($event['end_time']));
             </div>
 
             <!-- Algorithm Information Card -->
-            <div class="bg-white border border-[#E5E5EA] text-[#1D1D1F] rounded-2xl p-5 space-y-3 shadow-xs">
-                <div class="flex items-center gap-2 text-orange-400 font-bold text-xs uppercase tracking-wide">
+            <div class="bg-white border border-slate-200 text-slate-900 rounded-2xl p-5 space-y-3 shadow-xs">
+                <div class="flex items-center gap-2 text-orange-600 font-semibold text-xs">
                     <i class="fa-solid fa-shield-halved"></i>
-                    <span>Bảo Vệ Xung Đột Thời Gian Thực</span>
+                    <span>Bảo vệ xung đột thời gian thực</span>
                 </div>
-                <h4 class="text-sm font-bold text-white">Thuật toán Interval Collision</h4>
-                <p class="text-xs text-slate-300 leading-relaxed">
+                <h4 class="text-sm font-bold text-slate-900">Thuật toán Interval Collision</h4>
+                <p class="text-xs text-slate-600 leading-relaxed">
                     Hệ thống tự động kiểm tra giao thoa thời gian trước khi xác nhận ghi nhận ca trực:
                 </p>
-                <div class="p-2.5 rounded-lg bg-black/40 font-mono text-[11px] text-emerald-400 border border-white/10">
+                <div class="p-2.5 rounded-lg bg-slate-100 font-mono text-[11px] text-slate-800 border border-slate-200">
                     Start_New &lt; End_Existing AND<br>
                     End_New &gt; Start_Existing
                 </div>
-                <p class="text-[11px] text-slate-400">
+                <p class="text-[11px] text-slate-500">
                     Ngăn chặn hoàn toàn tình trạng một sinh viên nhận 2 ca trùng giờ hoặc phân công trùng địa điểm hội trường.
                 </p>
             </div>
 
             <!-- Need Help AI Banner -->
-            <div class="bg-orange-50 border border-orange-200 rounded-2xl p-5 text-center space-y-3">
-                <div class="w-10 h-10 rounded-full bg-orange-500 text-white flex items-center justify-center mx-auto text-base shadow-md shadow-orange-500/20">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 text-center space-y-3">
+                <div class="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center mx-auto text-base">
+                    <i class="fa-regular fa-comment-dots"></i>
                 </div>
                 <h4 class="text-sm font-bold text-slate-900">Bạn Cần Trợ Giúp Phân Ca?</h4>
                 <p class="text-xs text-slate-600">Trợ lý AI PolyMee luôn sẵn sàng giải đáp thắc mắc và kiểm tra lịch rảnh cho bạn.</p>
-                <button type="button" onclick="toggleAiWidget()" class="px-4 py-2 rounded-xl bg-[#1D1D1F] text-white text-xs font-bold hover:bg-black transition shadow-sm">
+                <button type="button" onclick="toggleAiWidget()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors">
                     Mở Trợ Lý AI
                 </button>
             </div>
@@ -271,7 +260,7 @@ $endTime = date('H:i', strtotime($event['end_time']));
 
 <!-- Modal Thông Báo Xung Đột Lịch Trực (Interval Collision Alert) -->
 <div id="conflictModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-black/30 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-rose-100 animate-in fade-in zoom-in-95 duration-200">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-lg border border-slate-200">
         
         <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-xl mx-auto mb-4">
             <i class="fa-solid fa-triangle-exclamation"></i>
@@ -281,7 +270,7 @@ $endTime = date('H:i', strtotime($event['end_time']));
             Phát Hiện Xung Đột Lịch Trực!
         </h3>
         
-        <p class="text-xs text-rose-600 font-semibold text-center uppercase tracking-wide mb-4">
+        <p class="text-xs text-rose-600 font-semibold text-center mb-4">
             Khoảng thời gian bị giao thoa (Collision Detected)
         </p>
 

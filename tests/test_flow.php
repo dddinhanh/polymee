@@ -20,7 +20,6 @@ require_once APP_ROOT . '/app/models/UserModel.php';
 require_once APP_ROOT . '/app/models/EventModel.php';
 require_once APP_ROOT . '/app/models/ShiftModel.php';
 require_once APP_ROOT . '/app/models/DriveSubmissionModel.php';
-require_once APP_ROOT . '/app/helpers/DynamicQrHelper.php';
 require_once APP_ROOT . '/app/helpers/SessionHelper.php';
 require_once APP_ROOT . '/app/services/CollisionService.php';
 

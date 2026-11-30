@@ -164,9 +164,9 @@
 
     .feature-pill:hover {
         background: #FFFFFF;
-        transform: translateY(-2px);
-        border-color: rgba(234, 88, 12, 0.3);
-        box-shadow: 0 4px 12px rgba(234, 88, 12, 0.08);
+        transform: translateY(-1px);
+        border-color: rgba(0, 0, 0, 0.14);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
     }
 
     .feature-icon-box {
@@ -204,9 +204,9 @@
 
     .demo-account-pill:hover {
         background: #FFFFFF;
-        border-color: var(--ux-accent);
+        border-color: rgba(0, 0, 0, 0.18);
         color: var(--ux-ink) !important;
-        box-shadow: 0 2px 8px rgba(234, 88, 12, 0.12);
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
     }
 
     .demo-account-pill:hover .fw-bold {
@@ -465,8 +465,8 @@
                 <!-- 1-Click Demo Accounts (Dành cho Giảng viên / Hội đồng chấm thi) -->
                 <div>
                     <div class="d-flex align-items-center justify-content-between mb-2">
-                        <span class="text-uppercase fw-bold" style="font-size: 10px; letter-spacing: 0.05em; color: var(--ux-ink-3);">
-                            <i class="bi bi-stars text-warning me-1"></i> Chấm Điểm 1 Chạm (5 Demo Roles Chuẩn BA):
+                        <span class="fw-semibold" style="font-size: 11px; color: var(--ux-ink-3);">
+                            Tài khoản trải nghiệm nhanh (5 vai trò)
                         </span>
                         <span class="badge num-tabular" style="font-size: 9.5px; background: rgba(245, 158, 11, 0.12); color: #F59E0B; border: 1px solid rgba(245, 158, 11, 0.25);">Auto Login</span>
                     </div>
