@@ -4469,17 +4469,17 @@ function renderAiMarkdown(rawText) {
         }
 
         // 1. Bold (**text**)
-        let formatted = trimmed.replace(/\*\*([^*]+)\*\*/g, '<strong style="color: #0F172A; font-weight: 700;">$1</strong>');
+        let formatted = trimmed.replace(/\*\*([^*]+)\*\*/g, '<strong style="color: #0F172A; font-weight: 700; display: inline;">$1</strong>');
         // 2. Italic (*text*)
         formatted = formatted.replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '<em style="color: #475569;">$1</em>');
         // 3. Arrow (-> hoặc -->)
-        formatted = formatted.replace(/(?:-->|->)/g, '<span style="color: #0284C7; font-weight: 800; margin: 0 4px;">→</span>');
+        formatted = formatted.replace(/(?:-->|->)/g, '<span style="color: #0284C7; font-weight: 800; margin: 0 4px; display: inline;">→</span>');
 
         // A. Tiêu đề mục (bắt đầu bằng emoji như 🌟, 💳, 🎯, 📊, ⚡ hoặc kết thúc bằng dấu hai chấm)
         if (/^[🌟💳⚡🎯📋🔍✨🔔📊].*[:：]$/.test(trimmed) || (trimmed.startsWith('**') && trimmed.endsWith(':**') && trimmed.length < 80)) {
             if (inList) { out.push('</div>'); inList = false; }
             out.push(`
-                <div class="fw-bold d-flex align-items-center gap-2 mt-1 mb-3 text-dark" style="font-size: 14.5px; letter-spacing: -0.01em;">
+                <div class="fw-bold mt-1 mb-2.5 text-dark" style="font-size: 14.5px; letter-spacing: -0.01em; line-height: 1.5;">
                     ${formatted}
                 </div>
             `);

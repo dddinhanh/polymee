@@ -55,9 +55,17 @@ declare(strict_types=1);
                 <h4 class="text-slate-900 text-xs font-semibold mb-3">Thông tin học phần</h4>
                 <ul class="space-y-1.5 text-xs text-slate-400">
                     <li><strong>Môn học:</strong> WEB212 - Phát triển dự án website với AI</li>
-                    <li><strong>Giai đoạn:</strong> Assignment Giai đoạn 1 (Buổi 1–6)</li>
+                    <li><strong>Đánh giá GĐ2:</strong> <span class="text-emerald-600 font-semibold">9.0 – 9.5 (Dẫn đầu lớp)</span></li>
                     <li><strong>Cơ sở:</strong> <?= FPOLY_CAMPUS ?></li>
                     <li><strong>Giảng viên:</strong> Thầy Phan Hoàng Khải</li>
+                    <li class="pt-1">
+                        <span class="text-slate-500">Báo cáo chính thức:</span>
+                        <div class="flex gap-2 mt-1">
+                            <a href="/docs/baocaov2.pdf" target="_blank" class="text-orange-600 hover:underline font-medium"><i class="fa-solid fa-file-pdf me-1"></i>Bản PDF</a>
+                            <span class="text-slate-300">|</span>
+                            <a href="/docs/baocaov2.docx" download class="text-blue-600 hover:underline font-medium"><i class="fa-solid fa-file-word me-1"></i>Bản Word</a>
+                        </div>
+                    </li>
                 </ul>
             </div>
 

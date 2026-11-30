@@ -10,38 +10,23 @@ class SessionHelper
 {
     /**
      * Lấy thông tin người dùng hiện tại đang đăng nhập
-     * Nếu chưa đăng nhập, tự động giả lập tài khoản Sinh viên mẫu để tiện demo
+     * Nếu chưa đăng nhập, trả về tài khoản Khách Vãng Lai (Guest)
      */
     public static function getCurrentUser(): array
     {
-        if (isset($_SESSION['user']) && is_array($_SESSION['user'])) {
+        if (isset($_SESSION['user']) && is_array($_SESSION['user']) && empty($_SESSION['is_logged_out'])) {
             return $_SESSION['user'];
         }
 
-        if (!empty($_SESSION['is_logged_out'])) {
-            return [
-                'id' => 0,
-                'student_code' => 'GUEST',
-                'full_name' => 'Khách Vãng Lai',
-                'email' => '',
-                'role_id' => 0,
-                'role_name' => 'Guest',
-                'skills' => ''
-            ];
-        }
-
-        // Mặc định nạp Sinh viên demo (Đinh Nguyễn Phương Anh - PI03084)
-        $defaultUser = [
-            'id' => 3,
-            'student_code' => 'PI03084',
-            'full_name' => 'Đinh Nguyễn Phương Anh',
-            'email' => 'phuonganh.pi03084@fpt.edu.vn',
-            'role_id' => 4,
-            'role_name' => 'Student',
-            'skills' => 'Media, Chụp ảnh, Quay phim'
+        return [
+            'id' => 0,
+            'student_code' => 'GUEST',
+            'full_name' => 'Khách Vãng Lai',
+            'email' => '',
+            'role_id' => 0,
+            'role_name' => 'Guest',
+            'skills' => ''
         ];
-        $_SESSION['user'] = $defaultUser;
-        return $defaultUser;
     }
 
     public static function setCurrentUser(array $user): void

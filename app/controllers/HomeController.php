@@ -19,12 +19,15 @@ class HomeController extends BaseController
     }
 
     /**
-     * Trang chủ hiển thị danh sách sự kiện hoặc dẫn thẳng vào Dashboard Bảng Lịch
+     * Trang chủ chuyển hướng thông minh theo trạng thái phiên đăng nhập
      */
     public function index(): void
     {
-        // Điều hướng thẳng vào Dashboard Bảng Lịch chuyên biệt mới theo yêu cầu
-        $this->redirect(URL_ROOT . '/dashboard');
+        if (SessionHelper::isLoggedIn()) {
+            $this->redirect(URL_ROOT . '/dashboard');
+        } else {
+            $this->redirect(URL_ROOT . '/auth/login');
+        }
     }
 
     /**
