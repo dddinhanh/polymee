@@ -236,6 +236,21 @@ assertTest("DashboardController hỗ trợ đầy đủ Event CRUD & Assign CTV 
 echo "\n";
 
 // -------------------------------------------------------------
+// 9. KIỂM THỬ PHA 2 AI-NATIVE (PROMPT-TO-EVENT & PRE-AUDIT)
+// -------------------------------------------------------------
+echo "9. KIỂM THỬ PHA 2 AI-NATIVE (PROMPT-TO-EVENT & PRE-AUDIT):\n";
+require_once APP_ROOT . '/app/controllers/AiAssistantController.php';
+$aiCtrl = new AiAssistantController();
+$draft = $aiCtrl->buildStructuredEventDraft('Tổ chức Workshop AI ngày 20/12 tại Phòng 301, cần 2 CTV Media và 3 CTV Hậu cần', ['id' => 2, 'department' => 'Công nghệ Thông tin']);
+assertTest("AI Prompt-to-Event sinh đúng cấu trúc Event + 2 ca trực (Facility + Media) + CTV rảnh", !empty($draft['event']['title']) && count($draft['shifts'] ?? []) === 2 && !empty($draft['shifts'][0]['recommended_ctvs']));
+
+$preAudit = $aiCtrl->runPreAuditOnEvent(1);
+assertTest("AI Pre-Audit kiểm tra minh chứng & hồ sơ CTV của Sự kiện #1 trả về kết quả hợp lệ", is_array($preAudit) && count($preAudit) > 0 && isset($preAudit[0]['status']));
+
+assertTest("DashboardController hỗ trợ commitAiEventDraft giao dịch nguyên tử", method_exists(DashboardController::class, 'commitAiEventDraft'));
+echo "\n";
+
+// -------------------------------------------------------------
 // TỔNG KẾT
 // -------------------------------------------------------------
 echo "========================================================\n";

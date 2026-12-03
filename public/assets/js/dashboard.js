@@ -6020,5 +6020,139 @@ async function summarizeCurrentEventWithAi() {
     }
 }
 
+/* =========================================================================
+   PHA 2 AI-NATIVE: PROMPT-TO-EVENT BUILDER & PRE-AUDIT
+   ========================================================================= */
+let pendingAiEventDraft = null;
+
+async function generateAiEventDraft() {
+    const prompt = (document.getElementById('aiEventPromptInput')?.value || '').trim();
+    const box = document.getElementById('aiEventDraftPreviewBox');
+    if (!prompt) {
+        showToast('Vui lòng nhập mô tả sự kiện trước khi gọi AI.', 'warning');
+        return;
+    }
+    if (!box) return;
+    box.classList.remove('d-none');
+    box.innerHTML = '<div class="text-muted" style="font-size:12.5px;">AI đang phân tích lịch phòng trống, phân rã ca trực và lọc CTV rảnh...</div>';
+
+    try {
+        const res = await fetch('/aiAssistant/draftEventFromPrompt', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            body: JSON.stringify({
+                prompt: prompt,
+                csrf_token: window.POLYMEE_WORKSPACE_DATA?.csrfToken || ''
+            })
+        });
+        const data = await res.json();
+        if (!data.success || !data.draft) {
+            box.innerHTML = `<div class="text-danger" style="font-size:12.5px;">${escapeHtmlSafe(data.message || 'Không thể dựng bản nháp.')}</div>`;
+            return;
+        }
+        pendingAiEventDraft = data.draft;
+        renderAiEventDraftPreview(pendingAiEventDraft);
+    } catch (e) {
+        box.innerHTML = '<div class="text-danger" style="font-size:12.5px;">Lỗi kết nối khi gọi AI dựng nháp.</div>';
+    }
+}
+
+function renderAiEventDraftPreview(draft) {
+    const box = document.getElementById('aiEventDraftPreviewBox');
+    if (!box || !draft) return;
+    const ev = draft.event || {};
+    const conflict = draft.location_conflict || {};
+    const shiftsHtml = (draft.shifts || []).map((sh, sIdx) => {
+        const ctvCheckboxes = (sh.recommended_ctvs || []).map(c => `
+            <label class="d-inline-flex align-items-center gap-1 px-2 py-0.5 rounded-pill border bg-white me-1 mb-1" style="font-size:11.5px; cursor:pointer;">
+                <input type="checkbox" class="form-check-input m-0 ai-draft-ctv-chk" data-shift-idx="${sIdx}" value="${c.id}" checked>
+                <span>${escapeHtmlSafe(c.full_name)} (${escapeHtmlSafe(c.student_code)})</span>
+            </label>
+        `).join('') || '<span class="text-muted" style="font-size:11.5px;">Chưa có CTV rảnh tự động — có thể gán sau</span>';
+
+        return `
+            <div class="p-2 rounded-2 border bg-white mb-1.5" style="font-size:12px;">
+                <div class="fw-bold text-dark">${escapeHtmlSafe(sh.name)} <span class="fw-normal text-muted">(${sh.target_qty} CTV • ${Number(sh.remuneration_amount).toLocaleString('vi-VN')}đ)</span></div>
+                <div class="mt-1">${ctvCheckboxes}</div>
+            </div>
+        `;
+    }).join('');
+
+    box.innerHTML = `
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+            <div>
+                <div class="fw-bold text-dark" style="font-size:13px;">Bản nháp AI đề xuất (Human-in-the-loop): ${escapeHtmlSafe(ev.title)}</div>
+                <div class="text-muted" style="font-size:12px;">${escapeHtmlSafe(ev.start_time)} → ${escapeHtmlSafe(ev.end_time)} • ${escapeHtmlSafe(ev.location_name)}</div>
+                <div class="mt-1" style="font-size:11.5px; color: ${conflict.has_conflict ? '#DC2626' : '#059669'};">
+                    ${conflict.has_conflict ? '⚠ ' : '✓ '}${escapeHtmlSafe(conflict.message || '')}
+                </div>
+            </div>
+            <button type="button" class="btn btn-dark btn-sm rounded-pill px-3" onclick="commitAiEventDraftToServer()">
+                <i class="bi bi-check2-circle me-1"></i> Xác nhận tạo sự kiện &amp; ca trực
+            </button>
+        </div>
+        <div>${shiftsHtml}</div>
+    `;
+}
+
+async function commitAiEventDraftToServer() {
+    if (!pendingAiEventDraft) return;
+    const payload = JSON.parse(JSON.stringify(pendingAiEventDraft));
+    (payload.shifts || []).forEach((sh, sIdx) => {
+        const checked = Array.from(document.querySelectorAll(`.ai-draft-ctv-chk[data-shift-idx="${sIdx}"]:checked`)).map(el => Number(el.value));
+        sh.ctv_ids = checked;
+    });
+
+    try {
+        const res = await fetch('/dashboard/commitAiEventDraft', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            body: JSON.stringify({
+                ...payload,
+                csrf_token: window.POLYMEE_WORKSPACE_DATA?.csrfToken || ''
+            })
+        });
+        const data = await res.json();
+        showToast(data.message || 'Đã lưu sự kiện AI.', data.success ? 'success' : 'danger');
+        if (data.success) {
+            setTimeout(() => window.location.reload(), 700);
+        }
+    } catch (e) {
+        showToast('Lỗi kết nối khi lưu bản nháp AI.', 'danger');
+    }
+}
+
+async function runAiPreAuditInWorkspace() {
+    const box = document.getElementById('wsPreAuditBox');
+    if (!box || !activeWorkspaceEventId) return;
+    box.classList.remove('d-none');
+    box.innerHTML = 'AI đang tiền kiểm tra toàn bộ minh chứng và hồ sơ thanh toán...';
+    try {
+        const res = await fetch('/aiAssistant/preAuditEventProofs', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            body: JSON.stringify({
+                event_id: activeWorkspaceEventId,
+                csrf_token: window.POLYMEE_WORKSPACE_DATA?.csrfToken || ''
+            })
+        });
+        const data = await res.json();
+        const items = data.items || [];
+        if (items.length === 0) {
+            box.innerHTML = '<span class="text-muted">Chưa có phân công nào trong sự kiện để tiền kiểm tra.</span>';
+            return;
+        }
+        box.innerHTML = `<div class="fw-bold text-dark mb-1.5">✨ Kết quả AI Pre-Audit (${items.length} phân công):</div>` + items.map(it => `
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-1 border-top">
+                <div><strong>${escapeHtmlSafe(it.full_name)}</strong> (${escapeHtmlSafe(it.student_code)}) • ${escapeHtmlSafe(it.shift_name)}</div>
+                <span class="badge ${it.status === 'PASS' ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-dark'}">${escapeHtmlSafe((it.flags || []).join(' • '))}</span>
+            </div>
+        `).join('');
+    } catch (e) {
+        box.innerHTML = '<span class="text-danger">Lỗi kết nối AI Pre-Audit.</span>';
+    }
+}
+
+
 
 

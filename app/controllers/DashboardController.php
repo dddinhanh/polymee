@@ -1759,4 +1759,140 @@ class DashboardController extends BaseController
         }
         $this->json($res, !empty($res['success']) ? 200 : 400);
     }
+
+    /**
+     * PHA 2 (AI-NATIVE): Xác nhận & Ghi bản nháp Sự kiện + Ca trực + CTV vào CSDL (Human-in-the-loop)
+     * POST /dashboard/commitAiEventDraft
+     */
+    public function commitAiEventDraft(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Phương thức không hợp lệ'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canCreateEvent'])) {
+            $this->json(['success' => false, 'message' => 'Bạn không có quyền xác nhận tạo sự kiện.'], 403);
+            return;
+        }
+
+        $input = json_decode(file_get_contents('php://input'), true);
+        $evData = $input['event'] ?? [];
+        $shiftsData = $input['shifts'] ?? [];
+
+        $title = trim((string)($evData['title'] ?? ''));
+        $description = trim((string)($evData['description'] ?? ''));
+        $locationId = (int)($evData['location_id'] ?? 1);
+        $department = trim((string)($evData['department'] ?? ($this->currentUser['department'] ?? 'Công nghệ Thông tin')));
+        $startTime = str_replace('T', ' ', trim((string)($evData['start_time'] ?? '')));
+        $endTime = str_replace('T', ' ', trim((string)($evData['end_time'] ?? '')));
+
+        if ($title === '' || $startTime === '' || $endTime === '') {
+            $this->json(['success' => false, 'message' => 'Thiếu tiêu đề hoặc thời gian sự kiện trong bản nháp AI.'], 422);
+            return;
+        }
+        if (strtotime($endTime) <= strtotime($startTime)) {
+            $this->json(['success' => false, 'message' => 'Thời gian kết thúc phải sau thời gian bắt đầu.'], 422);
+            return;
+        }
+
+        $db = Database::getInstance()->getConnection();
+
+        $stmtConflict = $db->prepare("SELECT id, title FROM events WHERE location_id = :loc AND status != 'Cancelled' AND start_time < :et AND end_time > :st LIMIT 1");
+        $stmtConflict->execute([':loc' => $locationId, ':st' => $startTime, ':et' => $endTime]);
+        if ($conflict = $stmtConflict->fetch(PDO::FETCH_ASSOC)) {
+            $this->json(['success' => false, 'message' => "Phòng đã chọn bị trùng lịch với [{$conflict['title']}]. Vui lòng chọn phòng/giờ khác."], 409);
+            return;
+        }
+
+        try {
+            $db->beginTransaction();
+
+            $creatorId = (int)($this->currentUser['id'] ?? 1);
+            $stmtEv = $db->prepare("INSERT INTO events (title, description, location_id, start_time, end_time, status, created_by, department, created_at) VALUES (:t, :d, :l, :st, :et, 'Published', :c, :dept, datetime('now', 'localtime'))");
+            $stmtEv->execute([
+                ':t' => $title,
+                ':d' => $description,
+                ':l' => $locationId,
+                ':st' => $startTime,
+                ':et' => $endTime,
+                ':c' => $creatorId,
+                ':dept' => $department
+            ]);
+            $newEventId = (int)$db->lastInsertId();
+
+            $stmtShift = $db->prepare("INSERT INTO shifts (event_id, name, start_time, end_time, target_qty, approved_qty, skill_required, points, remuneration_amount, shift_type) VALUES (:eid, :name, :st, :et, :qty, :app, :skill, :pts, :pay, :stype)");
+            $stmtAssign = $db->prepare("INSERT INTO shift_assignments (shift_id, user_id, status, assigned_at, ctv_type) VALUES (:sid, :uid, 'Approved', datetime('now', 'localtime'), :ctype)");
+            $collisionService = new CollisionService();
+
+            $createdShifts = 0;
+            $assignedCount = 0;
+
+            foreach ($shiftsData as $sh) {
+                $shName = trim((string)($sh['name'] ?? ''));
+                if ($shName === '') continue;
+                $shStart = str_replace('T', ' ', trim((string)($sh['start_time'] ?? $startTime)));
+                $shEnd = str_replace('T', ' ', trim((string)($sh['end_time'] ?? $endTime)));
+                $shQty = max(1, (int)($sh['target_qty'] ?? 3));
+                $shPay = max(0, (int)($sh['remuneration_amount'] ?? 150000));
+                $shPts = max(5, (int)($sh['points'] ?? 15));
+                $shType = ($sh['shift_type'] ?? 'FACILITY') === 'MEDIA' ? 'MEDIA' : 'FACILITY';
+                $shSkill = trim((string)($sh['skill_required'] ?? 'Chung'));
+
+                $ctvIds = array_values(array_unique(array_map('intval', $sh['ctv_ids'] ?? [])));
+                $validCtvIds = [];
+                foreach ($ctvIds as $uid) {
+                    if ($uid <= 0) continue;
+                    $stmtU = $db->prepare("SELECT u.*, r.name as role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.id = :uid LIMIT 1");
+                    $stmtU->execute([':uid' => $uid]);
+                    $uRow = $stmtU->fetch(PDO::FETCH_ASSOC);
+                    if (!$uRow) continue;
+                    $gate = RolePermissionHelper::evaluateProfileCompleteness($uRow);
+                    if (!empty($gate['gateBlocksShift'])) continue;
+                    $col = $collisionService->checkStudentShiftConflict($uid, $shStart, $shEnd);
+                    if (!empty($col['has_conflict'])) continue;
+                    $validCtvIds[] = $uid;
+                }
+
+                $stmtShift->execute([
+                    ':eid' => $newEventId,
+                    ':name' => $shName,
+                    ':st' => $shStart,
+                    ':et' => $shEnd,
+                    ':qty' => $shQty,
+                    ':app' => count($validCtvIds),
+                    ':skill' => $shSkill,
+                    ':pts' => $shPts,
+                    ':pay' => $shPay,
+                    ':stype' => $shType
+                ]);
+                $newShiftId = (int)$db->lastInsertId();
+                $createdShifts++;
+
+                foreach ($validCtvIds as $uid) {
+                    $stmtAssign->execute([':sid' => $newShiftId, ':uid' => $uid, ':ctype' => $shType]);
+                    $assignedCount++;
+                }
+            }
+
+            $db->commit();
+            $this->logActivity('AI_EVENT_COMMIT', 'EVENT', $newEventId, "Xác nhận tạo sự kiện AI-Native [{$title}] kèm {$createdShifts} ca trực và {$assignedCount} CTV.");
+
+            $this->json([
+                'success' => true,
+                'event_id' => $newEventId,
+                'created_shifts' => $createdShifts,
+                'assigned_ctvs' => $assignedCount,
+                'message' => "Đã tạo sự kiện [{$title}] với {$createdShifts} ca trực và {$assignedCount} CTV được phân công!"
+            ]);
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            $this->json(['success' => false, 'message' => 'Lỗi lưu bản nháp sự kiện AI: ' . $e->getMessage()], 500);
+        }
+    }
 }
