@@ -135,19 +135,45 @@ class DashboardController extends BaseController
         // 5. Lấy danh sách Ghi chú / Lịch hẹn toàn trường (Calendar Notes & Memos theo BA Baseline)
         $calendarNotes = $db->query("SELECT * FROM calendar_notes ORDER BY date ASC")->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
-        // 6. Lấy thông tin tài khoản CTV hiện tại (loại bỏ password_hash)
+        // 6. Lấy thông tin tài khoản hiện tại (loại bỏ password_hash) & Cổng kiểm tra hồ sơ
         $stmtUser = $db->prepare("SELECT u.*, r.name as role_name, r.description as role_desc FROM users u INNER JOIN roles r ON u.role_id = r.id WHERE u.id = :uid");
         $stmtUser->execute([':uid' => $currentUserId]);
         $userProfile = $this->sanitizeUserForClient($stmtUser->fetch(PDO::FETCH_ASSOC) ?: $this->currentUser);
+        $profileStatus = RolePermissionHelper::evaluateProfileCompleteness($userProfile, $permissions);
 
         // 7. Phân quyền dữ liệu danh sách người dùng (Không bao giờ chọn password_hash hay lộ PII cho Student/Guest)
         $allUsers = [];
         if ($permissions['role'] === 'ADMIN') {
-            $stmtAllUsers = $db->query("SELECT u.id, u.student_code, u.full_name, u.email, u.phone, u.department, u.skills, u.role_id, u.is_active, u.created_at, r.name as role_name, r.description as role_desc FROM users u INNER JOIN roles r ON u.role_id = r.id ORDER BY u.id ASC");
+            $stmtAllUsers = $db->query("SELECT u.id, u.student_code, u.full_name, u.email, u.phone, u.department, u.skills, u.role_id, u.is_active, u.created_at, u.id_card_number, u.vneid_image_url, u.bank_name, u.bank_account_number, u.bank_account_name, r.name as role_name, r.description as role_desc FROM users u INNER JOIN roles r ON u.role_id = r.id ORDER BY u.id ASC");
             $allUsers = $stmtAllUsers->fetchAll(PDO::FETCH_ASSOC) ?: [];
         } elseif (in_array($permissions['role'], ['LECTURER', 'STAFF'], true)) {
-            $stmtRoster = $db->query("SELECT u.id, u.student_code, u.full_name, u.email, u.phone, u.department, u.skills, u.role_id, u.is_active, r.name as role_name FROM users u INNER JOIN roles r ON u.role_id = r.id WHERE u.role_id IN (4, 6) ORDER BY u.id ASC");
+            $stmtRoster = $db->query("SELECT u.id, u.student_code, u.full_name, u.email, u.phone, u.department, u.skills, u.role_id, u.is_active, u.id_card_number, u.vneid_image_url, u.bank_name, u.bank_account_number, u.bank_account_name, r.name as role_name FROM users u INNER JOIN roles r ON u.role_id = r.id WHERE u.role_id IN (4, 6) ORDER BY u.id ASC");
             $allUsers = $stmtRoster->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        }
+
+        foreach ($allUsers as &$uRow) {
+            $uPerms = RolePermissionHelper::getPermissions($uRow);
+            $uStatus = RolePermissionHelper::evaluateProfileCompleteness($uRow, $uPerms);
+            $uRow['is_profile_complete'] = $uStatus['isComplete'];
+            $uRow['missing_fields'] = $uStatus['missingFields'];
+            if (!$canViewUnmaskedPii && (int)($uRow['id'] ?? 0) !== $currentUserId) {
+                $uRow['id_card_number'] = $this->maskSensitiveString($uRow['id_card_number'] ?? '');
+                $uRow['bank_account_number'] = $this->maskSensitiveString($uRow['bank_account_number'] ?? '');
+                $uRow['vneid_image_url'] = '';
+            }
+        }
+        unset($uRow);
+
+        // 7b. Danh bạ Giảng viên theo Bộ môn (Dành cho Hành chính & Admin đối soát)
+        $lecturersByDept = [];
+        if (!empty($permissions['canViewLecturersByDept'])) {
+            $stmtLect = $db->query("SELECT u.id, u.student_code, u.full_name, u.email, u.phone, COALESCE(NULLIF(TRIM(u.department), ''), 'Chưa phân bộ môn') as department, u.skills, u.is_active, COUNT(e.id) as event_count
+                                    FROM users u
+                                    LEFT JOIN events e ON e.created_by = u.id
+                                    WHERE u.role_id = 2
+                                    GROUP BY u.id
+                                    ORDER BY department ASC, u.full_name ASC");
+            $lecturersByDept = $stmtLect->fetchAll(PDO::FETCH_ASSOC) ?: [];
         }
 
         // 8. Lấy danh mục tất cả vai trò hệ thống (chỉ cho Admin hoặc role cần hiển thị)
@@ -176,7 +202,9 @@ class DashboardController extends BaseController
             'accountingList' => $accountingList,
             'calendarNotes' => $calendarNotes,
             'userProfile' => $userProfile,
+            'profileStatus' => $profileStatus,
             'allUsers' => $allUsers,
+            'lecturersByDept' => $lecturersByDept,
             'roles' => $roles,
             'activityLogs' => $activityLogs,
             'currentUser' => $safeCurrentUser,
@@ -1524,5 +1552,211 @@ class DashboardController extends BaseController
         } catch (\Throwable $e) {
             $this->json(['success' => false, 'message' => 'Lỗi khi hủy phân công: ' . $e->getMessage()], 500);
         }
+    }
+
+    /**
+     * API Tạo Sự Kiện Mới (Dành cho Giảng viên, Hành chính, Admin)
+     */
+    public function createEvent(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Phương thức không hợp lệ'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canCreateEvent'])) {
+            $this->json(['success' => false, 'message' => 'Chỉ Giảng viên, Cán bộ Hành chính hoặc Admin mới có quyền tạo sự kiện.'], 403);
+            return;
+        }
+
+        $title = trim($_POST['title'] ?? '');
+        $description = trim($_POST['description'] ?? '');
+        $locationId = (int)($_POST['location_id'] ?? 1);
+        $startTime = str_replace('T', ' ', trim($_POST['start_time'] ?? ''));
+        $endTime = str_replace('T', ' ', trim($_POST['end_time'] ?? ''));
+        $department = trim($_POST['department'] ?? ($this->currentUser['department'] ?? 'Công nghệ Thông tin')) ?: 'Công nghệ Thông tin';
+        $status = trim($_POST['status'] ?? 'Published');
+        if (!in_array($status, ['Published', 'Completed', 'Cancelled', 'Draft'], true)) {
+            $status = 'Published';
+        }
+
+        if ($title === '' || $startTime === '' || $endTime === '') {
+            $this->json(['success' => false, 'message' => 'Vui lòng nhập đầy đủ Tên sự kiện, Thời gian bắt đầu và kết thúc.'], 422);
+            return;
+        }
+        if (strtotime($endTime) <= strtotime($startTime)) {
+            $this->json(['success' => false, 'message' => 'Thời gian kết thúc phải sau thời gian bắt đầu.'], 422);
+            return;
+        }
+
+        $db = Database::getInstance()->getConnection();
+
+        // Kiểm tra trùng lịch phòng hội trường
+        $stmtConflict = $db->prepare("SELECT id, title FROM events WHERE location_id = :loc AND status != 'Cancelled' AND start_time < :end_t AND end_time > :start_t LIMIT 1");
+        $stmtConflict->execute([':loc' => $locationId, ':start_t' => $startTime, ':end_t' => $endTime]);
+        if ($conflict = $stmtConflict->fetch(PDO::FETCH_ASSOC)) {
+            $this->json(['success' => false, 'message' => "Phòng này đang trùng lịch với sự kiện [{$conflict['title']}] trong khung giờ đã chọn."], 409);
+            return;
+        }
+
+        $creatorId = (int)($this->currentUser['id'] ?? 1);
+        $stmt = $db->prepare("INSERT INTO events (title, description, location_id, start_time, end_time, status, created_by, department, created_at) VALUES (:title, :desc, :loc, :st, :et, :status, :creator, :dept, datetime('now', 'localtime'))");
+        $stmt->execute([
+            ':title' => $title,
+            ':desc' => $description,
+            ':loc' => $locationId,
+            ':st' => $startTime,
+            ':et' => $endTime,
+            ':status' => $status,
+            ':creator' => $creatorId,
+            ':dept' => $department
+        ]);
+
+        $newId = (int)$db->lastInsertId();
+        $this->logActivity('CREATE_EVENT', 'EVENT', $newId, "Tạo mới sự kiện [{$title}] tại phòng #{$locationId}.");
+
+        $this->json(['success' => true, 'message' => 'Tạo sự kiện thành công!', 'event_id' => $newId]);
+    }
+
+    /**
+     * API Cập Nhật Sự Kiện (Giảng viên sửa sự kiện của mình; Hành chính & Admin sửa toàn bộ)
+     */
+    public function updateEvent(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Phương thức không hợp lệ'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canCreateEvent'])) {
+            $this->json(['success' => false, 'message' => 'Bạn không có quyền chỉnh sửa sự kiện.'], 403);
+            return;
+        }
+
+        $eventId = (int)($_POST['event_id'] ?? 0);
+        $title = trim($_POST['title'] ?? '');
+        $description = trim($_POST['description'] ?? '');
+        $locationId = (int)($_POST['location_id'] ?? 0);
+        $startTime = str_replace('T', ' ', trim($_POST['start_time'] ?? ''));
+        $endTime = str_replace('T', ' ', trim($_POST['end_time'] ?? ''));
+        $department = trim($_POST['department'] ?? 'Công nghệ Thông tin');
+        $status = trim($_POST['status'] ?? 'Published');
+
+        if ($eventId <= 0 || $title === '' || $startTime === '' || $endTime === '') {
+            $this->json(['success' => false, 'message' => 'Thiếu thông tin cập nhật sự kiện.'], 422);
+            return;
+        }
+        if (strtotime($endTime) <= strtotime($startTime)) {
+            $this->json(['success' => false, 'message' => 'Thời gian kết thúc phải sau thời gian bắt đầu.'], 422);
+            return;
+        }
+
+        $db = Database::getInstance()->getConnection();
+        $stmtEv = $db->prepare("SELECT * FROM events WHERE id = :id LIMIT 1");
+        $stmtEv->execute([':id' => $eventId]);
+        $ev = $stmtEv->fetch(PDO::FETCH_ASSOC);
+        if (!$ev) {
+            $this->json(['success' => false, 'message' => 'Không tìm thấy sự kiện.'], 404);
+            return;
+        }
+
+        $currentUserId = (int)($this->currentUser['id'] ?? 0);
+        $isSuper = !empty($perms['canDeleteAnyEvent']);
+        if (!$isSuper && (int)$ev['created_by'] !== $currentUserId) {
+            $this->json(['success' => false, 'message' => 'Giảng viên chỉ được chỉnh sửa sự kiện do mình phụ trách.'], 403);
+            return;
+        }
+
+        // Kiểm tra trùng lịch phòng (loại trừ chính sự kiện này)
+        if ($locationId > 0 && $status !== 'Cancelled') {
+            $stmtConflict = $db->prepare("SELECT id, title FROM events WHERE location_id = :loc AND id != :eid AND status != 'Cancelled' AND start_time < :end_t AND end_time > :start_t LIMIT 1");
+            $stmtConflict->execute([':loc' => $locationId, ':eid' => $eventId, ':start_t' => $startTime, ':end_t' => $endTime]);
+            if ($conflict = $stmtConflict->fetch(PDO::FETCH_ASSOC)) {
+                $this->json(['success' => false, 'message' => "Phòng này trùng lịch với sự kiện [{$conflict['title']}]."], 409);
+                return;
+            }
+        }
+
+        $stmtUpd = $db->prepare("UPDATE events SET title = :title, description = :desc, location_id = :loc, start_time = :st, end_time = :et, department = :dept, status = :status WHERE id = :id");
+        $stmtUpd->execute([
+            ':title' => $title,
+            ':desc' => $description,
+            ':loc' => $locationId > 0 ? $locationId : (int)$ev['location_id'],
+            ':st' => $startTime,
+            ':et' => $endTime,
+            ':dept' => $department,
+            ':status' => in_array($status, ['Published', 'Completed', 'Cancelled', 'Draft'], true) ? $status : 'Published',
+            ':id' => $eventId
+        ]);
+
+        $this->logActivity('UPDATE_EVENT', 'EVENT', $eventId, "Cập nhật thông tin sự kiện [{$title}].");
+        $this->json(['success' => true, 'message' => 'Đã cập nhật thông tin sự kiện!']);
+    }
+
+    /**
+     * API Phân công trực tiếp CTV vào Ca trực (Từ Event Workspace Tab 2 hoặc Gợi ý AI)
+     */
+    public function assignCtvToShift(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Phương thức không hợp lệ'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canManageCtvProfiles'])) {
+            $this->json(['success' => false, 'message' => 'Bạn không có quyền phân công CTV.'], 403);
+            return;
+        }
+
+        $shiftId = (int)($_POST['shift_id'] ?? 0);
+        $userId = (int)($_POST['user_id'] ?? 0);
+        if ($shiftId <= 0 || $userId <= 0) {
+            $this->json(['success' => false, 'message' => 'Thiếu mã ca trực hoặc mã CTV.'], 422);
+            return;
+        }
+
+        $db = Database::getInstance()->getConnection();
+        $stmtUser = $db->prepare("SELECT u.*, r.name as role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.id = :uid LIMIT 1");
+        $stmtUser->execute([':uid' => $userId]);
+        $targetUser = $stmtUser->fetch(PDO::FETCH_ASSOC);
+        if (!$targetUser) {
+            $this->json(['success' => false, 'message' => 'Không tìm thấy CTV.'], 404);
+            return;
+        }
+
+        $profileGate = RolePermissionHelper::evaluateProfileCompleteness($targetUser);
+        if (!empty($profileGate['gateBlocksShift'])) {
+            $this->json(['success' => false, 'message' => "CTV [{$targetUser['full_name']}] chưa hoàn thiện đủ hồ sơ CCCD/Ngân hàng (" . implode(', ', $profileGate['missingFields']) . ")."], 422);
+            return;
+        }
+
+        $shiftModel = new ShiftModel();
+        $shift = $shiftModel->findWithEvent($shiftId);
+        if (!$shift) {
+            $this->json(['success' => false, 'message' => 'Không tìm thấy ca trực.'], 404);
+            return;
+        }
+
+        $collisionService = new CollisionService();
+        $conflict = $collisionService->checkStudentShiftConflict($userId, $shift['start_time'], $shift['end_time']);
+        if (!empty($conflict['has_conflict'])) {
+            $this->json(['success' => false, 'message' => $conflict['message']], 409);
+            return;
+        }
+
+        $res = $shiftModel->registerUserForShift($shiftId, $userId);
+        if (!empty($res['success'])) {
+            $this->logActivity('ASSIGN_CTV', 'SHIFT', $shiftId, "Phân công CTV [{$targetUser['full_name']}] vào ca [{$shift['name']}].");
+        }
+        $this->json($res, !empty($res['success']) ? 200 : 400);
     }
 }

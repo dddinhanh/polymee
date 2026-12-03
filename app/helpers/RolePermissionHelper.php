@@ -150,6 +150,8 @@ class RolePermissionHelper
             'canApproveAccounting' => in_array($role, ['STAFF', 'ADMIN'], true),
             // Quản lý hồ sơ CTV: Giảng viên, Cán bộ Hành chính, Admin
             'canManageCtvProfiles' => in_array($role, ['LECTURER', 'STAFF', 'ADMIN'], true),
+            // Xem danh bạ Giảng viên theo Bộ môn: Cán bộ Hành chính và Admin
+            'canViewLecturersByDept' => in_array($role, ['STAFF', 'ADMIN'], true),
             // Xóa sự kiện: Cấp bậc từ Giảng viên trở lên
             // - Cán bộ Hành chính và Admin: Xóa được mọi sự kiện
             // - Giảng viên: Chỉ xóa được sự kiện do mình đặt
@@ -159,6 +161,93 @@ class RolePermissionHelper
             'canCreateNote' => in_array($role, ['LECTURER', 'STAFF', 'ADMIN'], true),
             // Quản lý, thay đổi vai trò (cấp quyền): CHỈ Admin
             'canManageRoles' => ($role === 'ADMIN'),
+        ];
+    }
+
+    /**
+     * Cổng kiểm soát mức độ hoàn thiện hồ sơ theo từng vai trò (Role-Based Profile Gate)
+     * - CTV / Media: Bắt buộc đủ CCCD, VNeID, Ngân hàng, STK, Chủ TK, SĐT, Kỹ năng trước khi nhận ca & xuất hợp đồng
+     * - Giảng viên: Chỉ cần Họ tên, Bộ môn công tác, SĐT (không chặn thao tác)
+     * - Hành chính / Admin: Miễn khai báo hồ sơ cá nhân phức tạp
+     */
+    public static function evaluateProfileCompleteness(array $user, ?array $perms = null): array
+    {
+        $perms = $perms ?? self::getPermissions($user);
+        $role = $perms['role'] ?? 'CTV';
+
+        if (in_array($role, ['STAFF', 'ADMIN', 'GUEST'], true)) {
+            return [
+                'isComplete' => true,
+                'missingFields' => [],
+                'missingKeys' => [],
+                'targetTab' => 'common',
+                'gateBlocksShift' => false,
+                'message' => ''
+            ];
+        }
+
+        if ($role === 'LECTURER') {
+            $missing = [];
+            $missingKeys = [];
+            if (trim((string)($user['full_name'] ?? '')) === '') {
+                $missing[] = 'Họ và tên';
+                $missingKeys[] = 'full_name';
+            }
+            if (trim((string)($user['phone'] ?? '')) === '') {
+                $missing[] = 'Số điện thoại';
+                $missingKeys[] = 'phone';
+            }
+            if (trim((string)($user['department'] ?? '')) === '') {
+                $missing[] = 'Bộ môn công tác';
+                $missingKeys[] = 'department';
+            }
+            $isComplete = empty($missing);
+            $targetTab = in_array('department', $missingKeys, true) ? 'workInfo' : 'common';
+
+            return [
+                'isComplete' => $isComplete,
+                'missingFields' => $missing,
+                'missingKeys' => $missingKeys,
+                'targetTab' => $targetTab,
+                'gateBlocksShift' => false,
+                'message' => $isComplete ? '' : ('Vui lòng bổ sung: ' . implode(', ', $missing) . '.')
+            ];
+        }
+
+        // CTV / MEDIA: Bắt buộc đủ toàn bộ thông tin định danh & thanh toán
+        $requiredMap = [
+            'full_name' => ['label' => 'Họ và tên', 'tab' => 'common'],
+            'phone' => ['label' => 'Số điện thoại', 'tab' => 'common'],
+            'skills' => ['label' => 'Kỹ năng CTV', 'tab' => 'ctvProfile'],
+            'id_card_number' => ['label' => 'Số CCCD (12 số)', 'tab' => 'identityPay'],
+            'vneid_image_url' => ['label' => 'Ảnh/Link VNeID', 'tab' => 'identityPay'],
+            'bank_name' => ['label' => 'Ngân hàng', 'tab' => 'identityPay'],
+            'bank_account_number' => ['label' => 'Số tài khoản', 'tab' => 'identityPay'],
+            'bank_account_name' => ['label' => 'Tên chủ tài khoản', 'tab' => 'identityPay'],
+        ];
+
+        $missing = [];
+        $missingKeys = [];
+        $targetTab = 'identityPay';
+        foreach ($requiredMap as $key => $meta) {
+            if (trim((string)($user[$key] ?? '')) === '') {
+                $missing[] = $meta['label'];
+                $missingKeys[] = $key;
+            }
+        }
+        if (!empty($missingKeys)) {
+            $firstKey = $missingKeys[0];
+            $targetTab = $requiredMap[$firstKey]['tab'] ?? 'identityPay';
+        }
+
+        $isComplete = empty($missing);
+        return [
+            'isComplete' => $isComplete,
+            'missingFields' => $missing,
+            'missingKeys' => $missingKeys,
+            'targetTab' => $targetTab,
+            'gateBlocksShift' => !$isComplete,
+            'message' => $isComplete ? '' : ('Bạn cần hoàn thiện đủ hồ sơ (' . implode(', ', $missing) . ') trước khi đăng ký ca trực hoặc nhận hợp đồng.')
         ];
     }
 }

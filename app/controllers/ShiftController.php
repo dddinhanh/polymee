@@ -56,6 +56,28 @@ class ShiftController extends BaseController
             return;
         }
 
+        // Cổng kiểm soát hồ sơ CTV: Bắt buộc đủ CCCD, VNeID, Ngân hàng, STK, Kỹ năng mới được nhận ca
+        $db = Database::getInstance()->getConnection();
+        $stmtProfile = $db->prepare("SELECT u.*, r.name as role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.id = :uid LIMIT 1");
+        $stmtProfile->execute([':uid' => $userId]);
+        $freshUser = $stmtProfile->fetch(PDO::FETCH_ASSOC) ?: $this->currentUser;
+        $profileGate = RolePermissionHelper::evaluateProfileCompleteness($freshUser, $permissions);
+        if (!empty($profileGate['gateBlocksShift'])) {
+            $msg = $profileGate['message'];
+            if ($isAjax) {
+                $this->json([
+                    'success' => false,
+                    'profile_incomplete' => true,
+                    'redirect_tab' => $profileGate['targetTab'],
+                    'missing_fields' => $profileGate['missingFields'],
+                    'message' => $msg
+                ], 422);
+            }
+            SessionHelper::setFlash('error', $msg);
+            $this->redirect(URL_ROOT . '/dashboard#profile-settings');
+            return;
+        }
+
         // 1. Lấy thông tin ca trực
         $shift = $this->shiftModel->findWithEvent($shiftId);
         if (!$shift) {

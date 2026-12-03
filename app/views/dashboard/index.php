@@ -44,7 +44,23 @@ $ctvRoster = array_values(array_filter($allUsers ?? [], fn($u) => in_array((int)
         <?php require __DIR__ . '/partials/topbar.php'; ?>
 
         <div id="spaBodyContent">
+            <?php if (!empty($profileStatus) && empty($profileStatus['isComplete'])): ?>
+            <div class="mb-3 px-3 py-2.5 rounded-3 d-flex flex-wrap align-items-center justify-content-between gap-2" style="background: <?= !empty($profileStatus['gateBlocksShift']) ? '#FFF7ED' : '#F8FAFC' ?>; border: 1px solid <?= !empty($profileStatus['gateBlocksShift']) ? '#FED7AA' : '#E2E8F0' ?>;">
+                <div class="d-flex align-items-center gap-2" style="min-width: 0;">
+                    <i class="bi <?= !empty($profileStatus['gateBlocksShift']) ? 'bi-exclamation-triangle-fill text-warning' : 'bi-info-circle text-muted' ?>"></i>
+                    <span style="font-size: 13px; color: #111827;">
+                        <strong><?= !empty($profileStatus['gateBlocksShift']) ? 'Hồ sơ CTV chưa đầy đủ:' : 'Nhắc bổ sung thông tin Giảng viên:' ?></strong>
+                        <?= htmlspecialchars($profileStatus['message']) ?>
+                    </span>
+                </div>
+                <button type="button" class="btn btn-dark btn-sm rounded-pill px-3" onclick="navigateToProfileTab('<?= htmlspecialchars($profileStatus['targetTab'] ?? 'common') ?>')">
+                    Hoàn thiện hồ sơ ngay <i class="bi bi-arrow-right ms-1"></i>
+                </button>
+            </div>
+            <?php endif; ?>
+
             <?php require __DIR__ . '/panels/panel_calendar.php'; ?>
+            <?php require __DIR__ . '/panels/panel_event_workspace.php'; ?>
             <?php require __DIR__ . '/panels/panel_accounting.php'; ?>
             <?php require __DIR__ . '/panels/panel_student_payroll_profile.php'; ?>
             <?php require __DIR__ . '/panels/panel_my_shifts.php'; ?>

@@ -45,6 +45,8 @@ class AiAssistantController extends BaseController
 
         $input = json_decode(file_get_contents('php://input'), true);
         $message = trim($input['message'] ?? ($_POST['message'] ?? ''));
+        $eventId = (int)($input['event_id'] ?? ($_POST['event_id'] ?? 0));
+        $shiftId = (int)($input['shift_id'] ?? ($_POST['shift_id'] ?? 0));
         $userId = (int)($this->currentUser['id'] ?? 1);
 
         if (empty($message)) {
@@ -52,7 +54,7 @@ class AiAssistantController extends BaseController
             return;
         }
 
-        $response = $this->processAiMessage($userId, $message);
+        $response = $this->processAiMessage($userId, $message, $eventId, $shiftId);
         $this->json([
             'success' => true,
             'ai_mode' => $this->aiService->isLiveLlmConfigured() ? 'gemini-live' : 'local-engine',
@@ -65,15 +67,28 @@ class AiAssistantController extends BaseController
     }
 
     /**
-     * Bộ xử lý ý định tự nhiên (Intent & Function Calling Processor có phân quyền Role)
+     * Bộ xử lý ý định tự nhiên (Intent & Function Calling Processor có phân quyền Role + Ngữ cảnh Event)
      */
-    private function processAiMessage(int $userId, string $msg): array
+    private function processAiMessage(int $userId, string $msg, int $eventId = 0, int $shiftId = 0): array
     {
         $lower = mb_strtolower($msg, 'UTF-8');
         $user = $this->userModel->findById($userId) ?: $this->currentUser;
         $perms = RolePermissionHelper::getPermissions($user);
         $role = $perms['role'];
         $roleName = $perms['roleNameDisplay'];
+
+        // 0. Ngữ cảnh Event Workspace: Gợi ý CTV rảnh cho Ca trực
+        if ($shiftId > 0 && (str_contains($lower, 'gợi ý') || str_contains($lower, 'tìm ctv') || str_contains($lower, 'suggest'))) {
+            if (empty($perms['canManageCtvProfiles'])) {
+                return ['type' => 'PERMISSION_DENIED', 'text' => 'Bạn không có quyền gợi ý/phân công CTV.'];
+            }
+            return $this->handleSuggestCtvForShift($shiftId);
+        }
+
+        // 0b. Ngữ cảnh Event Workspace: Tóm tắt tiến độ sự kiện hiện tại
+        if ($eventId > 0 && (str_contains($lower, 'tóm tắt') || str_contains($lower, 'tiến độ') || str_contains($lower, 'tổng hợp'))) {
+            return $this->handleSummarizeEventProgress($eventId);
+        }
 
         // 1. Ý ĐỊNH A: Nộp link Google Drive minh chứng
         if (preg_match('/https:\/\/(?:drive|docs)\.google\.com\/[^\s]+/i', $msg, $matches)) {
@@ -1082,5 +1097,131 @@ class AiAssistantController extends BaseController
                   "- Giảng viên sẽ thẩm định để duyệt đã đầy đủ minh chứng nghiệm thu, kích hoạt xuất hợp đồng thù lao.";
 
         return ['type' => 'TASK_SUMMARY', 'text' => $reply, 'data' => $shifts];
+    }
+
+    /**
+     * Gợi ý danh sách CTV rảnh & đủ hồ sơ CCCD/STK cho ca trực cụ thể trong Event Workspace
+     */
+    private function handleSuggestCtvForShift(int $shiftId): array
+    {
+        $db = Database::getInstance()->getConnection();
+        $shiftModel = new ShiftModel();
+        $shift = $shiftModel->findWithEvent($shiftId);
+        if (!$shift) {
+            return ['type' => 'NOT_FOUND', 'text' => 'Không tìm thấy ca trực yêu cầu.'];
+        }
+
+        $stmtCtvs = $db->query("SELECT u.*, r.name as role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.role_id IN (4, 6) AND u.is_active = 1 ORDER BY u.id ASC");
+        $allCtvs = $stmtCtvs->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        $collision = new CollisionService();
+        $reqLower = mb_strtolower((string)($shift['skill_required'] ?? ''), 'UTF-8');
+        $reqTokens = array_values(array_filter(array_map('trim', preg_split('/[,;]+/', $reqLower) ?: [])));
+
+        $candidates = [];
+        foreach ($allCtvs as $ctv) {
+            $uid = (int)$ctv['id'];
+            $gate = RolePermissionHelper::evaluateProfileCompleteness($ctv);
+            if (!empty($gate['gateBlocksShift'])) {
+                continue;
+            }
+            $conflict = $collision->checkStudentShiftConflict($uid, $shift['start_time'], $shift['end_time']);
+            if (!empty($conflict['has_conflict'])) {
+                continue;
+            }
+
+            $skillsLower = mb_strtolower((string)($ctv['skills'] ?? ''), 'UTF-8');
+            $score = 1;
+            foreach ($reqTokens as $tok) {
+                if ($tok !== '' && str_contains($skillsLower, $tok)) {
+                    $score += 2;
+                }
+            }
+            if (($shift['shift_type'] ?? '') === 'MEDIA' && (int)$ctv['role_id'] === 6) {
+                $score += 2;
+            }
+
+            $candidates[] = [
+                'id' => $uid,
+                'student_code' => $ctv['student_code'],
+                'full_name' => $ctv['full_name'],
+                'role_name' => $ctv['role_name'],
+                'skills' => $ctv['skills'] ?? '',
+                'score' => $score
+            ];
+        }
+
+        usort($candidates, static fn($a, $b) => $b['score'] <=> $a['score']);
+        $top = array_slice($candidates, 0, 5);
+
+        if (empty($top)) {
+            return [
+                'type' => 'SUGGEST_CTV',
+                'text' => "Hiện chưa có CTV rảnh không trùng lịch và đủ hồ sơ cho ca **{$shift['name']}**.",
+                'data' => ['shift_id' => $shiftId, 'candidates' => []]
+            ];
+        }
+
+        $lines = ["✨ **Gợi ý CTV rảnh & đủ hồ sơ cho {$shift['name']}:**"];
+        foreach ($top as $idx => $c) {
+            $lines[] = ($idx + 1) . ". **{$c['full_name']}** ({$c['student_code']} • {$c['role_name']}) — Kỹ năng: {$c['skills']}";
+        }
+
+        return [
+            'type' => 'SUGGEST_CTV',
+            'text' => implode("\n", $lines),
+            'data' => ['shift_id' => $shiftId, 'candidates' => $top]
+        ];
+    }
+
+    /**
+     * Tóm tắt tiến độ thực tế của 1 sự kiện đang mở trong Event Workspace
+     */
+    private function handleSummarizeEventProgress(int $eventId): array
+    {
+        $db = Database::getInstance()->getConnection();
+        $stmtEv = $db->prepare("SELECT e.*, l.name as location_name FROM events e LEFT JOIN locations l ON e.location_id = l.id WHERE e.id = :eid LIMIT 1");
+        $stmtEv->execute([':eid' => $eventId]);
+        $ev = $stmtEv->fetch(PDO::FETCH_ASSOC);
+        if (!$ev) {
+            return ['type' => 'NOT_FOUND', 'text' => 'Không tìm thấy sự kiện.'];
+        }
+
+        $stmtShifts = $db->prepare("SELECT COUNT(*) as total_shifts, COALESCE(SUM(target_qty),0) as total_target, COALESCE(SUM(approved_qty),0) as total_approved FROM shifts WHERE event_id = :eid");
+        $stmtShifts->execute([':eid' => $eventId]);
+        $shStats = $stmtShifts->fetch(PDO::FETCH_ASSOC) ?: ['total_shifts' => 0, 'total_target' => 0, 'total_approved' => 0];
+
+        $stmtAssign = $db->prepare("SELECT COUNT(*) as total_assign,
+                                           SUM(CASE WHEN sa.proof_submitted_at IS NOT NULL AND COALESCE(sa.lecturer_verified, 0) = 0 THEN 1 ELSE 0 END) as pending_verify,
+                                           SUM(CASE WHEN sa.lecturer_verified = 1 THEN 1 ELSE 0 END) as verified_count,
+                                           SUM(CASE WHEN sa.accounting_status = 'Paid' THEN 1 ELSE 0 END) as paid_count
+                                    FROM shift_assignments sa
+                                    INNER JOIN shifts s ON sa.shift_id = s.id
+                                    WHERE s.event_id = :eid");
+        $stmtAssign->execute([':eid' => $eventId]);
+        $asStats = $stmtAssign->fetch(PDO::FETCH_ASSOC) ?: [];
+
+        $missingSlots = max(0, (int)$shStats['total_target'] - (int)$shStats['total_approved']);
+        $pendingVerify = (int)($asStats['pending_verify'] ?? 0);
+        $verifiedCount = (int)($asStats['verified_count'] ?? 0);
+        $paidCount = (int)($asStats['paid_count'] ?? 0);
+
+        $text = "📊 **Tóm tắt tiến độ sự kiện: {$ev['title']}**\n"
+              . "• Địa điểm: " . ($ev['location_name'] ?? 'Chưa rõ') . "\n"
+              . "• Ca trực: **{$shStats['total_shifts']} ca** (Đã tuyển {$shStats['total_approved']}/{$shStats['total_target']} CTV, còn thiếu **{$missingSlots}** vị trí)\n"
+              . "• Nghiệm thu minh chứng: **{$pendingVerify}** chờ Giảng viên duyệt • **{$verifiedCount}** đã xuất hợp đồng\n"
+              . "• Quyết toán: **{$paidCount}** đã chi trả thù lao";
+
+        return [
+            'type' => 'EVENT_SUMMARY',
+            'text' => $text,
+            'data' => [
+                'event_id' => $eventId,
+                'missing_slots' => $missingSlots,
+                'pending_verify' => $pendingVerify,
+                'verified_count' => $verifiedCount,
+                'paid_count' => $paidCount
+            ]
+        ];
     }
 }

@@ -25,10 +25,11 @@ $c->index();
 $html = ob_get_clean();
 
 $check_list = [
-    'panelMyProofSubmission' => ['Nộp thêm ảnh', 'Chi tiết nghiệm thu', 'proof-stepper-track', 'proof-cta-box', 'proof-photo-matrix', 'Tiêu chí nghiệm thu', 'Trạng thái xử lý', 'Nghiệm Thu & Minh Chứng'],
+    'panelMyProofSubmission' => ['Nộp thêm ảnh', 'Chi tiết nghiệm thu', 'proof-stepper-track', 'proof-cta-box', 'proof-photo-matrix', 'Tiêu chí nghiệm thu', 'Trạng thái xử lý'],
     'panelOverviewReport' => ['Việc cần làm hôm nay', 'Lịch sắp tới', 'dash-todo-card'],
     'panelMyShifts' => ['my-shifts-split-layout', 'myShiftsDetailDrawer', 'Ca 3: Media', 'FPoly TechDay 2026'],
-    'panelExploreJobs' => ['exploreJobCardsContainer', 'saas-job-card', 'Khám Phá Công Việc'],
+    'panelExploreJobs' => ['exploreJobCardsContainer', 'saas-job-card', 'Sự Kiện &amp; Việc Mới'],
+    'panelEventWorkspace' => ['panelEventWorkspace', '2. Ca trực &amp; CTV', '3. Minh chứng &amp; Nghiệm thu', '4. Hợp đồng &amp; Thù lao'],
     'panelCalendar' => ['cal-toolbar-container', 'Thứ 7, 15/11/2026', 'Ca 3: Media'],
     'panelProfileSettings' => ['profile-saas-layout', 'profile-hero-banner', 'Định Nguyễn Phương Anh'],
     'panelProofDetail' => ['proof-admin-split-layout', 'proof-admin-photo-grid-6', 'Hoàng Minh Luân', 'proof-filmstrip-bar', 'Tiêu chí', 'Quyết định', 'proof-inspector-tabs'],
