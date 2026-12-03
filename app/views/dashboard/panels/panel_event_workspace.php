@@ -199,6 +199,15 @@ $wsPayload = [
 
         <!-- TAB 3: MINH CHỨNG & NGHIỆM THU (NỘP INLINE & ĐỐI SOÁT 2 CỘT INLINE) -->
         <div id="wsTabPane3" class="ws-tab-pane d-none">
+            <?php if (!empty($perms['canVerifyLecturer'])): ?>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2.5 bg-white border rounded-3 p-2.5" style="border-color: #E5E7EB !important;">
+                <span class="text-muted" style="font-size: 12.5px;"><i class="bi bi-shield-check me-1 text-dark"></i>AI Pre-Audit đối chiếu thời gian nộp, link Drive và điều kiện hồ sơ CCCD/STK trước khi duyệt.</span>
+                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="runAiPreAuditInWorkspace()">
+                    <i class="bi bi-stars text-warning me-1"></i> AI Kiểm tra sơ bộ minh chứng
+                </button>
+            </div>
+            <div id="wsPreAuditBox" class="d-none mb-2.5 p-3 rounded-3 border bg-white" style="border-color: #FED7AA !important; font-size: 12.5px;"></div>
+            <?php endif; ?>
             <div id="wsProofsContainer" class="d-flex flex-column gap-2.5"></div>
         </div>
 

@@ -50,9 +50,22 @@
                         <!-- Inline Form Tạo Sự Kiện Mới (Không bật Popup) -->
                         <div id="inlineCreateEventCard" class="d-none mb-2.5 p-3 rounded-3 bg-white border" style="border-color: #E5E7EB !important;">
                             <div class="d-flex align-items-center justify-content-between mb-2 pb-1.5 border-bottom">
-                                <span class="fw-bold text-dark" style="font-size: 13.5px;"><i class="bi bi-calendar-plus me-1.5 text-warning"></i>Tạo Sự Kiện Mới</span>
+                                <span class="fw-bold text-dark" style="font-size: 13.5px;"><i class="bi bi-calendar-plus me-1.5 text-warning"></i>Tạo Sự Kiện Mới (Nhập tay hoặc AI-Native)</span>
                                 <button type="button" class="btn btn-sm btn-light py-0 px-2" onclick="toggleInlineCreateEvent()">Đóng</button>
                             </div>
+
+                            <!-- AI-Native Prompt-to-Event Bar -->
+                            <div class="p-2.5 rounded-3 mb-2.5 border" style="background: #FFFBF5; border-color: #FED7AA !important;">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <i class="bi bi-stars text-warning"></i>
+                                    <input type="text" id="aiEventPromptInput" class="form-control form-control-sm flex-grow-1" placeholder="Mô tả 1 câu: VD 'Tổ chức Workshop AI ngày 20/12 tại Phòng 301, cần 2 CTV Media và 3 CTV Hậu cần'..." style="min-width: 220px;">
+                                    <button type="button" class="btn btn-dark btn-sm rounded-pill px-3 flex-shrink-0" onclick="generateAiEventDraft()">
+                                        <i class="bi bi-magic me-1"></i> AI Dựng nháp
+                                    </button>
+                                </div>
+                                <div id="aiEventDraftPreviewBox" class="d-none mt-2.5 pt-2.5 border-top" style="border-color: #FED7AA !important;"></div>
+                            </div>
+
                             <form id="inlineCreateEventForm" onsubmit="handleInlineCreateEvent(event)">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken ?? '') ?>">
                                 <div class="row g-2">

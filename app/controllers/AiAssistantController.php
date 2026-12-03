@@ -1224,4 +1224,285 @@ class AiAssistantController extends BaseController
             ]
         ];
     }
+
+    /**
+     * PHA 2 (AI-NATIVE): Dựng bản nháp Sự kiện + Ca trực + CTV đề xuất từ mô tả tự nhiên (Human-in-the-loop)
+     * POST /aiAssistant/draftEventFromPrompt
+     */
+    public function draftEventFromPrompt(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Yêu cầu phương thức POST'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canCreateEvent'])) {
+            $this->json(['success' => false, 'message' => 'Chỉ Giảng viên, Hành chính hoặc Admin mới có quyền dựng nháp sự kiện bằng AI.'], 403);
+            return;
+        }
+
+        $input = json_decode(file_get_contents('php://input'), true);
+        $prompt = trim($input['prompt'] ?? ($_POST['prompt'] ?? ''));
+        if ($prompt === '') {
+            $this->json(['success' => false, 'message' => 'Vui lòng nhập mô tả sự kiện để AI phân tích.'], 422);
+            return;
+        }
+
+        $draft = $this->buildStructuredEventDraft($prompt, $this->currentUser);
+        $this->json([
+            'success' => true,
+            'message' => 'Đã dựng bản nháp sự kiện từ mô tả tự nhiên. Vui lòng rà soát trước khi lưu.',
+            'draft' => $draft
+        ]);
+    }
+
+    /**
+     * Phân tích prompt thành cấu trúc Sự kiện + Ca trực + Kiểm tra trùng phòng + CTV rảnh
+     */
+    public function buildStructuredEventDraft(string $prompt, array $user): array
+    {
+        $db = Database::getInstance()->getConnection();
+        $lower = mb_strtolower($prompt, 'UTF-8');
+
+        // 1. Trích xuất ngày (dd/mm hoặc dd/mm/yyyy hoặc yyyy-mm-dd)
+        $targetDate = date('Y-m-d', strtotime('+3 days'));
+        if (preg_match('/(\d{4})-(\d{2})-(\d{2})/', $prompt, $mIso)) {
+            $targetDate = "{$mIso[1]}-{$mIso[2]}-{$mIso[3]}";
+        } elseif (preg_match('/(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{4}))?/', $prompt, $mVn)) {
+            $day = str_pad($mVn[1], 2, '0', STR_PAD_LEFT);
+            $month = str_pad($mVn[2], 2, '0', STR_PAD_LEFT);
+            $year = !empty($mVn[3]) ? $mVn[3] : '2026';
+            $targetDate = "{$year}-{$month}-{$day}";
+        }
+
+        // 2. Trích xuất khung giờ tổng thể (mặc định 07:30 - 17:00)
+        $startClock = '07:30';
+        $endClock = '17:00';
+        if (str_contains($lower, 'buổi sáng') || str_contains($lower, 'sáng')) {
+            $startClock = '07:30';
+            $endClock = '11:30';
+        } elseif (str_contains($lower, 'buổi chiều') || str_contains($lower, 'chiều')) {
+            $startClock = '13:00';
+            $endClock = '17:30';
+        } elseif (str_contains($lower, 'tối')) {
+            $startClock = '18:00';
+            $endClock = '21:30';
+        }
+        $startTime = "{$targetDate} {$startClock}:00";
+        $endTime = "{$targetDate} {$endClock}:00";
+
+        // 3. Khớp địa điểm từ bảng locations
+        $locations = $db->query("SELECT * FROM locations ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $selectedLocation = $locations[0] ?? ['id' => 1, 'name' => 'Hội trường Trịnh Văn Bô (Tòa A)'];
+        foreach ($locations as $loc) {
+            $locLower = mb_strtolower($loc['name'], 'UTF-8');
+            if (
+                (str_contains($lower, '301') && str_contains($locLower, '301')) ||
+                (str_contains($lower, '405') && str_contains($locLower, '405')) ||
+                (str_contains($lower, 'lab') && str_contains($locLower, 'lab')) ||
+                (str_contains($lower, 'studio') && str_contains($locLower, 'studio')) ||
+                (str_contains($lower, '208') && str_contains($locLower, '208')) ||
+                (str_contains($lower, 'sân') && str_contains($locLower, 'sân')) ||
+                (str_contains($lower, 'central') && str_contains($locLower, 'central')) ||
+                (str_contains($lower, 'hội trường') && str_contains($locLower, 'hội trường'))
+            ) {
+                $selectedLocation = $loc;
+                break;
+            }
+        }
+
+        // Kiểm tra trùng lịch phòng
+        $stmtRoomConflict = $db->prepare("SELECT id, title FROM events WHERE location_id = :loc AND status != 'Cancelled' AND start_time < :et AND end_time > :st LIMIT 1");
+        $stmtRoomConflict->execute([':loc' => (int)$selectedLocation['id'], ':st' => $startTime, ':et' => $endTime]);
+        $roomConflict = $stmtRoomConflict->fetch(PDO::FETCH_ASSOC);
+
+        // 4. Suy luận tiêu đề gọn sạch
+        $title = trim(preg_replace('/^(tạo|tổ chức|lên lịch|đặt giúp|đặt lịch)\s+/iu', '', $prompt));
+        $title = preg_split('/\s+(?:vào|ngày|tại|ở|cần)\s+/iu', $title)[0] ?? $title;
+        $title = mb_strtoupper(mb_substr($title, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($title, 1, null, 'UTF-8');
+        if (mb_strlen($title, 'UTF-8') < 6) {
+            $title = 'Sự kiện FPoly: ' . $prompt;
+        }
+
+        // 5. Phân rã ca trực theo số lượng Media / Hậu cần trong prompt
+        $mediaQty = 2;
+        if (preg_match('/(\d+)\s*(?:ctv\s*)?media/iu', $prompt, $mMed)) {
+            $mediaQty = max(1, min(10, (int)$mMed[1]));
+        }
+        $opsQty = 3;
+        if (preg_match('/(\d+)\s*(?:ctv\s*)?(?:hậu cần|setup|lễ tân|kỹ thuật)/iu', $prompt, $mOps)) {
+            $opsQty = max(1, min(15, (int)$mOps[1]));
+        }
+
+        $shifts = [
+            [
+                'name' => 'Ca 1: Hậu cần, Lễ tân & Setup',
+                'shift_type' => 'FACILITY',
+                'start_time' => $startTime,
+                'end_time' => $endTime,
+                'target_qty' => $opsQty,
+                'remuneration_amount' => 150000,
+                'points' => 15,
+                'skill_required' => 'Hậu cần, Lễ tân, Kỹ thuật',
+                'recommended_ctvs' => []
+            ],
+            [
+                'name' => 'Ca 2: Media Phóng sự Ảnh & Recap',
+                'shift_type' => 'MEDIA',
+                'start_time' => $startTime,
+                'end_time' => $endTime,
+                'target_qty' => $mediaQty,
+                'remuneration_amount' => 200000,
+                'points' => 20,
+                'skill_required' => 'Media, Chụp ảnh, Quay recap',
+                'recommended_ctvs' => []
+            ]
+        ];
+
+        // 6. Đề xuất CTV rảnh không trùng lịch & đủ hồ sơ CCCD/STK cho từng ca
+        $stmtCtvs = $db->query("SELECT u.*, r.name as role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.role_id IN (4, 6) AND u.is_active = 1 ORDER BY u.id ASC");
+        $allCtvs = $stmtCtvs->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $collision = new CollisionService();
+
+        $usedUserIds = [];
+        foreach ($shifts as &$sh) {
+            $picked = [];
+            foreach ($allCtvs as $ctv) {
+                $uid = (int)$ctv['id'];
+                if (in_array($uid, $usedUserIds, true)) {
+                    continue;
+                }
+                $gate = RolePermissionHelper::evaluateProfileCompleteness($ctv);
+                if (!empty($gate['gateBlocksShift'])) {
+                    continue;
+                }
+                $conflict = $collision->checkStudentShiftConflict($uid, $sh['start_time'], $sh['end_time']);
+                if (!empty($conflict['has_conflict'])) {
+                    continue;
+                }
+
+                $isMediaCtv = ((int)$ctv['role_id'] === 6) || str_contains(mb_strtolower((string)($ctv['skills'] ?? ''), 'UTF-8'), 'media');
+                if ($sh['shift_type'] === 'MEDIA' && !$isMediaCtv) {
+                    continue;
+                }
+                if ($sh['shift_type'] === 'FACILITY' && $isMediaCtv) {
+                    continue;
+                }
+
+                $picked[] = [
+                    'id' => $uid,
+                    'student_code' => $ctv['student_code'],
+                    'full_name' => $ctv['full_name'],
+                    'skills' => $ctv['skills'] ?? ''
+                ];
+                $usedUserIds[] = $uid;
+                if (count($picked) >= (int)$sh['target_qty']) {
+                    break;
+                }
+            }
+            $sh['recommended_ctvs'] = $picked;
+        }
+        unset($sh);
+
+        return [
+            'event' => [
+                'title' => $title,
+                'description' => "Khởi tạo từ mô tả AI-Native: {$prompt}",
+                'location_id' => (int)$selectedLocation['id'],
+                'location_name' => $selectedLocation['name'],
+                'department' => $user['department'] ?? 'Công nghệ Thông tin',
+                'start_time' => $startTime,
+                'end_time' => $endTime
+            ],
+            'location_conflict' => $roomConflict ? [
+                'has_conflict' => true,
+                'message' => "Cảnh báo: {$selectedLocation['name']} đang trùng lịch với [{$roomConflict['title']}]."
+            ] : ['has_conflict' => false, 'message' => 'Phòng trống, sẵn sàng đặt lịch.'],
+            'shifts' => $shifts
+        ];
+    }
+
+    /**
+     * PHA 2 (AI-NATIVE): Tiền kiểm tra (Pre-Audit) toàn bộ minh chứng của 1 sự kiện
+     * POST /aiAssistant/preAuditEventProofs
+     */
+    public function preAuditEventProofs(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Yêu cầu phương thức POST'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canVerifyLecturer'])) {
+            $this->json(['success' => false, 'message' => 'Bạn không có quyền kiểm tra minh chứng nghiệm thu.'], 403);
+            return;
+        }
+
+        $input = json_decode(file_get_contents('php://input'), true);
+        $eventId = (int)($input['event_id'] ?? ($_POST['event_id'] ?? 0));
+        if ($eventId <= 0) {
+            $this->json(['success' => false, 'message' => 'Thiếu mã sự kiện cần tiền kiểm tra.'], 422);
+            return;
+        }
+
+        $results = $this->runPreAuditOnEvent($eventId);
+        $this->json([
+            'success' => true,
+            'event_id' => $eventId,
+            'items' => $results
+        ]);
+    }
+
+    public function runPreAuditOnEvent(int $eventId): array
+    {
+        $db = Database::getInstance()->getConnection();
+        $stmt = $db->prepare("SELECT sa.*, u.full_name, u.student_code, u.role_id, u.phone, u.skills, u.id_card_number, u.vneid_image_url, u.bank_name, u.bank_account_number, u.bank_account_name,
+                                     s.name as shift_name, s.shift_type, s.start_time as shift_start, s.end_time as shift_end
+                              FROM shift_assignments sa
+                              INNER JOIN users u ON sa.user_id = u.id
+                              INNER JOIN shifts s ON sa.shift_id = s.id
+                              WHERE s.event_id = :eid
+                              ORDER BY s.start_time ASC, sa.id ASC");
+        $stmt->execute([':eid' => $eventId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        $out = [];
+        foreach ($rows as $row) {
+            $flags = [];
+            $link = trim((string)($row['proof_drive_url'] ?: ($row['proof_image_url'] ?? '')));
+            if ($link === '') {
+                $flags[] = 'Chưa nộp link/ảnh minh chứng';
+            } elseif (($row['shift_type'] ?? '') === 'MEDIA' && !preg_match('/https:\/\/(?:drive|docs)\.google\.com\//i', $link)) {
+                $flags[] = 'Ca Media nhưng link chưa phải Google Drive';
+            }
+
+            if (!empty($row['proof_submitted_at']) && !empty($row['shift_start'])) {
+                if (strtotime((string)$row['proof_submitted_at']) < strtotime((string)$row['shift_start'])) {
+                    $flags[] = 'Nộp minh chứng trước giờ bắt đầu ca';
+                }
+            }
+
+            $gate = RolePermissionHelper::evaluateProfileCompleteness($row);
+            if (!empty($gate['gateBlocksShift'])) {
+                $flags[] = 'Thiếu hồ sơ thanh toán: ' . implode(', ', $gate['missingFields']);
+            }
+
+            $out[] = [
+                'assignment_id' => (int)$row['id'],
+                'full_name' => $row['full_name'],
+                'student_code' => $row['student_code'],
+                'shift_name' => $row['shift_name'],
+                'status' => empty($flags) ? 'PASS' : 'WARN',
+                'flags' => empty($flags) ? ['Hợp lệ: Đủ hồ sơ & minh chứng đúng quy chuẩn'] : $flags
+            ];
+        }
+        return $out;
+    }
 }
