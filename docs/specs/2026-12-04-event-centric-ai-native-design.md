@@ -46,7 +46,7 @@ Giữ cơ chế tương thích ngược (route/tab alias trong `dashboard.js`) �
 ### 4.2. Giảng viên (`Organizer`) — 6 mục
 1. **`Tổng quan`**: Việc cần xử lý hôm nay (*Ca thiếu CTV*, *Minh chứng chờ duyệt*) — bấm từng mục nhảy thẳng tới đúng Event Workspace & Tab tương ứng.
 2. **`Lịch hoạt động`**: Xem lịch bộ môn/toàn trường và tạo nhanh sự kiện.
-3. **`Sự kiện`**: Danh sách sự kiện + nút `+ Tạo sự kiện`; click vào 1 sự kiện mở **Event Workspace 4 Tab**.
+3. **`Sự kiện`**: Danh sách sự kiện + CRUD đầy đủ trực tiếp (*Tạo sự kiện mới*, *Sửa thông tin/phòng/trạng thái*, *Xóa sự kiện do mình tạo*, *Thêm/Sửa/Xóa ca trực* & điều phối CTV) bên trong **Event Workspace 4 Tab**.
 4. **`Chờ tôi duyệt`**: Inbox gom toàn bộ minh chứng chưa nghiệm thu của các sự kiện do giảng viên phụ trách; đối soát 2 cột & duyệt thành hợp đồng nghiệm thu ngay tại chỗ (hoặc nhảy thẳng tới Tab 3 của sự kiện).
 5. **`Danh sách CTV`**: Xem năng lực, kỹ năng, trạng thái hồ sơ đã đạt chuẩn nhận hợp đồng hay chưa, lịch sử tham gia ca và mời/gán nhanh vào sự kiện.
 6. **`Báo cáo Sự kiện`**: Giữ nguyên `panel_reports.php` với bộ lọc Tháng & Học kỳ (`Spring` / `Summer` / `Fall`), KPI và bảng sticky theo dõi hiệu quả từng sự kiện.
@@ -54,7 +54,7 @@ Giữ cơ chế tương thích ngược (route/tab alias trong `dashboard.js`) �
 ### 4.3. Cán bộ Hành chính (`Staff`) — 5 mục
 1. **`Tổng quan & Báo cáo`**: KPI vận hành, hợp đồng chờ ký duyệt chi, báo cáo theo tháng/học kỳ.
 2. **`Lịch & Đặt phòng`**: Quản lý 5 hội trường/phòng lab & rà soát trùng lịch phòng.
-3. **`Sự kiện`**: Mở `Event Workspace` kiểm tra CSVC và tiến độ hợp đồng từng sự kiện.
+3. **`Sự kiện`**: Kiểm soát toàn bộ hoạt động sự kiện toàn trường và thao tác **CRUD đầy đủ trực tiếp** trong `Event Workspace` (*Tạo/Sửa/Xóa sự kiện & ca trực*, gán/điều chỉnh CTV, khóa/mở tuyển, kiểm tra CSVC và tiến độ hợp đồng).
 4. **`Nhân sự (CTV & Giảng viên)`**: 2 sub-tabs trong 1 màn hình:
    - *Tab 1 — Cộng tác viên:* Quản lý danh sách CTV hiện tại, kiểm tra trạng thái CCCD/VNeID/STK (ẩn mặc định) để đảm bảo đủ điều kiện chi trả.
    - *Tab 2 — Giảng viên theo Bộ môn:* Danh bạ giảng viên phân nhóm theo bộ môn công tác, phục vụ đối soát chủ trì sự kiện & phòng học (không chỉnh quyền hệ thống).
@@ -73,10 +73,10 @@ Giữ cơ chế tương thích ngược (route/tab alias trong `dashboard.js`) �
 
 Khi click bất kỳ sự kiện nào, dashboard mở `#panelEventWorkspace` (`event_id` được đồng bộ vào state & URL hash) với thanh tiêu đề cố định (Tên sự kiện, ngày giờ, phòng, người phụ trách, thanh tiến độ 4 chặng, nút quay lại và nút hành động AI theo ngữ cảnh):
 
-1. **Tab 1 — `Thông tin & Địa điểm`**:
-   - Xem/sửa thông tin sự kiện, chọn phòng từ `locations` kèm kiểm tra trùng phòng trực tiếp trên form.
-2. **Tab 2 — `Ca trực & CTV`**:
-   - Nút `+ Thêm ca trực` mở form **inline** ngay đầu tab (không mở popup).
+1. **Tab 1 — `Thông tin & Địa điểm` (CRUD Sự kiện inline):**
+   - Tạo mới / Xem / Chỉnh sửa / Cập nhật trạng thái (`Published` / `Completed` / `Cancelled`) hoặc Xóa sự kiện (Giảng viên xóa sự kiện của mình; Hành chính & Admin kiểm soát và xóa bất kỳ sự kiện nào), chọn phòng từ `locations` kèm kiểm tra trùng phòng trực tiếp trên form.
+2. **Tab 2 — `Ca trực & CTV` (CRUD Ca trực inline + Điều phối CTV):**
+   - Nút `+ Thêm ca trực` mở form **inline** ngay đầu tab (không mở popup); mỗi thẻ ca hỗ trợ **Sửa / Xóa ca trực** tại chỗ cho Giảng viên, Hành chính và Admin.
    - Danh sách ca trực hiển thị dạng thẻ mở rộng (accordion): giờ trực, chỉ tiêu (`đã nhận / cần tuyển`), mức thù lao, điểm tích cực, danh sách CTV đã gắn.
    - Hành động ngay trên thẻ ca:
      - *CTV:* Bấm `Đăng ký ca` / `Hủy ca` (kiểm tra `CollisionService` + CTV Profile Gate).
