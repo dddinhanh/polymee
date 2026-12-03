@@ -53,7 +53,9 @@
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-end shadow-sm border p-1" style="border-radius: 10px; font-size: 12.5px; border-color: var(--fpt-slate-border) !important;">
                                         <li><a class="dropdown-item rounded-2 py-1.5" href="javascript:void(0)" onclick="goToday()"><i class="bi bi-calendar-check me-1.5"></i>Về ngày hôm nay</a></li>
-                                        <li><a class="dropdown-item rounded-2 py-1.5" href="javascript:void(0)" onclick="showAddNoteModal()"><i class="bi bi-plus-lg me-1.5"></i>Tạo lịch / Ghi chú</a></li>
+                                        <?php if (!empty($perms['canCreateEvent']) || !empty($perms['canCreateNote'])): ?>
+                                        <li><a class="dropdown-item rounded-2 py-1.5" href="javascript:void(0)" onclick="toggleCalendarInlineComposer('event')"><i class="bi bi-plus-lg me-1.5"></i>Thêm sự kiện / ca / ghi chú</a></li>
+                                        <?php endif; ?>
                                     </ul>
                                 </div>
                             </div>
@@ -122,12 +124,101 @@
                                     </h5>
                                 </div>
 
-                                <div class="d-flex align-items-center gap-2">
+                                <div class="d-flex align-items-center gap-1.5">
                                     <span class="badge rounded-pill fw-semibold" id="calActivityCountBadge" style="background: #F4F4F5; color: #1D1D1F; font-size: 11.5px; padding: 5px 10px;">
                                         2 hoạt động
                                     </span>
+                                    <?php if (!empty($perms['canCreateEvent']) || !empty($perms['canCreateNote'])): ?>
+                                    <button type="button" class="btn btn-dark btn-sm rounded-pill px-2.5 py-1" onclick="toggleCalendarInlineComposer('event')" title="Thêm nhanh sự kiện, ca trực hoặc ghi chú vào ngày này" style="font-size: 11.5px;">
+                                        <i class="bi bi-plus-lg"></i> Thêm
+                                    </button>
+                                    <?php endif; ?>
                                 </div>
                             </div>
+
+                            <?php if (!empty($perms['canCreateEvent']) || !empty($perms['canCreateNote'])): ?>
+                            <!-- Inline CRUD Composer ngay trong Lịch (Không bật Popup) -->
+                            <div id="calInlineComposer" class="d-none mb-2.5 p-2.5 rounded-3 bg-light border shrink-0" style="border-color: #E5E7EB !important;">
+                                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        <button type="button" class="btn btn-dark active" id="calCompTabEvent" onclick="switchCalendarComposerTab('event')">Sự kiện</button>
+                                        <button type="button" class="btn btn-outline-secondary" id="calCompTabShift" onclick="switchCalendarComposerTab('shift')">Ca trực</button>
+                                        <button type="button" class="btn btn-outline-secondary" id="calCompTabNote" onclick="switchCalendarComposerTab('note')">Ghi chú</button>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-light py-0 px-2" onclick="toggleCalendarInlineComposer()" title="Đóng">×</button>
+                                </div>
+
+                                <!-- Form 1: Tạo Sự kiện ngay trên ngày đang chọn -->
+                                <form id="calCompFormEvent" onsubmit="handleInlineCreateEvent(event)">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken ?? '') ?>">
+                                    <input type="hidden" name="department" value="<?= htmlspecialchars($userProfile['department'] ?? 'Công nghệ Thông tin') ?>">
+                                    <div class="d-flex flex-column gap-1.5">
+                                        <input type="text" name="title" class="form-control form-control-sm" placeholder="Tên sự kiện mới *" required>
+                                        <select name="location_id" class="form-select form-select-sm" required>
+                                            <?php foreach ($locations ?? [] as $loc): ?>
+                                            <option value="<?= (int)$loc['id'] ?>"><?= htmlspecialchars($loc['name']) ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <div class="row g-1.5">
+                                            <div class="col-6">
+                                                <input type="datetime-local" name="start_time" id="calCompEventStart" class="form-control form-control-sm" required>
+                                            </div>
+                                            <div class="col-6">
+                                                <input type="datetime-local" name="end_time" id="calCompEventEnd" class="form-control form-control-sm" required>
+                                            </div>
+                                        </div>
+                                        <button type="submit" class="btn btn-dark btn-sm w-100">Tạo sự kiện vào lịch</button>
+                                    </div>
+                                </form>
+
+                                <!-- Form 2: Tạo Ca trực ngay trên ngày đang chọn -->
+                                <form id="calCompFormShift" class="d-none" onsubmit="handleWorkspaceShiftSave(event)">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken ?? '') ?>">
+                                    <div class="d-flex flex-column gap-1.5">
+                                        <select name="event_id" class="form-select form-select-sm" required>
+                                            <?php foreach ($events ?? [] as $ev): ?>
+                                            <option value="<?= (int)$ev['id'] ?>"><?= htmlspecialchars($ev['title']) ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <input type="text" name="name" class="form-control form-control-sm" placeholder="Tên ca trực (VD: Ca 1: Đón khách) *" required>
+                                        <div class="row g-1.5">
+                                            <div class="col-6">
+                                                <select name="shift_type" class="form-select form-select-sm">
+                                                    <option value="FACILITY">Hậu cần</option>
+                                                    <option value="MEDIA">Media</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-3">
+                                                <input type="number" name="target_qty" class="form-control form-control-sm" value="3" min="1" title="Chỉ tiêu">
+                                            </div>
+                                            <div class="col-3">
+                                                <input type="number" name="remuneration_amount" class="form-control form-control-sm" value="150000" step="10000" title="Thù lao">
+                                            </div>
+                                        </div>
+                                        <div class="row g-1.5">
+                                            <div class="col-6">
+                                                <input type="datetime-local" name="start_time" id="calCompShiftStart" class="form-control form-control-sm" required>
+                                            </div>
+                                            <div class="col-6">
+                                                <input type="datetime-local" name="end_time" id="calCompShiftEnd" class="form-control form-control-sm" required>
+                                            </div>
+                                        </div>
+                                        <button type="submit" class="btn btn-dark btn-sm w-100">Thêm ca trực vào lịch</button>
+                                    </div>
+                                </form>
+
+                                <!-- Form 3: Tạo Ghi chú lịch ngay trên ngày đang chọn -->
+                                <form id="calCompFormNote" class="d-none" onsubmit="handleCalendarInlineNoteSubmit(event)">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken ?? '') ?>">
+                                    <input type="hidden" name="date" id="calCompNoteDate" value="">
+                                    <div class="d-flex flex-column gap-1.5">
+                                        <input type="text" name="title" class="form-control form-control-sm" placeholder="Tiêu đề ghi chú / nhắc lịch *" required>
+                                        <textarea name="content" class="form-control form-control-sm" rows="2" placeholder="Nội dung ghi chú..."></textarea>
+                                        <button type="submit" class="btn btn-dark btn-sm w-100">Lưu ghi chú</button>
+                                    </div>
+                                </form>
+                            </div>
+                            <?php endif; ?>
 
                             <!-- Tabs phân loại nhanh chi tiết ngày (ẩn) -->
                             <div class="cal-day-filter-tabs d-flex align-items-center gap-1.5 mb-2.5 pb-1 overflow-x-auto shrink-0" id="calDayFilterTabs" style="display: none;"></div>

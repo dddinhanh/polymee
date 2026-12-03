@@ -1605,82 +1605,9 @@ let currentCalSidebarMode = 'day'; // 'day' hoặc 'upcoming'
  * Trả về danh sách hoạt động, sự kiện và ca trực cho BẤT KỲ NGÀY NÀO
  */
 function getDayActivities(dateStr) {
-    if (dateStr === '2026-11-18') {
-        return day18Activities;
-    }
-
     const activities = [];
 
-    // 1. Dữ liệu chuẩn các ngày trọng điểm trong tháng 11/2026
-    if (dateStr === '2026-11-15') {
-        activities.push(
-            { id: 'act_15_ev', type: 'event', title: 'Khai mạc TechDay 2026: AI & Chuyển Đổi Số', time: '07:30 – 17:30', location: 'Hội trường Trịnh Văn Bô', description: 'Ngày hội công nghệ quy mô 20 doanh nghiệp CNTT hàng đầu và workshop AI Agent.', status: 'Đang diễn ra', statusBg: '#EFF6FF', statusColor: '#1D4ED8', borderColor: '#2563EB', icon: 'bi-megaphone', iconColor: '#2563EB', eventId: 1, ctvInfo: '12 CTV tham gia' },
-            { id: 'act_15_s1', type: 'shift', title: 'Ca 1: Setup Sân Khấu & Âm Thanh Ánh Sáng', time: '06:30 – 09:30', location: 'Hội trường Trịnh Văn Bô', description: 'Kiểm tra 4 micro không dây và 2 màn hình LED phụ.', status: 'Đã hoàn thành', statusBg: '#F0FDF4', statusColor: '#15803D', borderColor: '#16A34A', icon: 'bi-calendar-event', iconColor: '#16A34A', eventId: 1, ctvInfo: '3/4 CTV', allowance: '150.000 đ' },
-            { id: 'act_15_s2', type: 'shift', title: 'Ca 2: Lễ Tân Đón Khách & Check-in Doanh Nghiệp', time: '07:30 – 11:30', location: 'Sảnh chính Tòa T', description: 'Đón tiếp đại diện các doanh nghiệp CNTT đối tác và phát tài liệu.', status: 'Đã hoàn thành', statusBg: '#F0FDF4', statusColor: '#15803D', borderColor: '#059669', icon: 'bi-calendar-event', iconColor: '#059669', eventId: 1, ctvInfo: '5/6 CTV', allowance: '150.000 đ' },
-            { id: 'act_15_s3', type: 'shift', title: 'Ca 3: Media Phóng Sự Ảnh & Recap Clip', time: '08:00 – 12:00', location: 'Toàn khuôn viên trường', description: 'Chụp ảnh sự kiện và quay recap 60s.', status: 'Đã hoàn thành', statusBg: '#FFFBEB', statusColor: '#B45309', borderColor: '#D97706', icon: 'bi-camera-video', iconColor: '#D97706', eventId: 1, ctvInfo: '2/3 CTV', allowance: '200.000 đ' }
-        );
-        return activities;
-    }
-
-    if (dateStr === '2026-11-20') {
-        activities.push(
-            { id: 'act_20_ev', type: 'event', title: 'Khai Mạc Giải Thể Thao Sinh Viên FPoly 2026', time: '07:00 – 11:30', location: 'Sân Central Yard FPoly', description: 'Giải đấu thể thao Poly Champion môn bóng đá và bóng bàn.', status: 'Sắp diễn ra', statusBg: '#F0FDF4', statusColor: '#15803D', borderColor: '#16A34A', icon: 'bi-trophy', iconColor: '#16A34A', eventId: 3, ctvInfo: '5 CTV' },
-            { id: 'act_20_s1', type: 'shift', title: 'Ca 1: Trọng Tài Bàn & Hậu Cần Khai Mạc', time: '06:30 – 11:30', location: 'Sân Central Yard', description: 'Ghi biên bản thi đấu 8 trận vòng bảng.', status: 'Đã xác nhận', statusBg: '#EFF6FF', statusColor: '#1D4ED8', borderColor: '#2563EB', icon: 'bi-calendar-event', iconColor: '#2563EB', eventId: 3, ctvInfo: '4/8 CTV', allowance: '150.000 đ' },
-            { id: 'act_20_s2', type: 'shift', title: 'Ca 2: Media Phóng Sự Thể Thao', time: '07:30 – 11:30', location: 'Sân bóng đá & Central Yard', description: 'Ghi hình highlight những pha bóng đẹp.', status: 'Đang tuyển', statusBg: '#FFF7ED', statusColor: '#C2410C', borderColor: '#EA580C', icon: 'bi-camera', iconColor: '#EA580C', eventId: 3, ctvInfo: '1/2 CTV', allowance: '180.000 đ' }
-        );
-        return activities;
-    }
-
-    if (dateStr === '2026-11-22') {
-        activities.push(
-            { id: 'act_22_ev1', type: 'event', title: 'Triển Lãm Đồ Họa & Đa Phương Tiện FPoly Creative', time: '08:00 – 17:00', location: 'Phòng Triển Lãm Tòa B', description: 'Trưng bày hơn 100 tác phẩm đồ họa và phim hoạt hình sinh viên.', status: 'Sắp diễn ra', statusBg: '#FAF5FF', statusColor: '#7E22CE', borderColor: '#9333EA', icon: 'bi-palette', iconColor: '#9333EA', eventId: 4, ctvInfo: '3 ca trực' },
-            { id: 'act_22_ev2', type: 'event', title: 'Workshop: Đổi Mới Đào Tạo & Ứng Dụng AI', time: '13:30 – 17:30', location: 'Hội trường Trịnh Văn Bô', description: 'Tọa đàm chuyên môn cùng các chuyên gia EdTech.', status: 'Sắp diễn ra', statusBg: '#EFF6FF', statusColor: '#1D4ED8', borderColor: '#2563EB', icon: 'bi-laptop', iconColor: '#2563EB', eventId: 7, ctvInfo: '2 ca trực' },
-            { id: 'act_22_s1', type: 'shift', title: 'Ca 1: Hướng Dẫn Khách Tham Quan Triển Lãm', time: '07:30 – 12:00', location: 'Phòng Triển Lãm Tòa B', description: 'Hỗ trợ khách tham quan và bảo quản sản phẩm trưng bày.', status: 'Đang tuyển', statusBg: '#FFF7ED', statusColor: '#C2410C', borderColor: '#EA580C', icon: 'bi-calendar-event', iconColor: '#EA580C', eventId: 4, ctvInfo: '2/4 CTV', allowance: '150.000 đ' },
-            { id: 'act_22_s2', type: 'shift', title: 'Ca 2: Chụp Ảnh Macro Chi Tiết Tác Phẩm', time: '08:30 – 13:00', location: 'Phòng Triển Lãm Tòa B', description: 'Nhiếp ảnh sản phẩm đồ họa độ phân giải cao.', status: 'Đã xác nhận', statusBg: '#F0FDF4', statusColor: '#15803D', borderColor: '#16A34A', icon: 'bi-camera', iconColor: '#16A34A', eventId: 4, ctvInfo: '1/2 CTV', allowance: '200.000 đ' }
-        );
-        return activities;
-    }
-
-    if (dateStr === '2026-11-25') {
-        activities.push(
-            { id: 'act_25_ev', type: 'event', title: 'Chung Kết Cuộc Thi Khởi Nghiệp FPoly Biz 2026', time: '13:00 – 18:00', location: 'Hội trường Trịnh Văn Bô', description: 'Pitching 10 dự án Startup sinh viên trước Quỹ đầu tư.', status: 'Sắp diễn ra', statusBg: '#FFFBEB', statusColor: '#B45309', borderColor: '#F59E0B', icon: 'bi-award', iconColor: '#F59E0B', eventId: 5, ctvInfo: '6 CTV' },
-            { id: 'act_25_s1', type: 'shift', title: 'Ca 1: Đón Tiếp BGK & Quỹ Đầu Tư', time: '12:30 – 18:00', location: 'Sảnh VIP Hội trường', description: 'Đón tiếp các chuyên gia cố vấn và giám khảo doanh nghiệp.', status: 'Đang tuyển', statusBg: '#FFF7ED', statusColor: '#C2410C', borderColor: '#EA580C', icon: 'bi-people', iconColor: '#EA580C', eventId: 5, ctvInfo: '2/4 CTV', allowance: '180.000 đ' },
-            { id: 'act_25_s2', type: 'shift', title: 'Ca 2: Kỹ Thuật Trình Chiếu Pitching & Micro', time: '12:30 – 18:00', location: 'Khu vực kỹ thuật Hội trường', description: 'Vận hành slide và micro không dây cho 10 đội thi.', status: 'Đã xác nhận', statusBg: '#F0FDF4', statusColor: '#15803D', borderColor: '#16A34A', icon: 'bi-mic', iconColor: '#16A34A', eventId: 5, ctvInfo: '1/2 CTV', allowance: '180.000 đ' }
-        );
-        return activities;
-    }
-
-    if (dateStr === '2026-11-28') {
-        activities.push(
-            { id: 'act_28_ev', type: 'event', title: 'Ngày Hội Văn Hóa Ẩm Thực & Du Lịch Poly', time: '08:00 – 15:30', location: 'Sân Central Yard', description: 'Không gian văn hóa ẩm thực và hội thi pha chế Bartender.', status: 'Sắp diễn ra', statusBg: '#FFF7ED', statusColor: '#C2410C', borderColor: '#EA580C', icon: 'bi-cup-hot', iconColor: '#EA580C', eventId: 6, ctvInfo: '8 CTV' },
-            { id: 'act_28_s1', type: 'shift', title: 'Ca 1: Hỗ Trợ Gian Hàng Ẩm Thực Vùng Miền', time: '07:30 – 12:00', location: 'Khu gian hàng sân trường', description: 'Hỗ trợ setup bàn ghế và tiếp nước các gian hàng ẩm thực.', status: 'Đang tuyển', statusBg: '#FFF7ED', statusColor: '#C2410C', borderColor: '#EA580C', icon: 'bi-basket', iconColor: '#EA580C', eventId: 6, ctvInfo: '2/6 CTV', allowance: '150.000 đ' },
-            { id: 'act_28_s2', type: 'shift', title: 'Ca 2: Media Ghi Hình Hội Thi Bartender', time: '09:00 – 14:00', location: 'Sân khấu biểu diễn Bartender', description: 'Ghi hình các tiết mục pha chế nghệ thuật.', status: 'Đang tuyển', statusBg: '#EFF6FF', statusColor: '#1D4ED8', borderColor: '#2563EB', icon: 'bi-camera-video', iconColor: '#2563EB', eventId: 6, ctvInfo: '1/2 CTV', allowance: '200.000 đ' }
-        );
-        return activities;
-    }
-
-    if (dateStr === '2026-11-30') {
-        activities.push({
-            id: 'act_30_not', type: 'other', title: 'Hạn chót quyết toán thù lao tháng 11', time: '08:00 – 17:00', location: 'Phòng Hành chính - Ban Giám Hiệu', description: 'Ban Giám Hiệu tổng hợp danh sách nghiệm thu và chuyển khoản cho toàn bộ CTV.', status: 'Quan trọng', statusBg: '#FAF5FF', statusColor: '#7E22CE', borderColor: '#8B5CF6', icon: 'bi-wallet2', iconColor: '#8B5CF6', eventId: 1
-        });
-        return activities;
-    }
-
-    if (dateStr === '2026-11-06') {
-        activities.push({
-            id: 'act_06_meet', type: 'event', title: 'Họp Ban Tổ Chức & Phân Công Tháng 11', time: '09:00 – 11:30', location: 'Phòng họp 202, Tòa A', description: 'Phổ biến kế hoạch tháng công nghệ và chốt nhân sự ca trực.', status: 'Đã diễn ra', statusBg: '#F1F5F9', statusColor: '#475569', borderColor: '#94A3B8', icon: 'bi-people', iconColor: '#64748B', eventId: 1
-        });
-        return activities;
-    }
-
-    if (dateStr === '2026-11-13') {
-        activities.push({
-            id: 'act_13_lab', type: 'shift', title: 'Ca trực Lab: Kiểm tra thiết bị phòng máy AI', time: '13:30 – 17:00', location: 'Phòng Lab 405, Tòa B', description: 'Cài đặt và kiểm thử mạng máy trạm cho workshop.', status: 'Đã hoàn thành', statusBg: '#F0FDF4', statusColor: '#15803D', borderColor: '#10B981', icon: 'bi-tools', iconColor: '#10B981', eventId: 2, ctvInfo: '1/2 CTV', allowance: '150.000 đ'
-        });
-        return activities;
-    }
-
-    // 2. Lấy từ rawShifts nếu ngày này có ca
+    // 1. Lấy từ rawShifts (dữ liệu thực từ SQLite/MySQL)
     if (typeof rawShifts !== 'undefined') {
         const matchingShifts = rawShifts.filter(s => s.start_time && s.start_time.startsWith(dateStr));
         matchingShifts.forEach(s => {
@@ -1690,6 +1617,7 @@ function getDayActivities(dateStr) {
             const allowance = s.remuneration_amount ? Number(s.remuneration_amount).toLocaleString('vi-VN') + ' đ' : '150.000 đ';
             activities.push({
                 id: 'dyn_shift_' + s.id,
+                shiftId: Number(s.id),
                 type: 'shift',
                 title: s.name,
                 time: `${startTime} – ${endTime}`,
@@ -1701,46 +1629,47 @@ function getDayActivities(dateStr) {
                 borderColor: isMine ? '#16A34A' : '#EA580C',
                 icon: 'bi-calendar-event',
                 iconColor: isMine ? '#16A34A' : '#EA580C',
-                eventId: s.event_id,
+                eventId: Number(s.event_id),
+                isRegisteredByMe: isMine,
                 ctvInfo: `${s.approved_qty || 0}/${s.target_qty || 1} CTV`,
                 allowance: allowance
             });
         });
     }
 
-    // 3. Lấy từ rawEvents nếu ngày này có sự kiện
+    // 2. Lấy từ rawEvents (dữ liệu thực từ SQLite/MySQL)
     if (typeof rawEvents !== 'undefined') {
         const matchingEvents = rawEvents.filter(e => e.start_time && e.start_time.startsWith(dateStr));
         matchingEvents.forEach(e => {
-            if (!activities.some(a => a.eventId === e.id && a.type === 'event')) {
-                const startTime = e.start_time ? e.start_time.substring(11, 16) : '08:00';
-                const endTime = e.end_time ? e.end_time.substring(11, 16) : '17:00';
-                activities.push({
-                    id: 'dyn_event_' + e.id,
-                    type: 'event',
-                    title: e.title,
-                    time: `${startTime} – ${endTime}`,
-                    location: e.location_name || 'Hội trường Trịnh Văn Bô',
-                    description: e.description ? e.description.substring(0, 85) + '...' : 'Sự kiện chính thức tại trường.',
-                    status: 'Sắp diễn ra',
-                    statusBg: '#EFF6FF',
-                    statusColor: '#1D4ED8',
-                    borderColor: '#2563EB',
-                    icon: 'bi-megaphone',
-                    iconColor: '#2563EB',
-                    eventId: e.id,
-                    ctvInfo: 'Sự kiện trường'
-                });
-            }
+            const startTime = e.start_time ? e.start_time.substring(11, 16) : '08:00';
+            const endTime = e.end_time ? e.end_time.substring(11, 16) : '17:00';
+            activities.push({
+                id: 'dyn_event_' + e.id,
+                type: 'event',
+                title: e.title,
+                time: `${startTime} – ${endTime}`,
+                location: e.location_name || 'Hội trường Trịnh Văn Bô',
+                description: e.description ? (e.description.length > 90 ? e.description.substring(0, 90) + '...' : e.description) : 'Sự kiện chính thức tại trường.',
+                status: e.status === 'Completed' ? 'Đã hoàn thành' : 'Đang mở',
+                statusBg: e.status === 'Completed' ? '#F0FDF4' : '#EFF6FF',
+                statusColor: e.status === 'Completed' ? '#15803D' : '#1D4ED8',
+                borderColor: e.status === 'Completed' ? '#16A34A' : '#2563EB',
+                icon: 'bi-megaphone',
+                iconColor: e.status === 'Completed' ? '#16A34A' : '#2563EB',
+                eventId: Number(e.id),
+                eventCreatedBy: Number(e.created_by || 0),
+                ctvInfo: `${e.total_shifts || 0} ca trực`
+            });
         });
     }
 
-    // 4. Lấy từ rawCalendarNotes
+    // 3. Lấy từ rawCalendarNotes
     if (typeof rawCalendarNotes !== 'undefined') {
         const matchingNotes = rawCalendarNotes.filter(n => (n.date || n.target_date) === dateStr);
         matchingNotes.forEach(n => {
             activities.push({
                 id: 'dyn_note_' + n.id,
+                noteId: Number(n.id),
                 type: 'other',
                 title: n.title,
                 time: '08:00 – 17:00',
@@ -1752,7 +1681,7 @@ function getDayActivities(dateStr) {
                 borderColor: n.color || '#94A3B8',
                 icon: 'bi-sticky',
                 iconColor: '#64748B',
-                eventId: n.event_id || 1
+                eventId: Number(n.event_id || 1)
             });
         });
     }
@@ -2172,8 +2101,44 @@ function renderCalendarSidebarDayDetail(dateStr) {
 
         let html = '<div class="d-flex flex-column gap-2.5">';
         filtered.forEach(item => {
+            const ws = window.POLYMEE_WORKSPACE_DATA || {};
+            const canCrudEv = ws.canDeleteAnyEvent || (ws.canCreateEvent && Number(item.eventCreatedBy) === Number(ws.currentUserId));
+            let crudStrip = '';
+
+            if (item.type === 'event') {
+                crudStrip = `
+                    <div class="d-flex flex-wrap gap-1.5 mt-2 pt-1.5 border-top" onclick="event.stopPropagation()">
+                        <button type="button" class="btn btn-dark btn-sm py-0 px-2" style="font-size:11px;" onclick="openEventWorkspace(${item.eventId}, 1)">Mở Workspace</button>
+                        ${canCrudEv ? `<button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 ms-auto" style="font-size:11px;" onclick="deleteEventFromCalendar(${item.eventId})">Xóa sự kiện</button>` : ''}
+                    </div>
+                `;
+            } else if (item.type === 'shift' && item.shiftId) {
+                if (ws.canCreateShift) {
+                    crudStrip = `
+                        <div class="d-flex flex-wrap gap-1.5 mt-2 pt-1.5 border-top" onclick="event.stopPropagation()">
+                            <button type="button" class="btn btn-dark btn-sm py-0 px-2" style="font-size:11px;" onclick="openEventWorkspace(${item.eventId}, 2); openInlineAddShiftInWorkspace(${item.shiftId});">Sửa / Gán CTV</button>
+                            <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 ms-auto" style="font-size:11px;" onclick="deleteWorkspaceShift(${item.shiftId})">Xóa ca</button>
+                        </div>
+                    `;
+                } else if (ws.canRegisterShift) {
+                    crudStrip = `
+                        <div class="d-flex flex-wrap gap-1.5 mt-2 pt-1.5 border-top" onclick="event.stopPropagation()">
+                            ${item.isRegisteredByMe
+                                ? `<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size:11px;" onclick="openEventWorkspace(${item.eventId}, 3)">Nộp minh chứng →</button>`
+                                : `<button type="button" class="btn btn-dark btn-sm py-0 px-2" style="font-size:11px;" onclick="registerShiftFromWorkspace(${item.shiftId})">Đăng ký ca</button>`}
+                        </div>
+                    `;
+                }
+            } else if (item.type === 'other' && item.noteId && userPermissions.canCreateNote) {
+                crudStrip = `
+                    <div class="d-flex justify-content-end mt-2 pt-1.5 border-top" onclick="event.stopPropagation()">
+                        <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" style="font-size:11px;" onclick="deleteCalendarNote(${item.noteId})">Xóa ghi chú</button>
+                    </div>
+                `;
+            }
+
             html += `
-                <div class="cal-detail-entry-card" style="border-left: 3.5px solid ${item.borderColor}; cursor: pointer;" onclick="openEventDrawer(${item.eventId})">
+                <div class="cal-detail-entry-card" style="border-left: 3.5px solid ${item.borderColor}; cursor: pointer;" onclick="openEventWorkspace(${item.eventId}, ${item.type === 'shift' ? 2 : 1})">
                     <div class="d-flex align-items-center justify-content-between mb-1">
                         <div class="d-flex align-items-center gap-2 min-w-0">
                             <i class="bi ${item.icon}" style="color: ${item.iconColor}; font-size: 14px; flex-shrink: 0;"></i>
@@ -2209,6 +2174,7 @@ function renderCalendarSidebarDayDetail(dateStr) {
                             </div>
                         ` : ''}
                     </div>
+                    ${crudStrip}
                 </div>
             `;
         });
@@ -2220,6 +2186,9 @@ function renderCalendarSidebarDayDetail(dateStr) {
             filterTabsEl.style.display = 'none';
             filterTabsEl.innerHTML = '';
         }
+        const emptyCta = (userPermissions.canCreateEvent || userPermissions.canCreateNote)
+            ? `<button type="button" class="btn btn-dark btn-sm rounded-pill px-3" onclick="toggleCalendarInlineComposer('event')"><i class="bi bi-plus-lg me-1"></i> Thêm sự kiện / ca / ghi chú</button>`
+            : `<button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="navigateToPage('explore-jobs')">Xem việc đang tuyển →</button>`;
         contentEl.innerHTML = `
             <div class="text-center py-5 h-100 d-flex flex-column align-items-center justify-content-center my-auto">
                 <div class="p-3 rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="background: #F8FAFC; width: 60px; height: 60px; border: 1px solid #E2E8F0;">
@@ -2227,9 +2196,7 @@ function renderCalendarSidebarDayDetail(dateStr) {
                 </div>
                 <h6 class="fw-semibold text-dark mb-1" style="font-size: 14px;">Không có hoạt động nào</h6>
                 <p class="text-muted small mb-3" style="font-size: 12.5px; max-width: 260px;">Chưa có ca trực hoặc sự kiện nào được lên lịch trong ngày ${formattedDate}.</p>
-                <button type="button" class="btn-row-action px-3" style="height: 32px;" onclick="openInspectorEventModal(2)">
-                    <i class="bi bi-plus-lg"></i> Thêm lịch / Ghi chú
-                </button>
+                ${emptyCta}
             </div>
         `;
     }
@@ -2487,7 +2454,7 @@ function renderDayView(dateStr) {
                 <button class="btn-fpt-secondary btn-fpt-sm" onclick="changeCalendarView('month')">
                     <i class="bi bi-arrow-left me-1"></i> Quay lại Lịch Tháng
                 </button>
-                <button class="btn-fpt-outline-orange btn-fpt-sm" onclick="openAddNoteModal()">
+                <button class="btn-fpt-outline-orange btn-fpt-sm" onclick="toggleCalendarInlineComposer('note')">
                     <i class="fa-solid fa-note-sticky me-1"></i> + Thêm Ghi Chú
                 </button>
             </div>
@@ -2525,19 +2492,22 @@ function renderDayView(dateStr) {
                 ${isMine 
                     ? `<span class="badge bg-success px-2.5 py-1.5 fw-bold" style="font-size:11.5px;"><i class="bi bi-check-circle me-1"></i>Bạn Đã Đăng Ký</span>` 
                     : (userPermissions.canRegisterShift
-                        ? `<button class="btn-fpt-primary btn-fpt-sm" onclick="openShiftDetail(${s.id})">
+                        ? `<button class="btn-fpt-primary btn-fpt-sm" onclick="registerShiftFromWorkspace(${s.id})">
                             ${isFull ? 'Đăng Ký Dự Phòng' : 'Đăng Ký Ca Này'}
                            </button>`
                         : (userPermissions.canCreateShift
-                            ? `<button class="btn-fpt-secondary btn-fpt-sm" onclick="openShiftDetail(${s.id})">
-                                <i class="bi bi-gear me-1"></i> Quản Lý Ca
+                            ? `<button class="btn-fpt-secondary btn-fpt-sm" onclick="openEventWorkspace(${s.event_id}, 2); openInlineAddShiftInWorkspace(${s.id});">
+                                <i class="bi bi-gear me-1"></i> Sửa / Gán CTV
+                               </button>
+                               <button class="btn btn-outline-danger btn-sm" onclick="deleteWorkspaceShift(${s.id})" title="Xóa ca">
+                                <i class="bi bi-trash3"></i>
                                </button>`
-                            : `<button class="btn-fpt-secondary btn-fpt-sm" onclick="openShiftDetail(${s.id})">
-                                <i class="bi bi-eye me-1"></i> Chi Tiết Ca
+                            : `<button class="btn-fpt-secondary btn-fpt-sm" onclick="openEventWorkspace(${s.event_id}, 2)">
+                                <i class="bi bi-eye me-1"></i> Xem Sự Kiện
                                </button>`))
                 }
-                <button class="btn-fpt-ghost btn-fpt-sm p-1" onclick="openShiftDetail(${s.id})" title="Xem chi tiết">
-                    <i class="bi bi-info-circle fs-6"></i>
+                <button class="btn-fpt-ghost btn-fpt-sm p-1" onclick="openEventWorkspace(${s.event_id}, 2)" title="Mở Event Workspace">
+                    <i class="bi bi-arrow-up-right-circle fs-6"></i>
                 </button>
             </div>
         `;
@@ -6150,6 +6120,75 @@ async function runAiPreAuditInWorkspace() {
         `).join('');
     } catch (e) {
         box.innerHTML = '<span class="text-danger">Lỗi kết nối AI Pre-Audit.</span>';
+    }
+}
+
+/* =========================================================================
+   CALENDAR INLINE CRUD (SỰ KIỆN / CA TRỰC / GHI CHÚ TRỰC TIẾP TRONG LỊCH)
+   ========================================================================= */
+function toggleCalendarInlineComposer(defaultTab = null) {
+    const box = document.getElementById('calInlineComposer');
+    if (!box) return;
+    if (defaultTab && box.classList.contains('d-none')) {
+        box.classList.remove('d-none');
+        switchCalendarComposerTab(defaultTab);
+    } else if (defaultTab && !box.classList.contains('d-none')) {
+        switchCalendarComposerTab(defaultTab);
+    } else {
+        box.classList.toggle('d-none');
+    }
+
+    const d = (typeof selectedDateStr !== 'undefined' && selectedDateStr) ? selectedDateStr : '2026-11-15';
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setVal('calCompEventStart', `${d}T08:00`);
+    setVal('calCompEventEnd', `${d}T17:00`);
+    setVal('calCompShiftStart', `${d}T07:30`);
+    setVal('calCompShiftEnd', `${d}T11:30`);
+    setVal('calCompNoteDate', d);
+}
+
+function switchCalendarComposerTab(tab) {
+    ['event', 'shift', 'note'].forEach(k => {
+        const form = document.getElementById('calCompForm' + k.charAt(0).toUpperCase() + k.slice(1));
+        const btn = document.getElementById('calCompTab' + k.charAt(0).toUpperCase() + k.slice(1));
+        if (form) form.classList.toggle('d-none', k !== tab);
+        if (btn) btn.className = (k === tab) ? 'btn btn-dark active' : 'btn btn-outline-secondary';
+    });
+}
+
+async function handleCalendarInlineNoteSubmit(event) {
+    event.preventDefault();
+    const fd = new FormData(event.target);
+    try {
+        const res = await fetch('/dashboard/addNote', {
+            method: 'POST',
+            body: fd,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await res.json();
+        showToast(data.message || 'Đã lưu ghi chú.', data.success ? 'success' : 'danger');
+        if (data.success) setTimeout(() => window.location.reload(), 500);
+    } catch (e) {
+        showToast('Lỗi kết nối khi lưu ghi chú.', 'danger');
+    }
+}
+
+async function deleteEventFromCalendar(eventId) {
+    if (!confirm('Xóa sự kiện này khỏi lịch và toàn bộ ca trực liên quan?')) return;
+    const fd = new FormData();
+    fd.append('event_id', eventId);
+    fd.append('csrf_token', window.POLYMEE_WORKSPACE_DATA?.csrfToken || '');
+    try {
+        const res = await fetch('/dashboard/deleteEvent', {
+            method: 'POST',
+            body: fd,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await res.json();
+        showToast(data.message || 'Đã xóa sự kiện.', data.success ? 'success' : 'danger');
+        if (data.success) setTimeout(() => window.location.reload(), 500);
+    } catch (e) {
+        showToast('Lỗi kết nối khi xóa sự kiện.', 'danger');
     }
 }
 
