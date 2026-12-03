@@ -49,9 +49,6 @@ $wsPayload = [
                 <div class="d-flex flex-wrap align-items-center gap-2 text-muted" id="wsEventMeta" style="font-size: 12.5px;"></div>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
-                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="summarizeCurrentEventWithAi()">
-                    <i class="bi bi-stars me-1 text-warning"></i> AI Tóm tắt tiến độ
-                </button>
                 <?php if (!empty($perms['canCreateShift'])): ?>
                 <button type="button" class="btn btn-dark btn-sm rounded-pill px-3" onclick="openInlineAddShiftInWorkspace()">
                     <i class="bi bi-plus-lg me-1"></i> Thêm ca trực
@@ -59,9 +56,6 @@ $wsPayload = [
                 <?php endif; ?>
             </div>
         </div>
-
-        <!-- Khung hiển thị tóm tắt AI inline (ẩn cho tới khi bấm nút AI Tóm tắt) -->
-        <div id="wsAiSummaryBox" class="d-none mt-2.5 p-2.5 rounded-3 border" style="background: #FFFBF5; border-color: #FED7AA !important; font-size: 12.5px;"></div>
 
         <!-- 4 Tabs theo đúng trình tự nghiệp vụ -->
         <div class="d-flex flex-wrap gap-2 mt-3 pt-2.5 border-top" style="border-color: #F1F5F9 !important;" role="tablist">
