@@ -36,10 +36,53 @@
                                     <option value="Công tác Sinh viên">Công tác sinh viên</option>
                                     <option value="Thiết kế Đồ họa">Thiết kế đồ họa</option>
                                     <option value="Kinh tế & Quản trị">Kinh tế & Quản trị</option>
-                                    <option value="Du lịch - Nhà hàng">Du lịch & Nhà hàng</option>
+                                    <option value="Du lịch - Nhà hàng">Du lịch &amp; Nhà hàng</option>
                                 </select>
+                                <?php if (!empty($perms['canCreateEvent'])): ?>
+                                <button type="button" class="btn btn-dark btn-sm rounded-pill px-3" onclick="toggleInlineCreateEvent()" style="white-space: nowrap;">
+                                    <i class="bi bi-plus-lg me-1"></i> Tạo sự kiện
+                                </button>
+                                <?php endif; ?>
                             </div>
                         </div>
+
+                        <?php if (!empty($perms['canCreateEvent'])): ?>
+                        <!-- Inline Form Tạo Sự Kiện Mới (Không bật Popup) -->
+                        <div id="inlineCreateEventCard" class="d-none mb-2.5 p-3 rounded-3 bg-white border" style="border-color: #E5E7EB !important;">
+                            <div class="d-flex align-items-center justify-content-between mb-2 pb-1.5 border-bottom">
+                                <span class="fw-bold text-dark" style="font-size: 13.5px;"><i class="bi bi-calendar-plus me-1.5 text-warning"></i>Tạo Sự Kiện Mới</span>
+                                <button type="button" class="btn btn-sm btn-light py-0 px-2" onclick="toggleInlineCreateEvent()">Đóng</button>
+                            </div>
+                            <form id="inlineCreateEventForm" onsubmit="handleInlineCreateEvent(event)">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken ?? '') ?>">
+                                <div class="row g-2">
+                                    <div class="col-12 col-md-6">
+                                        <input type="text" name="title" class="form-control form-control-sm" placeholder="Tên sự kiện *" required>
+                                    </div>
+                                    <div class="col-6 col-md-3">
+                                        <select name="location_id" class="form-select form-select-sm" required>
+                                            <?php foreach ($locations ?? [] as $loc): ?>
+                                            <option value="<?= (int)$loc['id'] ?>"><?= htmlspecialchars($loc['name']) ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+                                    <div class="col-6 col-md-3">
+                                        <input type="text" name="department" class="form-control form-control-sm" value="<?= htmlspecialchars($userProfile['department'] ?? 'Công nghệ Thông tin') ?>" placeholder="Bộ môn">
+                                    </div>
+                                    <div class="col-6 col-md-4">
+                                        <input type="datetime-local" name="start_time" class="form-control form-control-sm" value="2026-11-29T08:00" required>
+                                    </div>
+                                    <div class="col-6 col-md-4">
+                                        <input type="datetime-local" name="end_time" class="form-control form-control-sm" value="2026-11-29T17:00" required>
+                                    </div>
+                                    <div class="col-12 col-md-4 d-flex gap-1.5">
+                                        <input type="text" name="description" class="form-control form-control-sm" placeholder="Mô tả ngắn...">
+                                        <button type="submit" class="btn btn-dark btn-sm px-3 flex-shrink-0">Lưu</button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                        <?php endif; ?>
 
                         <!-- Danh sách Event Cards dạng hàng Bento chuẩn Apple / Notion -->
                         <div class="flex-1 overflow-y-auto pe-1" id="eventsListScrollArea" style="min-height: 0;">
@@ -72,7 +115,7 @@
                                      data-dept="<?= htmlspecialchars($dept) ?>"
                                      data-title="<?= htmlspecialchars(mb_strtolower($e['title'])) ?>"
                                      data-ended="<?= $isEventEnded ? '1' : '0' ?>"
-                                     onclick="handleEventCardClick(<?= $e['id'] ?>, '<?= $eventDate ?>')">
+                                     onclick="openEventWorkspace(<?= (int)$e['id'] ?>, 2)">
                                     
                                     <!-- Cột Trái: Ô Ngày Tháng & Tên Sự Kiện -->
                                     <div class="d-flex align-items-center gap-3 min-w-0">

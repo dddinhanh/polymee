@@ -3,18 +3,32 @@
                 <!-- 1. VÙNG CỐ ĐỊNH: Tiêu đề trang, 4 Thẻ KPI & Thanh Lọc (Non-scrollable Top Section) -->
                 <div class="flex-shrink-0">
                     <div class="d-flex flex-wrap justify-content-between align-items-center pb-2.5 border-bottom mb-3 gap-3" style="border-color: rgba(0,0,0,0.06) !important;">
-                        <div>
-                            <h2 class="fw-bold mb-0 text-dark" style="font-size: 16px; letter-spacing: -0.015em;">Quản Lý Danh Sách Cộng Tác Viên (CTV)</h2>
+                        <div class="d-flex flex-wrap align-items-center gap-3">
+                            <h2 class="fw-bold mb-0 text-dark" style="font-size: 16px; letter-spacing: -0.015em;">
+                                <?= !empty($perms['canViewLecturersByDept']) ? 'Nhân Sự (CTV &amp; Giảng Viên Theo Bộ Môn)' : 'Quản Lý Danh Sách Cộng Tác Viên (CTV)' ?>
+                            </h2>
+                            <?php if (!empty($perms['canViewLecturersByDept'])): ?>
+                            <div class="btn-group btn-group-sm" role="tablist" aria-label="Chuyển danh bạ nhân sự">
+                                <button type="button" class="btn btn-dark active" id="btnDirTabCtv" onclick="switchDirectoryTab('ctv')">
+                                    Cộng tác viên (<?= count($ctvRoster) ?>)
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary" id="btnDirTabLect" onclick="switchDirectoryTab('lecturers')">
+                                    Giảng viên theo Bộ môn (<?= count($lecturersByDept ?? []) ?>)
+                                </button>
+                            </div>
+                            <?php endif; ?>
                         </div>
                         <div class="d-flex gap-2">
                             <button class="btn-fpt-secondary btn-fpt-sm" onclick="window.print()">
-                                <i class="bi bi-printer me-1"></i> In Danh Sách CTV
+                                <i class="bi bi-printer me-1"></i> In Danh Sách
                             </button>
                             <button class="btn-fpt-emerald btn-fpt-sm" onclick="exportCtvRosterCSV()">
                                 <i class="bi bi-file-earmark-spreadsheet me-1"></i> Xuất Excel (CSV)
                             </button>
                         </div>
                     </div>
+
+                    <div id="dirPaneCtv">
 
                     <!-- 4 Thẻ Chỉ Số Tổng Quan Hồ Sơ CTV -->
                     <div class="kpi-metric-strip mb-3">
@@ -133,12 +147,17 @@
                                     <td>
                                         <?php if ($isMediaRole): ?>
                                         <span class="badge border px-2.5 py-1 font-monospace" style="font-size: 11px; background: #FFFBEB; color: #B45309; border-color: #FDE68A !important;">
-                                            <i class="bi bi-camera-reels-fill me-1"></i>CTV Media (Quay/Chụp)
+                                            <i class="bi bi-camera-reels-fill me-1"></i>CTV Media
                                         </span>
                                         <?php else: ?>
                                         <span class="badge border px-2.5 py-1 font-monospace" style="font-size: 11px; background: #ECFEFF; color: #0E7490; border-color: #A5F3FC !important;">
-                                            <i class="bi bi-tools me-1"></i>CTV Bàn Ghế & Máy Móc
+                                            <i class="bi bi-tools me-1"></i>CTV Hậu Cần
                                         </span>
+                                        <?php endif; ?>
+                                        <?php if (!empty($ctv['is_profile_complete'])): ?>
+                                        <span class="badge ms-1 px-2 py-1" style="font-size: 10.5px; background: #ECFDF5; color: #059669;">Đủ CCCD &amp; STK</span>
+                                        <?php else: ?>
+                                        <span class="badge ms-1 px-2 py-1" style="font-size: 10.5px; background: #FFF7ED; color: #C2410C;">Thiếu hồ sơ</span>
                                         <?php endif; ?>
                                     </td>
                                     <td class="text-end pe-3">
@@ -152,6 +171,57 @@
                         </table>
                     </div>
                 </div>
+                    </div><!-- /#dirPaneCtv -->
+
+                    <?php if (!empty($perms['canViewLecturersByDept'])): ?>
+                    <!-- TAB 2: DANH BẠ GIẢNG VIÊN THEO BỘ MÔN (CHỈ STAFF & ADMIN) -->
+                    <div id="dirPaneLecturers" class="d-none">
+                        <div class="card rounded-3 shadow-xs overflow-hidden" style="border: 1px solid var(--ux-line) !important;">
+                            <div class="p-3 bg-light border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                <div class="fw-semibold text-dark" style="font-size: 13px;">Danh bạ Giảng viên phân theo Bộ môn công tác</div>
+                                <select id="lectDeptFilter" class="form-select form-select-sm" style="max-width: 240px;" onchange="filterLecturerDeptTable()">
+                                    <option value="">-- Tất cả Bộ môn --</option>
+                                    <?php
+                                    $deptOptions = array_unique(array_map(static fn($l) => $l['department'] ?? 'Chưa phân bộ môn', $lecturersByDept ?? []));
+                                    foreach ($deptOptions as $dOpt):
+                                    ?>
+                                    <option value="<?= htmlspecialchars($dOpt) ?>"><?= htmlspecialchars($dOpt) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0" id="lecturerDeptTable">
+                                    <thead>
+                                        <tr>
+                                            <th class="ps-3">Mã GV</th>
+                                            <th>Giảng viên</th>
+                                            <th>Bộ môn công tác</th>
+                                            <th>Liên hệ</th>
+                                            <th class="text-end pe-3">Sự kiện phụ trách</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($lecturersByDept ?? [] as $lect): ?>
+                                        <tr class="lect-row" data-dept="<?= htmlspecialchars($lect['department'] ?? '') ?>">
+                                            <td class="ps-3 font-monospace fw-semibold" style="font-size: 12px;"><?= htmlspecialchars($lect['student_code'] ?? '') ?></td>
+                                            <td>
+                                                <div class="fw-semibold text-dark" style="font-size: 13px;"><?= htmlspecialchars($lect['full_name'] ?? '') ?></div>
+                                                <div class="text-muted" style="font-size: 11.5px;"><?= htmlspecialchars($lect['skills'] ?? '') ?></div>
+                                            </td>
+                                            <td><span class="badge bg-light text-dark border"><?= htmlspecialchars($lect['department'] ?? '') ?></span></td>
+                                            <td style="font-size: 12.5px;">
+                                                <div><?= htmlspecialchars($lect['phone'] ?? 'Chưa cập nhật') ?></div>
+                                                <div class="text-muted" style="font-size: 11px;"><?= htmlspecialchars($lect['email'] ?? '') ?></div>
+                                            </td>
+                                            <td class="text-end pe-3 num-tabular fw-bold"><?= (int)($lect['event_count'] ?? 0) ?> sự kiện</td>
+                                        </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endif; ?>
                 <?php endif; ?>
             </section>
 

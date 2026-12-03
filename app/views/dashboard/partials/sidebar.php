@@ -23,246 +23,146 @@
                     ?>
 
                     <?php if ($roleCode === 'ADMIN'): ?>
-                    <!-- ================= ROLE ADMIN ================= -->
-                    <li class="u040-section-label"><span>Tổng quan</span></li>
+                    <!-- ================= ROLE ADMIN (5 MỤC TINH GỌN) ================= -->
+                    <li class="u040-section-label"><span>Điều hành</span></li>
                     <li>
-                        <button class="u040-it" type="button" data-page="overview-report" onclick="navigateToPage('overview-report')" title="Dashboard báo cáo hệ thống">
+                        <button class="u040-it" type="button" data-page="overview-report" onclick="navigateToPage('overview-report')" title="Tổng quan & Báo cáo hệ thống">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
-                            <span>Dashboard Báo Cáo</span>
+                            <span>Tổng Quan &amp; Báo Cáo</span>
                         </button>
                     </li>
                     <li>
-                        <button class="u040-it" type="button" aria-current="page" data-page="calendar" onclick="navigateToPage('calendar')" title="Lịch hoạt động & phân rã ca trực">
+                        <button class="u040-it" type="button" aria-current="page" data-page="calendar" onclick="navigateToPage('calendar')" title="Lịch hoạt động toàn trường">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>
                             <span>Lịch Hoạt Động</span>
                         </button>
                     </li>
-
-                    <li class="u040-section-label"><span>Quản lý</span></li>
                     <li>
-                        <button class="u040-it" type="button" data-page="user-roles" onclick="navigateToPage('user-roles')" title="Quản lý tài khoản & phân quyền">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="11" r="3"/></svg>
-                            <span>Tài Khoản & Phân Quyền</span>
-                        </button>
-                    </li>
-                    <li>
-                        <button class="u040-it" type="button" data-page="audit-trail" onclick="navigateToPage('audit-trail')" title="Nhật ký hoạt động hệ thống (Audit Trail)">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
-                            <span>Nhật Ký Hoạt Động</span>
-                        </button>
-                    </li>
-                    <li>
-                        <button class="u040-it" type="button" data-page="events" onclick="navigateToPage('events')" title="Quản lý sự kiện">
+                        <button class="u040-it" type="button" data-page="events" onclick="navigateToPage('events')" title="Quản lý & Kiểm soát Sự kiện (Event Workspace)">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>
                             <span>Sự Kiện</span>
                         </button>
                     </li>
+
+                    <li class="u040-section-label"><span>Nhân sự &amp; Hệ thống</span></li>
                     <li>
-                        <button class="u040-it" type="button" data-page="student-payroll-profile" onclick="navigateToPage('student-payroll-profile')" title="Cộng tác viên & Hồ sơ định danh">
+                        <button class="u040-it" type="button" data-page="student-payroll-profile" onclick="navigateToPage('student-payroll-profile')" title="Quản lý CTV & Giảng viên theo Bộ môn">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                            <span>Cộng Tác Viên</span>
-                        </button>
-                    </li>
-
-                    <li class="u040-section-label"><span>Vận hành</span></li>
-                    <li>
-                        <button class="u040-it" type="button" data-page="rooms-booking" onclick="navigateToPage('rooms-booking')" title="Phòng & Đặt lịch">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></svg>
-                            <span>Phòng & Đặt Lịch</span>
+                            <span>Nhân Sự (CTV &amp; GV)</span>
                         </button>
                     </li>
                     <li>
-                        <button class="u040-it" type="button" data-page="submissions" onclick="navigateToPage('submissions')" title="Thẩm định nghiệm thu minh chứng">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19.5V13M5 9V4.5M12 19.5V11M12 7V4.5M19 19.5V15M19 11V4.5M3 13h4M10 7h4M17 15h4"/></svg>
-                            <span>Nghiệm Thu</span>
-                        </button>
-                    </li>
-                    <li>
-                        <button class="u040-it" type="button" data-page="accounting" onclick="navigateToPage('accounting')" title="Hợp đồng & Thanh toán quyết toán">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7h6M9 11h6M9 15h4M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></svg>
-                            <span>Hợp Đồng & Thanh Toán</span>
-                        </button>
-                    </li>
-
-                    <li class="u040-section-label"><span>Hệ thống</span></li>
-                    <li>
-                        <button class="u040-it" type="button" data-page="profile-settings" onclick="navigateToPage('profile-settings')" title="Cài đặt hệ thống">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                            <span>Cài Đặt</span>
+                        <button class="u040-it" type="button" data-page="user-roles" onclick="navigateToPage('user-roles')" title="Phân quyền tài khoản & Nhật ký Audit">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="11" r="3"/></svg>
+                            <span>Phân Quyền &amp; Hệ Thống</span>
                         </button>
                     </li>
 
                     <?php elseif ($roleCode === 'LECTURER'): ?>
-                    <!-- ================= ROLE ORGANIZER (GIẢNG VIÊN / BTC) ================= -->
-                    <li class="u040-section-label"><span>Tổng quan</span></li>
+                    <!-- ================= ROLE ORGANIZER / GIẢNG VIÊN (6 MỤC TINH GỌN) ================= -->
+                    <li class="u040-section-label"><span>Điều phối</span></li>
                     <li>
-                        <button class="u040-it" type="button" data-page="overview-report" onclick="navigateToPage('overview-report')" title="Dashboard báo cáo tổ chức">
+                        <button class="u040-it" type="button" data-page="overview-report" onclick="navigateToPage('overview-report')" title="Việc cần xử lý hôm nay">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
-                            <span>Dashboard Báo Cáo</span>
+                            <span>Tổng Quan</span>
                         </button>
                     </li>
                     <li>
-                        <button class="u040-it" type="button" aria-current="page" data-page="calendar" onclick="navigateToPage('calendar')" title="Lịch hoạt động & phân rã ca trực">
+                        <button class="u040-it" type="button" aria-current="page" data-page="calendar" onclick="navigateToPage('calendar')" title="Lịch hoạt động & Tạo sự kiện">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>
                             <span>Lịch Hoạt Động</span>
                         </button>
                     </li>
-
-                    <li class="u040-section-label"><span>Tổ chức sự kiện</span></li>
                     <li>
-                        <button class="u040-it" type="button" data-page="events" onclick="navigateToPage('events')" title="Quản lý sự kiện">
+                        <button class="u040-it" type="button" data-page="events" onclick="navigateToPage('events')" title="Quản lý & CRUD Sự kiện (Event Workspace)">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>
-                            <span>Quản Lý Sự Kiện</span>
+                            <span>Sự Kiện</span>
+                        </button>
+                    </li>
+
+                    <li class="u040-section-label"><span>Nghiệm thu &amp; CTV</span></li>
+                    <li>
+                        <button class="u040-it" type="button" data-page="submissions" onclick="navigateToPage('submissions')" title="Nghiệm thu minh chứng & Gửi hợp đồng">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                            <span>Chờ Tôi Duyệt</span>
                         </button>
                     </li>
                     <li>
-                        <button class="u040-it" type="button" data-page="shifts-sessions" onclick="navigateToPage('shifts-sessions')" title="Buổi hoạt động & ca trực">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                            <span>Buổi Hoạt Động & Ca Trực</span>
-                        </button>
-                    </li>
-                    <li>
-                        <button class="u040-it" type="button" data-page="ctv-assignments" onclick="navigateToPage('ctv-assignments')" title="Cộng tác viên & Phân công nhiệm vụ">
+                        <button class="u040-it" type="button" data-page="student-payroll-profile" onclick="navigateToPage('student-payroll-profile')" title="Quản lý danh sách CTV hiện tại">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                            <span>CTV & Phân Công</span>
-                        </button>
-                    </li>
-
-                    <li class="u040-section-label"><span>Nghiệm thu</span></li>
-                    <li>
-                        <button class="u040-it" type="button" data-page="submissions" onclick="navigateToPage('submissions')" title="Duyệt minh chứng ảnh hiện trường & Google Drive">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19.5V13M5 9V4.5M12 19.5V11M12 7V4.5M19 19.5V15M19 11V4.5M3 13h4M10 7h4M17 15h4"/></svg>
-                            <span>Duyệt Minh Chứng</span>
+                            <span>Danh Sách CTV</span>
                         </button>
                     </li>
                     <li>
-                        <button class="u040-it" type="button" data-page="contract-dossier" onclick="navigateToPage('contract-dossier')" title="Hợp đồng nghiệm thu điện tử">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM14 9V3.5L18.5 8H14zM8 13h8M8 17h5"/></svg>
-                            <span>Hợp Đồng Nghiệm Thu</span>
-                        </button>
-                    </li>
-
-                    <li class="u040-section-label"><span>Thống kê</span></li>
-                    <li>
-                        <button class="u040-it" type="button" data-page="event-reports" onclick="navigateToPage('event-reports')" title="Báo cáo hiệu quả sự kiện">
+                        <button class="u040-it" type="button" data-page="event-reports" onclick="navigateToPage('event-reports')" title="Báo Cáo Hiệu Quả & Thống Kê Sự Kiện">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
                             <span>Báo Cáo Sự Kiện</span>
                         </button>
                     </li>
 
                     <?php elseif ($roleCode === 'STAFF'): ?>
-                    <!-- ================= ROLE STAFF (HÀNH CHÍNH / CSVC) ================= -->
-                    <li class="u040-section-label"><span>Tổng quan</span></li>
-                    <li>
-                        <button class="u040-it" type="button" data-page="overview-report" onclick="navigateToPage('overview-report')" title="Dashboard báo cáo vận hành">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
-                            <span>Dashboard Báo Cáo</span>
-                        </button>
-                    </li>
-                    <li>
-                        <button class="u040-it" type="button" aria-current="page" data-page="calendar" onclick="navigateToPage('calendar')" title="Lịch hoạt động & CSVC">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>
-                            <span>Lịch Hoạt Động</span>
-                        </button>
-                    </li>
-
+                    <!-- ================= ROLE STAFF / HÀNH CHÍNH (5 MỤC TINH GỌN) ================= -->
                     <li class="u040-section-label"><span>Vận hành</span></li>
                     <li>
-                        <button class="u040-it" type="button" data-page="rooms-booking" onclick="navigateToPage('rooms-booking')" title="Phòng & Thiết bị">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></svg>
-                            <span>Phòng & Thiết Bị</span>
+                        <button class="u040-it" type="button" data-page="overview-report" onclick="navigateToPage('overview-report')" title="Tổng quan & Báo cáo vận hành">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+                            <span>Tổng Quan &amp; Báo Cáo</span>
                         </button>
                     </li>
                     <li>
-                        <button class="u040-it" type="button" data-page="room-calendar" onclick="navigateToPage('room-calendar')" title="Lịch đặt phòng">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>
-                            <span>Lịch Đặt Phòng</span>
+                        <button class="u040-it" type="button" aria-current="page" data-page="rooms-booking" onclick="navigateToPage('rooms-booking')" title="Lịch & Đặt phòng hội trường">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>
+                            <span>Lịch &amp; Đặt Phòng</span>
                         </button>
                     </li>
                     <li>
-                        <button class="u040-it" type="button" data-page="student-payroll-profile" onclick="navigateToPage('student-payroll-profile')" title="Hồ sơ CTV & CCCD / STK">
+                        <button class="u040-it" type="button" data-page="events" onclick="navigateToPage('events')" title="Kiểm soát & CRUD Sự kiện toàn trường">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>
+                            <span>Sự Kiện</span>
+                        </button>
+                    </li>
+
+                    <li class="u040-section-label"><span>Nhân sự &amp; Quyết toán</span></li>
+                    <li>
+                        <button class="u040-it" type="button" data-page="student-payroll-profile" onclick="navigateToPage('student-payroll-profile')" title="Quản lý CTV & Giảng viên theo Bộ môn">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                            <span>Hồ Sơ CTV</span>
-                        </button>
-                    </li>
-
-                    <li class="u040-section-label"><span>Tài chính</span></li>
-                    <li>
-                        <button class="u040-it" type="button" data-page="contract-dossier" onclick="navigateToPage('contract-dossier')" title="Hợp đồng & Trình ký chữ ký số">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM14 9V3.5L18.5 8H14zM8 13h8M8 17h5"/></svg>
-                            <span>Hợp Đồng & Trình Ký</span>
+                            <span>Nhân Sự (CTV &amp; GV)</span>
                         </button>
                     </li>
                     <li>
-                        <button class="u040-it" type="button" data-page="accounting" onclick="navigateToPage('accounting')" title="Thanh toán & Quyết toán thù lao">
+                        <button class="u040-it" type="button" data-page="accounting" onclick="navigateToPage('accounting')" title="Hợp đồng nghiệm thu & Quyết toán chi trả">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7h6M9 11h6M9 15h4M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></svg>
-                            <span>Thanh Toán & Quyết Toán</span>
-                        </button>
-                    </li>
-
-                    <li class="u040-section-label"><span>Theo dõi</span></li>
-                    <li>
-                        <button class="u040-it" type="button" data-page="staff-reports" onclick="navigateToPage('staff-reports')" title="Báo cáo vận hành">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-                            <span>Báo Cáo</span>
-                        </button>
-                    </li>
-                    <li>
-                        <button class="u040-it" type="button" data-page="audit-trail" onclick="navigateToPage('audit-trail')" title="Nhật ký hoạt động kiểm toán">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
-                            <span>Nhật Ký Hoạt Động</span>
+                            <span>Hợp Đồng &amp; Quyết Toán</span>
                         </button>
                     </li>
 
                     <?php else: ?>
-                    <!-- ================= ROLE STUDENT / MEDIA (CTV) ================= -->
-                    <li class="u040-section-label"><span>Tổng quan</span></li>
+                    <!-- ================= ROLE STUDENT / MEDIA (4 MỤC TINH GỌN) ================= -->
+                    <li class="u040-section-label"><span>Hoạt động</span></li>
                     <li>
-                        <button class="u040-it" type="button" data-page="overview-report" onclick="navigateToPage('overview-report')" title="Dashboard của tôi">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
-                            <span>Dashboard Của Tôi</span>
-                        </button>
-                    </li>
-                    <li>
-                        <button class="u040-it" type="button" aria-current="page" data-page="calendar" onclick="navigateToPage('calendar')" title="Lịch hoạt động & đăng ký ca">
+                        <button class="u040-it" type="button" aria-current="page" data-page="calendar" onclick="navigateToPage('calendar')" title="Lịch hoạt động & Sự kiện">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>
                             <span>Lịch Hoạt Động</span>
                         </button>
                     </li>
-
-                    <li class="u040-section-label"><span>Công việc</span></li>
                     <li>
-                        <button class="u040-it" type="button" data-page="explore-jobs" onclick="navigateToPage('explore-jobs')" title="Khám phá cơ hội nhận ca trực">
+                        <button class="u040-it" type="button" data-page="explore-jobs" onclick="navigateToPage('explore-jobs')" title="Khám phá sự kiện & nhận ca trực">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                            <span>Khám Phá Công Việc</span>
+                            <span>Sự Kiện &amp; Việc Mới</span>
                         </button>
                     </li>
                     <li>
-                        <button class="u040-it" type="button" data-page="my-shifts" onclick="navigateToPage('my-shifts')" title="Công việc của tôi đã đăng ký">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg>
-                            <span>Công Việc Của Tôi</span>
-                        </button>
-                    </li>
-                    <li>
-                        <button class="u040-it" type="button" data-page="my-proof-submission" onclick="navigateToPage('my-proof-submission')" title="Nghiệm thu, nộp minh chứng & kết quả chi trả thù lao">
+                        <button class="u040-it" type="button" data-page="my-shifts" onclick="navigateToPage('my-shifts')" title="Ca đã nhận, nộp minh chứng & thù lao">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-                            <span>Nghiệm Thu & Minh Chứng</span>
+                            <span>Việc Của Tôi</span>
                         </button>
                     </li>
 
-                    <li class="u040-section-label"><span>Tài chính</span></li>
+                    <li class="u040-section-label"><span>Tài khoản</span></li>
                     <li>
-                        <button class="u040-it" type="button" data-page="my-contracts" onclick="navigateToPage('my-contracts')" title="Hợp đồng điện tử & Thù lao nhận được">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-                            <span>Hợp Đồng & Thù Lao</span>
-                        </button>
-                    </li>
-
-                    <li class="u040-section-label"><span>Cá nhân</span></li>
-                    <li>
-                        <button class="u040-it" type="button" data-page="profile-settings" onclick="navigateToPage('profile-settings')" title="Hồ sơ cá nhân & CCCD / STK">
+                        <button class="u040-it" type="button" data-page="profile-settings" onclick="navigateToPage('profile-settings')" title="Hồ sơ cá nhân, CCCD & Ngân hàng">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                            <span>Hồ Sơ Cá Nhân</span>
+                            <span>Hồ Sơ &amp; Thanh Toán</span>
                         </button>
                     </li>
                     <?php endif; ?>

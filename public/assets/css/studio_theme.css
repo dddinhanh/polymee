@@ -1,10 +1,12 @@
+Anh
 /* =========================================================
    POLYMEE STUDIO DESIGN SYSTEM (Video-Driven Redesign)
    Warm Stone Canvas (#F3F2EE) + Obsidian (#111111) + FPT Orange (#EA580C)
    60 FPS GPU-composited motion, zero layout reflow, prefers-reduced-motion
    ========================================================= */
 
-:root, [data-bs-theme="light"] {
+:root,
+[data-bs-theme="light"] {
     --studio-canvas: var(--fpt-slate-bg, #F3F2EE);
     --studio-surface: var(--fpt-slate-card, #FFFFFF);
     --studio-obsidian: var(--fpt-obsidian, #111111);
@@ -234,6 +236,7 @@
         opacity: 0;
         transform: translate3d(0, 10px, 0);
     }
+
     to {
         opacity: 1;
         transform: translate3d(0, 0, 0);
@@ -245,6 +248,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+
     .btn-studio-obsidian,
     .studio-filter-pill,
     .studio-session-card,

@@ -215,6 +215,27 @@ assertTest("Giảng viên gửi email nhắc nhở CTV nộp minh chứng (Ghi v
 echo "\n";
 
 // -------------------------------------------------------------
+// 8. KIỂM THỬ CỔNG HỒ SƠ THEO VAI TRÒ & EVENT WORKSPACE CRUD
+// -------------------------------------------------------------
+echo "8. KIỂM THỬ CỔNG HỒ SƠ THEO VAI TRÒ & EVENT WORKSPACE CRUD:\n";
+require_once APP_ROOT . '/app/helpers/RolePermissionHelper.php';
+require_once APP_ROOT . '/app/controllers/DashboardController.php';
+
+$incompleteCtv = ['id' => 99, 'role_id' => 4, 'role_name' => 'Student', 'full_name' => 'CTV Mới', 'phone' => '0901112223', 'skills' => 'Media', 'id_card_number' => '', 'bank_account_number' => ''];
+$gateIncomplete = RolePermissionHelper::evaluateProfileCompleteness($incompleteCtv);
+assertTest("CTV thiếu CCCD/STK bị chặn đăng ký ca (gateBlocksShift=true, redirect identityPay)", $gateIncomplete['gateBlocksShift'] === true && $gateIncomplete['targetTab'] === 'identityPay');
+
+$lecturerRow = ['id' => 2, 'role_id' => 2, 'role_name' => 'Organizer', 'full_name' => 'Thầy Khải', 'phone' => '0912345678', 'department' => 'Công nghệ Thông tin'];
+$gateLecturer = RolePermissionHelper::evaluateProfileCompleteness($lecturerRow);
+assertTest("Giảng viên chỉ cần Bộ môn + SĐT + Họ tên (miễn CCCD/Ngân hàng)", $gateLecturer['isComplete'] === true && $gateLecturer['gateBlocksShift'] === false);
+
+$staffPerms = RolePermissionHelper::getPermissions(['id' => 8, 'role_id' => 3, 'role_name' => 'Staff']);
+assertTest("Hành chính có quyền CRUD sự kiện & xem danh bạ Giảng viên theo Bộ môn", !empty($staffPerms['canCreateEvent']) && !empty($staffPerms['canDeleteAnyEvent']) && !empty($staffPerms['canViewLecturersByDept']));
+
+assertTest("DashboardController hỗ trợ đầy đủ Event CRUD & Assign CTV inline", method_exists(DashboardController::class, 'createEvent') && method_exists(DashboardController::class, 'updateEvent') && method_exists(DashboardController::class, 'assignCtvToShift'));
+echo "\n";
+
+// -------------------------------------------------------------
 // TỔNG KẾT
 // -------------------------------------------------------------
 echo "========================================================\n";
