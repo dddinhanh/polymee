@@ -241,8 +241,15 @@ echo "\n";
 echo "9. KIỂM THỬ PHA 2 AI-NATIVE (PROMPT-TO-EVENT & PRE-AUDIT):\n";
 require_once APP_ROOT . '/app/controllers/AiAssistantController.php';
 $aiCtrl = new AiAssistantController();
-$draft = $aiCtrl->buildStructuredEventDraft('Tổ chức Workshop AI ngày 20/12 tại Phòng 301, cần 2 CTV Media và 3 CTV Hậu cần', ['id' => 2, 'department' => 'Công nghệ Thông tin']);
-assertTest("AI Prompt-to-Event sinh đúng cấu trúc Event + 2 ca trực (Facility + Media) + CTV rảnh", !empty($draft['event']['title']) && count($draft['shifts'] ?? []) === 2 && !empty($draft['shifts'][0]['recommended_ctvs']));
+$draft = $aiCtrl->buildStructuredEventDraft('Tổ chức workshop AI ngày 15/12, từ 8h đến 11h, cần phòng 100 người, 2 CTV Media và 4 CTV Hậu cần.', ['id' => 2, 'department' => 'Công nghệ Thông tin']);
+assertTest("AI Prompt-to-Event hiểu đúng ngày 15/12 (08:00-11:00), phòng >=100 chỗ, 4 Hậu cần + 2 Media",
+    ($draft['event']['start_time'] ?? '') === '2026-12-15 08:00:00'
+    && ($draft['event']['end_time'] ?? '') === '2026-12-15 11:00:00'
+    && (int)($draft['event']['location_capacity'] ?? 0) >= 100
+    && count($draft['shifts'] ?? []) === 2
+    && (int)($draft['shifts'][0]['target_qty'] ?? 0) === 4
+    && (int)($draft['shifts'][1]['target_qty'] ?? 0) === 2
+);
 
 $preAudit = $aiCtrl->runPreAuditOnEvent(1);
 assertTest("AI Pre-Audit kiểm tra minh chứng & hồ sơ CTV của Sự kiện #1 trả về kết quả hợp lệ", is_array($preAudit) && count($preAudit) > 0 && isset($preAudit[0]['status']));

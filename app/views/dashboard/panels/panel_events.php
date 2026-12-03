@@ -47,23 +47,26 @@
                         </div>
 
                         <?php if (!empty($perms['canCreateEvent'])): ?>
-                        <!-- Inline Form Tạo Sự Kiện Mới (Không bật Popup) -->
-                        <div id="inlineCreateEventCard" class="d-none mb-2.5 p-3 rounded-3 bg-white border" style="border-color: #E5E7EB !important;">
-                            <div class="d-flex align-items-center justify-content-between mb-2 pb-1.5 border-bottom">
-                                <span class="fw-bold text-dark" style="font-size: 13.5px;"><i class="bi bi-calendar-plus me-1.5 text-warning"></i>Tạo Sự Kiện Mới (Nhập tay hoặc AI-Native)</span>
-                                <button type="button" class="btn btn-sm btn-light py-0 px-2" onclick="toggleInlineCreateEvent()">Đóng</button>
+                        <!-- Thanh Lập Kế Hoạch Sự Kiện AI-Native (Mức 2: Đề xuất & Chuẩn bị kế hoạch -> Người dùng sửa & xác nhận) -->
+                        <div class="mb-2.5 p-2.5 rounded-3 bg-white border flex-shrink-0" style="border-color: #E5E7EB !important;">
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <span class="badge rounded-pill px-2.5 py-1" style="background: #F3F2EE; color: #111111; font-size: 11px; font-weight: 600;">
+                                    <i class="bi bi-stars text-warning me-1"></i>Lập kế hoạch AI
+                                </span>
+                                <input type="text" id="aiEventPromptInput" class="form-control form-control-sm border-0 bg-light flex-grow-1" placeholder="VD: Tổ chức workshop AI ngày 15/12, từ 8h đến 11h, cần phòng 100 người, 2 CTV Media và 4 CTV Hậu cần..." style="min-width: 240px; font-size: 12.5px;" onkeydown="if(event.key==='Enter'){event.preventDefault();generateAiEventDraft();}">
+                                <button type="button" class="btn btn-link btn-sm text-muted text-decoration-none px-1.5" onclick="fillSampleAiEventPrompt()" style="font-size: 11.5px;">Thử mẫu</button>
+                                <button type="button" class="btn btn-dark btn-sm rounded-pill px-3 flex-shrink-0" onclick="generateAiEventDraft()" style="font-size: 12px;">
+                                    Lập kế hoạch
+                                </button>
                             </div>
+                            <div id="aiEventDraftPreviewBox" class="d-none mt-2.5 pt-2.5 border-top" style="border-color: #E5E7EB !important;"></div>
+                        </div>
 
-                            <!-- AI-Native Prompt-to-Event Bar -->
-                            <div class="p-2.5 rounded-3 mb-2.5 border" style="background: #FFFBF5; border-color: #FED7AA !important;">
-                                <div class="d-flex flex-wrap align-items-center gap-2">
-                                    <i class="bi bi-stars text-warning"></i>
-                                    <input type="text" id="aiEventPromptInput" class="form-control form-control-sm flex-grow-1" placeholder="Mô tả 1 câu: VD 'Tổ chức Workshop AI ngày 20/12 tại Phòng 301, cần 2 CTV Media và 3 CTV Hậu cần'..." style="min-width: 220px;">
-                                    <button type="button" class="btn btn-dark btn-sm rounded-pill px-3 flex-shrink-0" onclick="generateAiEventDraft()">
-                                        <i class="bi bi-magic me-1"></i> AI Dựng nháp
-                                    </button>
-                                </div>
-                                <div id="aiEventDraftPreviewBox" class="d-none mt-2.5 pt-2.5 border-top" style="border-color: #FED7AA !important;"></div>
+                        <!-- Inline Form Tạo Sự Kiện Thủ Công -->
+                        <div id="inlineCreateEventCard" class="d-none mb-2.5 p-3 rounded-3 bg-white border flex-shrink-0" style="border-color: #E5E7EB !important;">
+                            <div class="d-flex align-items-center justify-content-between mb-2 pb-1.5 border-bottom">
+                                <span class="fw-bold text-dark" style="font-size: 13.5px;"><i class="bi bi-calendar-plus me-1.5"></i>Tạo Sự Kiện Thủ Công</span>
+                                <button type="button" class="btn btn-sm btn-light py-0 px-2" onclick="toggleInlineCreateEvent()">Đóng</button>
                             </div>
 
                             <form id="inlineCreateEventForm" onsubmit="handleInlineCreateEvent(event)">

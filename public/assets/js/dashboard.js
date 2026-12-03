@@ -6027,11 +6027,41 @@ async function generateAiEventDraft() {
     }
 }
 
+function fillSampleAiEventPrompt() {
+    const input = document.getElementById('aiEventPromptInput');
+    if (input) {
+        input.value = 'Tổ chức workshop AI ngày 15/12, từ 8h đến 11h, cần phòng 100 người, 2 CTV Media và 4 CTV Hậu cần.';
+        input.focus();
+    }
+}
+
+function closeAiEventDraftPreview() {
+    const box = document.getElementById('aiEventDraftPreviewBox');
+    if (box) {
+        box.classList.add('d-none');
+        box.innerHTML = '';
+    }
+    pendingAiEventDraft = null;
+}
+
 function renderAiEventDraftPreview(draft) {
     const box = document.getElementById('aiEventDraftPreviewBox');
     if (!box || !draft) return;
     const ev = draft.event || {};
-    const conflict = draft.location_conflict || {};
+    const summary = draft.parsed_summary || {};
+    const missing = draft.missing_info || [];
+    const locs = draft.available_locations || [];
+
+    const roomOptions = locs.map(l => {
+        const sel = Number(l.id) === Number(ev.location_id) ? 'selected' : '';
+        const statusTxt = l.is_free ? 'Trống' : `Trùng: ${l.conflict_title || 'lịch khác'}`;
+        return `<option value="${l.id}" ${sel}>${escapeHtmlSafe(l.name)} (${l.capacity} chỗ • ${statusTxt})</option>`;
+    }).join('');
+
+    const missingHtml = missing.length > 0
+        ? `<div class="p-2 rounded-2 mb-2" style="background:#FFF7ED; border:1px solid #FED7AA; font-size:12px; color:#9A3412;"><strong>Cần lưu ý:</strong> ${missing.map(m => escapeHtmlSafe(m)).join(' • ')}</div>`
+        : '';
+
     const shiftsHtml = (draft.shifts || []).map((sh, sIdx) => {
         const ctvCheckboxes = (sh.recommended_ctvs || []).map(c => `
             <label class="d-inline-flex align-items-center gap-1 px-2 py-0.5 rounded-pill border bg-white me-1 mb-1" style="font-size:11.5px; cursor:pointer;">
@@ -6041,34 +6071,74 @@ function renderAiEventDraftPreview(draft) {
         `).join('') || '<span class="text-muted" style="font-size:11.5px;">Chưa có CTV rảnh tự động — có thể gán sau</span>';
 
         return `
-            <div class="p-2 rounded-2 border bg-white mb-1.5" style="font-size:12px;">
-                <div class="fw-bold text-dark">${escapeHtmlSafe(sh.name)} <span class="fw-normal text-muted">(${sh.target_qty} CTV • ${Number(sh.remuneration_amount).toLocaleString('vi-VN')}đ)</span></div>
-                <div class="mt-1">${ctvCheckboxes}</div>
+            <div class="p-2 rounded-2 border bg-light mb-1.5" style="font-size:12px;">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <strong class="text-dark">${escapeHtmlSafe(sh.name)}</strong>
+                    <div class="d-flex align-items-center gap-1.5">
+                        <span class="text-muted">Chỉ tiêu:</span>
+                        <input type="number" min="1" max="30" value="${sh.target_qty}" id="aiDraftShiftQty_${sIdx}" class="form-control form-control-sm text-center" style="width:62px;">
+                        <span class="text-muted">${Number(sh.remuneration_amount).toLocaleString('vi-VN')}đ</span>
+                    </div>
+                </div>
+                <div class="mt-1.5">${ctvCheckboxes}</div>
             </div>
         `;
     }).join('');
 
     box.innerHTML = `
-        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
-            <div>
-                <div class="fw-bold text-dark" style="font-size:13px;">Bản nháp AI đề xuất (Human-in-the-loop): ${escapeHtmlSafe(ev.title)}</div>
-                <div class="text-muted" style="font-size:12px;">${escapeHtmlSafe(ev.start_time)} → ${escapeHtmlSafe(ev.end_time)} • ${escapeHtmlSafe(ev.location_name)}</div>
-                <div class="mt-1" style="font-size:11.5px; color: ${conflict.has_conflict ? '#DC2626' : '#059669'};">
-                    ${conflict.has_conflict ? '⚠ ' : '✓ '}${escapeHtmlSafe(conflict.message || '')}
-                </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="fw-bold text-dark" style="font-size:13px;">Kế hoạch AI đề xuất — Kiểm tra &amp; chỉnh sửa trước khi lưu</div>
+            <button type="button" class="btn btn-sm btn-light py-0 px-2" onclick="closeAiEventDraftPreview()">Hủy</button>
+        </div>
+        ${missingHtml}
+        <div class="row g-2 mb-2">
+            <div class="col-12 col-md-5">
+                <label class="form-label mb-0.5 text-muted" style="font-size:11px;">1. Tên sự kiện</label>
+                <input type="text" id="aiDraftEvTitle" class="form-control form-control-sm" value="${escapeHtmlSafe(ev.title || '')}">
             </div>
-            <button type="button" class="btn btn-dark btn-sm rounded-pill px-3" onclick="commitAiEventDraftToServer()">
-                <i class="bi bi-check2-circle me-1"></i> Xác nhận tạo sự kiện &amp; ca trực
+            <div class="col-12 col-md-3">
+                <label class="form-label mb-0.5 text-muted" style="font-size:11px;">2. Phòng ${summary.requested_capacity ? `(yêu cầu ≥ ${summary.requested_capacity} chỗ)` : ''}</label>
+                <select id="aiDraftEvLocation" class="form-select form-select-sm">${roomOptions}</select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label mb-0.5 text-muted" style="font-size:11px;">Bắt đầu</label>
+                <input type="datetime-local" id="aiDraftEvStart" class="form-control form-control-sm" value="${escapeHtmlSafe((ev.start_time || '').slice(0, 16).replace(' ', 'T'))}">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label mb-0.5 text-muted" style="font-size:11px;">Kết thúc</label>
+                <input type="datetime-local" id="aiDraftEvEnd" class="form-control form-control-sm" value="${escapeHtmlSafe((ev.end_time || '').slice(0, 16).replace(' ', 'T'))}">
+            </div>
+        </div>
+        <div class="mb-2">
+            <div class="text-muted mb-1" style="font-size:11px;">3. Ca trực &amp; CTV rảnh không trùng lịch</div>
+            ${shiftsHtml}
+        </div>
+        <div class="d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="closeAiEventDraftPreview()">Hủy</button>
+            <button type="button" class="btn btn-dark btn-sm rounded-pill px-4" onclick="commitAiEventDraftToServer()">
+                <i class="bi bi-check2-circle me-1"></i> Xác nhận lưu sự kiện chính thức
             </button>
         </div>
-        <div>${shiftsHtml}</div>
     `;
 }
 
 async function commitAiEventDraftToServer() {
     if (!pendingAiEventDraft) return;
     const payload = JSON.parse(JSON.stringify(pendingAiEventDraft));
+    const edTitle = document.getElementById('aiDraftEvTitle')?.value?.trim();
+    const edLoc = Number(document.getElementById('aiDraftEvLocation')?.value || 0);
+    const edStart = document.getElementById('aiDraftEvStart')?.value;
+    const edEnd = document.getElementById('aiDraftEvEnd')?.value;
+    if (edTitle) payload.event.title = edTitle;
+    if (edLoc > 0) payload.event.location_id = edLoc;
+    if (edStart) payload.event.start_time = edStart.replace('T', ' ') + (edStart.length === 16 ? ':00' : '');
+    if (edEnd) payload.event.end_time = edEnd.replace('T', ' ') + (edEnd.length === 16 ? ':00' : '');
+
     (payload.shifts || []).forEach((sh, sIdx) => {
+        const qtyInput = Number(document.getElementById(`aiDraftShiftQty_${sIdx}`)?.value || 0);
+        if (qtyInput > 0) sh.target_qty = qtyInput;
+        sh.start_time = payload.event.start_time;
+        sh.end_time = payload.event.end_time;
         const checked = Array.from(document.querySelectorAll(`.ai-draft-ctv-chk[data-shift-idx="${sIdx}"]:checked`)).map(el => Number(el.value));
         sh.ctv_ids = checked;
     });

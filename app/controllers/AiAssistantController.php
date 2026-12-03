@@ -1267,58 +1267,108 @@ class AiAssistantController extends BaseController
     {
         $db = Database::getInstance()->getConnection();
         $lower = mb_strtolower($prompt, 'UTF-8');
+        $missingInfo = [];
 
         // 1. Trích xuất ngày (dd/mm hoặc dd/mm/yyyy hoặc yyyy-mm-dd)
         $targetDate = date('Y-m-d', strtotime('+3 days'));
+        $hasExplicitDate = false;
         if (preg_match('/(\d{4})-(\d{2})-(\d{2})/', $prompt, $mIso)) {
             $targetDate = "{$mIso[1]}-{$mIso[2]}-{$mIso[3]}";
+            $hasExplicitDate = true;
         } elseif (preg_match('/(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{4}))?/', $prompt, $mVn)) {
             $day = str_pad($mVn[1], 2, '0', STR_PAD_LEFT);
             $month = str_pad($mVn[2], 2, '0', STR_PAD_LEFT);
             $year = !empty($mVn[3]) ? $mVn[3] : '2026';
             $targetDate = "{$year}-{$month}-{$day}";
+            $hasExplicitDate = true;
+        }
+        if (!$hasExplicitDate) {
+            $missingInfo[] = 'Chưa nêu ngày tổ chức (tạm chọn ' . date('d/m/Y', strtotime($targetDate)) . ')';
         }
 
-        // 2. Trích xuất khung giờ tổng thể (mặc định 07:30 - 17:00)
+        // 2. Trích xuất khung giờ chính xác ("từ 8h đến 11h", "8h30 - 11h30", "08:00 đến 11:00")
         $startClock = '07:30';
         $endClock = '17:00';
-        if (str_contains($lower, 'buổi sáng') || str_contains($lower, 'sáng')) {
+        $hasExplicitTime = false;
+        if (preg_match('/(?:từ\s*)?(\d{1,2})(?:[:h](\d{2})|h)?\s*(?:đến|tới|\-|–)\s*(\d{1,2})(?:[:h](\d{2})|h)?(?:\s*giờ)?/iu', $prompt, $mTime)) {
+            $h1 = min(23, max(0, (int)$mTime[1]));
+            $min1 = !empty($mTime[2]) ? min(59, (int)$mTime[2]) : 0;
+            $h2 = min(23, max(0, (int)$mTime[3]));
+            $min2 = !empty($mTime[4]) ? min(59, (int)$mTime[4]) : 0;
+            if ($h2 > $h1 || ($h2 === $h1 && $min2 > $min1)) {
+                $startClock = sprintf('%02d:%02d', $h1, $min1);
+                $endClock = sprintf('%02d:%02d', $h2, $min2);
+                $hasExplicitTime = true;
+            }
+        } elseif (str_contains($lower, 'buổi sáng') || str_contains($lower, 'sáng')) {
             $startClock = '07:30';
             $endClock = '11:30';
+            $hasExplicitTime = true;
         } elseif (str_contains($lower, 'buổi chiều') || str_contains($lower, 'chiều')) {
             $startClock = '13:00';
             $endClock = '17:30';
+            $hasExplicitTime = true;
         } elseif (str_contains($lower, 'tối')) {
             $startClock = '18:00';
             $endClock = '21:30';
+            $hasExplicitTime = true;
+        }
+        if (!$hasExplicitTime) {
+            $missingInfo[] = 'Chưa nêu khung giờ cụ thể (tạm chọn 07:30 – 17:00)';
         }
         $startTime = "{$targetDate} {$startClock}:00";
         $endTime = "{$targetDate} {$endClock}:00";
 
-        // 3. Khớp địa điểm từ bảng locations
-        $locations = $db->query("SELECT * FROM locations ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC) ?: [];
-        $selectedLocation = $locations[0] ?? ['id' => 1, 'name' => 'Hội trường Trịnh Văn Bô (Tòa A)'];
+        // 3. Trích xuất sức chứa & Khớp phòng khả dụng từ bảng locations
+        $requestedCapacity = 0;
+        if (preg_match('/(?:phòng|sức chứa|quy mô|khoảng|tầm)\s*(\d{2,4})\s*(?:người|chỗ|sv|sinh viên)?/iu', $prompt, $mCap)) {
+            $requestedCapacity = (int)$mCap[1];
+        } elseif (preg_match('/(\d{2,4})\s*(?:người|chỗ)/iu', $prompt, $mCap2)) {
+            $requestedCapacity = (int)$mCap2[1];
+        }
+
+        $locations = $db->query("SELECT * FROM locations ORDER BY capacity ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $stmtRoomBusy = $db->prepare("SELECT id, title FROM events WHERE location_id = :loc AND status != 'Cancelled' AND start_time < :et AND end_time > :st LIMIT 1");
+
+        $availableLocations = [];
+        $explicitRoomMatch = null;
+        $bestFitFreeRoom = null;
+
         foreach ($locations as $loc) {
+            $stmtRoomBusy->execute([':loc' => (int)$loc['id'], ':st' => $startTime, ':et' => $endTime]);
+            $busyRow = $stmtRoomBusy->fetch(PDO::FETCH_ASSOC);
+            $isFree = !$busyRow;
+            $capOk = ($requestedCapacity <= 0) || ((int)$loc['capacity'] >= $requestedCapacity);
+
+            $locItem = [
+                'id' => (int)$loc['id'],
+                'name' => $loc['name'],
+                'capacity' => (int)$loc['capacity'],
+                'is_free' => $isFree,
+                'fits_capacity' => $capOk,
+                'conflict_title' => $busyRow['title'] ?? null
+            ];
+            $availableLocations[] = $locItem;
+
             $locLower = mb_strtolower($loc['name'], 'UTF-8');
             if (
                 (str_contains($lower, '301') && str_contains($locLower, '301')) ||
                 (str_contains($lower, '405') && str_contains($locLower, '405')) ||
-                (str_contains($lower, 'lab') && str_contains($locLower, 'lab')) ||
-                (str_contains($lower, 'studio') && str_contains($locLower, 'studio')) ||
                 (str_contains($lower, '208') && str_contains($locLower, '208')) ||
-                (str_contains($lower, 'sân') && str_contains($locLower, 'sân')) ||
-                (str_contains($lower, 'central') && str_contains($locLower, 'central')) ||
-                (str_contains($lower, 'hội trường') && str_contains($locLower, 'hội trường'))
+                (str_contains($lower, 'central') && str_contains($locLower, 'central'))
             ) {
-                $selectedLocation = $loc;
-                break;
+                $explicitRoomMatch = $locItem;
+            }
+            if ($bestFitFreeRoom === null && $isFree && $capOk) {
+                $bestFitFreeRoom = $locItem;
             }
         }
 
-        // Kiểm tra trùng lịch phòng
-        $stmtRoomConflict = $db->prepare("SELECT id, title FROM events WHERE location_id = :loc AND status != 'Cancelled' AND start_time < :et AND end_time > :st LIMIT 1");
-        $stmtRoomConflict->execute([':loc' => (int)$selectedLocation['id'], ':st' => $startTime, ':et' => $endTime]);
-        $roomConflict = $stmtRoomConflict->fetch(PDO::FETCH_ASSOC);
+        $selectedLocation = $explicitRoomMatch ?? $bestFitFreeRoom ?? ($availableLocations[0] ?? ['id' => 1, 'name' => 'Hội trường Trịnh Văn Bô (Tòa A)', 'capacity' => 500, 'is_free' => true, 'fits_capacity' => true, 'conflict_title' => null]);
+        if ($requestedCapacity > 0 && empty($selectedLocation['fits_capacity'])) {
+            $missingInfo[] = "Chưa có phòng đạt đúng sức chứa {$requestedCapacity} người";
+        }
+        $roomConflict = empty($selectedLocation['is_free']) ? ['title' => $selectedLocation['conflict_title'] ?? 'Sự kiện khác'] : null;
 
         // 4. Suy luận tiêu đề gọn sạch
         $title = trim(preg_replace('/^(tạo|tổ chức|lên lịch|đặt giúp|đặt lịch)\s+/iu', '', $prompt));
@@ -1405,15 +1455,28 @@ class AiAssistantController extends BaseController
                 }
             }
             $sh['recommended_ctvs'] = $picked;
+            if (count($picked) < (int)$sh['target_qty']) {
+                $missingInfo[] = "{$sh['name']} cần {$sh['target_qty']} CTV, hiện tìm thấy " . count($picked) . " CTV rảnh đủ hồ sơ";
+            }
         }
         unset($sh);
 
         return [
+            'parsed_summary' => [
+                'requested_capacity' => $requestedCapacity,
+                'has_explicit_date' => $hasExplicitDate,
+                'has_explicit_time' => $hasExplicitTime,
+                'media_qty' => $mediaQty,
+                'ops_qty' => $opsQty
+            ],
+            'missing_info' => $missingInfo,
+            'available_locations' => $availableLocations,
             'event' => [
                 'title' => $title,
                 'description' => "Khởi tạo từ mô tả AI-Native: {$prompt}",
                 'location_id' => (int)$selectedLocation['id'],
                 'location_name' => $selectedLocation['name'],
+                'location_capacity' => (int)($selectedLocation['capacity'] ?? 0),
                 'department' => $user['department'] ?? 'Công nghệ Thông tin',
                 'start_time' => $startTime,
                 'end_time' => $endTime
