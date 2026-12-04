@@ -91,10 +91,10 @@
         overflow: hidden;
     }
 
-    /* Left Column: Nền màu be ấm (Warm Beige) với không gian 3D */
+    /* Left Column: Nền màu be trơn (#f0f0ee) với video motion */
     .auth-hero-pane {
         flex: 1.1;
-        background: #EDE8DD !important;
+        background: #f0f0ee !important;
         border-right: 1px solid rgba(17, 17, 17, 0.08);
         padding: 28px 40px;
         display: flex;
@@ -663,16 +663,18 @@
 
         <!-- Left Column: Hero Identity Showcase -->
         <div class="auth-hero-pane" id="authHeroPane">
-            <!-- Background Ambient Motion Layer -->
-            <div class="ambient-stage" aria-hidden="true">
-                <div class="ambient-gradient-wash"></div>
-                <div class="ambient-parallax-layer" id="ambientParallaxLayer">
-                    <div class="ambient-ribbon ambient-ribbon-1"></div>
-                    <div class="ambient-ribbon ambient-ribbon-2"></div>
-                    <div class="ambient-shape ambient-shape-1"></div>
-                    <div class="ambient-shape ambient-shape-2"></div>
-                </div>
-            </div>
+            <!-- Hand Motion Background Video (Plain #f0f0ee backdrop, no extra decorative shapes) -->
+            <video
+                autoplay
+                muted
+                loop
+                playsinline
+                preload="auto"
+                aria-hidden="true"
+                style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; pointer-events: none;"
+            >
+                <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260508_215831_c6a8989c-d716-4d8d-8745-e972a2eec711.mp4" type="video/mp4">
+            </video>
 
             <div class="auth-hero-content">
                 <!-- School Brand & Identity -->
@@ -690,14 +692,9 @@
                 </div>
 
                 <!-- Hero Headline Only -->
-                <h1 class="display-6 fw-bold mb-3" style="letter-spacing: -0.025em; line-height: 1.18; max-width: 560px;">
+                <h1 class="display-6 fw-bold mb-0" style="letter-spacing: -0.025em; line-height: 1.18; max-width: 560px;">
                     Nền Tảng Điều Phối Sự Kiện & <span style="color: var(--ux-accent);">Nghiệm Thu Thù Lao CTV</span>
                 </h1>
-
-                <!-- Interactive 3D Sculptural Stage -->
-                <div class="position-relative w-100 flex-grow-1 d-flex align-items-center justify-content-center my-2" style="min-height: 360px;">
-                    <canvas id="polymee3dHeroCanvas" aria-label="Mô hình 3D không gian sự kiện PolyMee" style="width: 100%; height: 400px; max-width: 560px; cursor: grab; touch-action: none;"></canvas>
-                </div>
             </div>
 
             <!-- Footer Ticker -->
@@ -1107,176 +1104,6 @@
     }
 
     window.addEventListener('load', initPolymeeGoogleSignIn);
-
-    // Interactive 3D Sculptural Stage (Self-contained 60fps 3D Engine)
-    (function () {
-        const canvas = document.getElementById('polymee3dHeroCanvas');
-        if (!canvas) return;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-
-        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        let width = 560, height = 400, dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-        function resizeCanvas() {
-            const rect = canvas.getBoundingClientRect();
-            width = Math.max(300, rect.width || 560);
-            height = Math.max(280, rect.height || 400);
-            canvas.width = Math.round(width * dpr);
-            canvas.height = Math.round(height * dpr);
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        }
-        resizeCanvas();
-        window.addEventListener('resize', resizeCanvas);
-
-        function makeBox(cx, cy, cz, sx, sy, sz, baseColor, rx = 0, ry = 0, rz = 0) {
-            const hx = sx / 2, hy = sy / 2, hz = sz / 2;
-            const rawVerts = [
-                [-hx, -hy, -hz], [hx, -hy, -hz], [hx, hy, -hz], [-hx, hy, -hz],
-                [-hx, -hy, hz], [hx, -hy, hz], [hx, hy, hz], [-hx, hy, hz]
-            ];
-            const verts = rawVerts.map(v => {
-                let [x, y, z] = v;
-                if (rx) { const c = Math.cos(rx), s = Math.sin(rx); [y, z] = [y * c - z * s, y * s + z * c]; }
-                if (ry) { const c = Math.cos(ry), s = Math.sin(ry); [x, z] = [x * c + z * s, -x * s + z * c]; }
-                if (rz) { const c = Math.cos(rz), s = Math.sin(rz); [x, y] = [x * c - y * s, x * s + y * c]; }
-                return [x + cx, y + cy, z + cz];
-            });
-            const faces = [
-                [0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7],
-                [1, 5, 6, 2], [3, 2, 6, 7], [4, 5, 1, 0]
-            ];
-            return faces.map(idx => ({ pts: idx.map(i => verts[i]), color: baseColor }));
-        }
-
-        function shadeRgb(rgb, factor) {
-            const r = Math.max(0, Math.min(255, Math.round(rgb[0] * factor)));
-            const g = Math.max(0, Math.min(255, Math.round(rgb[1] * factor)));
-            const b = Math.max(0, Math.min(255, Math.round(rgb[2] * factor)));
-            return `rgb(${r}, ${g}, ${b})`;
-        }
-
-        let rotY = 0.65, rotX = 0.42;
-        let targetRotY = 0.65, targetRotX = 0.42;
-        let dragging = false, lastX = 0, lastY = 0, t = 0;
-
-        canvas.addEventListener('pointerdown', e => {
-            dragging = true;
-            lastX = e.clientX;
-            lastY = e.clientY;
-            canvas.style.cursor = 'grabbing';
-        });
-        window.addEventListener('pointerup', () => {
-            dragging = false;
-            canvas.style.cursor = 'grab';
-        });
-        window.addEventListener('pointermove', e => {
-            if (dragging) {
-                const dx = e.clientX - lastX;
-                const dy = e.clientY - lastY;
-                lastX = e.clientX;
-                lastY = e.clientY;
-                targetRotY += dx * 0.008;
-                targetRotX = Math.max(0.18, Math.min(0.85, targetRotX + dy * 0.006));
-            }
-        });
-
-        function project(p) {
-            let [x, y, z] = p;
-            const cy = Math.cos(rotY), sy = Math.sin(rotY);
-            [x, z] = [x * cy + z * sy, -x * sy + z * cy];
-            const cx = Math.cos(rotX), sx = Math.sin(rotX);
-            [y, z] = [y * cx - z * sx, y * sx + z * cx];
-            const dist = 560;
-            const scale = dist / (dist + z);
-            return {
-                x: width / 2 + x * scale,
-                y: height / 2 + y * scale + 12,
-                z: z,
-                world: [x, y, z]
-            };
-        }
-
-        function drawFrame() {
-            ctx.clearRect(0, 0, width, height);
-            if (!reduced) {
-                t += 0.018;
-                if (!dragging) targetRotY += 0.0032;
-            }
-            rotY += (targetRotY - rotY) * 0.1;
-            rotX += (targetRotX - rotX) * 0.1;
-
-            // Soft ground shadow
-            const shadowGrad = ctx.createRadialGradient(width / 2, height / 2 + 108, 12, width / 2, height / 2 + 108, 165);
-            shadowGrad.addColorStop(0, 'rgba(17, 17, 17, 0.14)');
-            shadowGrad.addColorStop(1, 'rgba(17, 17, 17, 0)');
-            ctx.fillStyle = shadowGrad;
-            ctx.beginPath();
-            ctx.ellipse(width / 2, height / 2 + 108, 165, 42, 0, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Orbital ring
-            ctx.save();
-            ctx.strokeStyle = 'rgba(234, 88, 12, 0.22)';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            for (let i = 0; i <= 64; i++) {
-                const a = (i / 64) * Math.PI * 2;
-                const pt = project([Math.cos(a) * 145, -18 + Math.sin(a * 2 + t) * 4, Math.sin(a) * 145]);
-                if (i === 0) ctx.moveTo(pt.x, pt.y);
-                else ctx.lineTo(pt.x, pt.y);
-            }
-            ctx.stroke();
-            ctx.restore();
-
-            const hoverY = Math.sin(t * 1.4) * 8;
-            const allFaces = [
-                // Base architectural ceramic plinth
-                ...makeBox(0, 62, 0, 178, 18, 178, [244, 242, 238]),
-                ...makeBox(0, 42, 0, 128, 22, 128, [255, 255, 255]),
-                // Central floating FPT Orange sculptural prism
-                ...makeBox(0, -14 + hoverY, 0, 64, 64, 64, [234, 88, 12], 0.22, t * 0.45, 0.15),
-                // Orbiting Obsidian & Warm Ceramic event session cubes
-                ...makeBox(Math.cos(t * 0.8) * 108, -22 + Math.sin(t * 1.6) * 7, Math.sin(t * 0.8) * 108, 28, 28, 28, [24, 24, 27], t * 0.5, t * 0.7, 0),
-                ...makeBox(Math.cos(t * 0.8 + 2.1) * 108, -8 + Math.cos(t * 1.3) * 7, Math.sin(t * 0.8 + 2.1) * 108, 24, 34, 14, [255, 255, 255], 0.2, t * 0.9, 0.1),
-                ...makeBox(Math.cos(t * 0.8 + 4.2) * 108, -32 + Math.sin(t * 1.2) * 6, Math.sin(t * 0.8 + 4.2) * 108, 22, 22, 22, [249, 115, 22], 0.3, -t * 0.6, 0.2)
-            ];
-
-            const lightDir = [0.45, -0.75, -0.48];
-            const renderable = allFaces.map(f => {
-                const proj = f.pts.map(project);
-                const ax = proj[1].world[0] - proj[0].world[0];
-                const ay = proj[1].world[1] - proj[0].world[1];
-                const az = proj[1].world[2] - proj[0].world[2];
-                const bx = proj[2].world[0] - proj[0].world[0];
-                const by = proj[2].world[1] - proj[0].world[1];
-                const bz = proj[2].world[2] - proj[0].world[2];
-                const nx = ay * bz - az * by;
-                const ny = az * bx - ax * bz;
-                const nz = ax * by - ay * bx;
-                const len = Math.hypot(nx, ny, nz) || 1;
-                const dot = (nx / len) * lightDir[0] + (ny / len) * lightDir[1] + (nz / len) * lightDir[2];
-                const shade = 0.68 + Math.max(0, dot) * 0.38;
-                const avgZ = proj.reduce((s, p) => s + p.z, 0) / proj.length;
-                return { proj, nz, shade, avgZ, color: f.color };
-            }).filter(f => f.nz < 0).sort((a, b) => b.avgZ - a.avgZ);
-
-            for (const f of renderable) {
-                ctx.beginPath();
-                ctx.moveTo(f.proj[0].x, f.proj[0].y);
-                for (let i = 1; i < f.proj.length; i++) ctx.lineTo(f.proj[i].x, f.proj[i].y);
-                ctx.closePath();
-                ctx.fillStyle = shadeRgb(f.color, f.shade);
-                ctx.fill();
-                ctx.strokeStyle = 'rgba(17, 17, 17, 0.08)';
-                ctx.lineWidth = 0.8;
-                ctx.stroke();
-            }
-
-            if (!reduced) requestAnimationFrame(drawFrame);
-        }
-        drawFrame();
-    })();
     </script>
     <?php if (!empty($googleClientId)): ?>
     <script src="https://accounts.google.com/gsi/client" async defer onload="initPolymeeGoogleSignIn()"></script>
