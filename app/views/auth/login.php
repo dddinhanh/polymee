@@ -671,7 +671,7 @@
                 playsinline
                 preload="auto"
                 aria-hidden="true"
-                style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; pointer-events: none;"
+                style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 70%; z-index: 0; pointer-events: none;"
             >
                 <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260508_215831_c6a8989c-d716-4d8d-8745-e972a2eec711.mp4" type="video/mp4">
             </video>
@@ -691,9 +691,9 @@
                     </span>
                 </div>
 
-                <!-- Hero Headline Only -->
-                <h1 class="display-6 fw-bold mb-0" style="letter-spacing: -0.025em; line-height: 1.18; max-width: 560px;">
-                    Nền Tảng Điều Phối Sự Kiện & <span style="color: var(--ux-accent);">Nghiệm Thu Thù Lao CTV</span>
+                <!-- Hero Headline Only (3D Extruded & Lifted above motion) -->
+                <h1 class="display-6 fw-bold mb-0 position-relative" style="z-index: 5; letter-spacing: -0.025em; line-height: 1.18; max-width: 560px; color: #111111; text-shadow: 0 1px 0 rgba(255,255,255,0.85), 0 2px 0 #d6d3cb, 0 3px 0 #c4c0b6, 0 4px 0 #b0aba0, 0 0 20px rgba(240,240,238,0.92), 0 12px 26px rgba(17,17,17,0.22); transform: perspective(800px) translateZ(16px);">
+                    Nền Tảng Điều Phối Sự Kiện &amp; <span style="color: #EA580C; text-shadow: 0 1px 0 #ffedd5, 0 2px 0 #c2410c, 0 3px 0 #9a3412, 0 4px 0 #7c2d12, 0 0 22px rgba(240,240,238,0.95), 0 12px 26px rgba(154,52,18,0.28);">Nghiệm Thu Thù Lao CTV</span>
                 </h1>
             </div>
 
