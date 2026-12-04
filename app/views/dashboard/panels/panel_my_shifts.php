@@ -186,6 +186,7 @@ $firstRow = $myShiftRows[0] ?? null;
                             $fEventId = (int)($firstRow['event_id'] ?? 0);
                             $fIsMedia = strtoupper((string)($firstRow['shift_type'] ?? '')) === 'MEDIA';
                             $fTime = (string)($firstRow['shift_start'] ?? '');
+                            $fTitle = (string)($firstRow['event_title'] ?? 'Chưa có sự kiện');
                         ?>
 
                         <!-- Card Tóm Tắt Sự Kiện -->

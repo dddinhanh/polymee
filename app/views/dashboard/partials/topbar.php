@@ -52,43 +52,89 @@
                 </button>
 
                 <!-- 3. Thông báo Hệ thống -->
+                <?php
+                $isCtvPortalUser = empty($perms['canCreateEvent']) && empty($perms['canVerifyLecturer']) && empty($perms['canApproveAccounting']);
+                $topbarNotifItems = [];
+                if ($isCtvPortalUser) {
+                    $myUidTopbar = (int)($currentUser['id'] ?? 0);
+                    foreach (($accountingList ?? []) as $ac) {
+                        if ((int)($ac['user_id'] ?? 0) !== $myUidTopbar) continue;
+                        $acEventId = (int)($ac['event_id'] ?? 0);
+                        if ((int)($ac['lecturer_verified'] ?? 0) === 1) {
+                            $topbarNotifItems[] = [
+                                'title' => 'Minh chứng đã được Giảng viên nghiệm thu',
+                                'desc' => ($ac['shift_name'] ?? 'Ca trực') . ' • ' . ($ac['event_title'] ?? ''),
+                                'time' => !empty($ac['contract_code']) ? ('HĐ: ' . $ac['contract_code']) : 'Đã duyệt',
+                                'icon' => 'bi-patch-check-fill text-success',
+                                'onclick' => "openEventWorkspace({$acEventId}, 4)",
+                            ];
+                        } else {
+                            $topbarNotifItems[] = [
+                                'title' => 'Bạn có phân công ca trực mới',
+                                'desc' => ($ac['shift_name'] ?? 'Ca trực') . ' • ' . ($ac['event_title'] ?? ''),
+                                'time' => 'Bấm để xem ca & nộp minh chứng',
+                                'icon' => 'bi-calendar-check text-primary',
+                                'onclick' => "openEventWorkspace({$acEventId}, 2)",
+                            ];
+                        }
+                    }
+                    foreach (array_slice($events ?? [], 0, 4) as $evNotif) {
+                        if (($evNotif['status'] ?? '') !== 'Published') continue;
+                        $evNId = (int)($evNotif['id'] ?? 0);
+                        $topbarNotifItems[] = [
+                            'title' => 'Sự kiện mới mở tuyển: ' . ($evNotif['title'] ?? ''),
+                            'desc' => ($evNotif['location_name'] ?? 'Cơ sở FPoly') . ' • Bấm để đăng ký ca',
+                            'time' => !empty($evNotif['start_time']) ? date('d/m/Y H:i', strtotime((string)$evNotif['start_time'])) : '',
+                            'icon' => 'bi-megaphone text-warning',
+                            'onclick' => "openEventWorkspace({$evNId}, 2)",
+                        ];
+                    }
+                    $topbarNotifItems = array_slice($topbarNotifItems, 0, 6);
+                } else {
+                    foreach (array_slice($activityLogs ?? [], 0, 5) as $notif) {
+                        $topbarNotifItems[] = [
+                            'title' => $notif['action'] ?? 'Hoạt động',
+                            'desc' => $notif['description'] ?? 'Ghi nhận hệ thống',
+                            'time' => $notif['created_at'] ?? 'Vừa xong',
+                            'icon' => 'bi-dot',
+                            'onclick' => '',
+                        ];
+                    }
+                }
+                $topbarNotifCount = $isCtvPortalUser ? count($topbarNotifItems) : count($accountingList ?? []);
+                ?>
                 <div class="dropdown">
                     <button class="btn-topbar-bell position-relative d-inline-flex align-items-center justify-content-center" type="button" id="topbarNotificationBtn" data-bs-toggle="dropdown" aria-expanded="false" title="Thông báo hệ thống" style="width: 36px; height: 36px; border-radius: 10px; background: #FFFFFF; border: 1px solid rgba(15, 23, 42, 0.1); color: #1D1D1F;">
                         <i class="bi bi-bell" style="font-size: 15px;"></i>
                         <span class="topbar-bell-badge">
-                            <?= count($accountingList ?? []) ?>
+                            <?= $topbarNotifCount ?>
                         </span>
                     </button>
-                    <div class="dropdown-menu dropdown-menu-end shadow-sm p-2" aria-labelledby="topbarNotificationBtn" style="min-width: 310px; border-radius: 14px; background: var(--ux-surface); border: 1px solid rgba(15, 23, 42, 0.08); z-index: 1060;">
+                    <div class="dropdown-menu dropdown-menu-end shadow-sm p-2" aria-labelledby="topbarNotificationBtn" style="min-width: 320px; border-radius: 14px; background: var(--ux-surface); border: 1px solid rgba(15, 23, 42, 0.08); z-index: 1060;">
                         <div class="px-2.5 py-1.5 border-bottom d-flex align-items-center justify-content-between mb-1" style="border-color: rgba(15, 23, 42, 0.06) !important;">
                             <div class="fw-semibold d-flex align-items-center gap-1.5" style="font-size: 12.5px; color: var(--ux-ink);">
                                 <i class="bi bi-bell"></i> Thông báo
                             </div>
                             <span class="text-muted num-tabular" style="font-size: 11px;">
-                                <?= count($accountingList ?? []) ?> mục
+                                <?= $topbarNotifCount ?> mục
                             </span>
                         </div>
-                        <div class="d-flex flex-column gap-1 py-1" style="max-height: 260px; overflow-y: auto;">
-                            <?php 
-                            $recentNotifications = array_slice($activityLogs ?? [], 0, 4);
-                            if (!empty($recentNotifications)):
-                                foreach ($recentNotifications as $notif): 
-                            ?>
-                            <div class="p-2 rounded-2 d-flex align-items-start gap-2" style="font-size: 11.5px; background: rgba(15, 23, 42, 0.025);">
-                                <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 mt-0.5" style="width: 22px; height: 22px; background: rgba(15, 23, 42, 0.06); color: #1D1D1F; font-size: 10px;">
-                                    <i class="bi bi-dot"></i>
+                        <div class="d-flex flex-column gap-1 py-1" style="max-height: 280px; overflow-y: auto;">
+                            <?php if (!empty($topbarNotifItems)): ?>
+                                <?php foreach ($topbarNotifItems as $notif): ?>
+                                <div class="p-2 rounded-2 d-flex align-items-start gap-2 <?= !empty($notif['onclick']) ? 'cursor-pointer' : '' ?>" <?= !empty($notif['onclick']) ? 'onclick="' . htmlspecialchars($notif['onclick']) . '"' : '' ?> style="font-size: 11.5px; background: rgba(15, 23, 42, 0.025);">
+                                    <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 mt-0.5" style="width: 24px; height: 24px; background: rgba(15, 23, 42, 0.06); color: #1D1D1F; font-size: 11px;">
+                                        <i class="bi <?= htmlspecialchars($notif['icon']) ?>"></i>
+                                    </div>
+                                    <div class="flex-grow-1 overflow-hidden">
+                                        <div class="fw-semibold text-truncate" style="color: var(--ux-ink); font-size: 11.5px;"><?= htmlspecialchars($notif['title']) ?></div>
+                                        <div class="text-muted text-truncate" style="font-size: 10.5px;"><?= htmlspecialchars($notif['desc']) ?></div>
+                                        <small class="text-secondary" style="font-size: 9.5px;"><?= htmlspecialchars($notif['time']) ?></small>
+                                    </div>
                                 </div>
-                                <div class="flex-grow-1 overflow-hidden">
-                                    <div class="fw-semibold text-truncate" style="color: var(--ux-ink); font-size: 11.5px;"><?= htmlspecialchars($notif['action'] ?? 'Hoạt động') ?></div>
-                                    <div class="text-muted text-truncate" style="font-size: 10.5px;"><?= htmlspecialchars($notif['description'] ?? 'Ghi nhận hệ thống') ?></div>
-                                    <small class="text-secondary" style="font-size: 9.5px;"><?= htmlspecialchars($notif['created_at'] ?? 'Vừa xong') ?></small>
-                                </div>
-                            </div>
-                            <?php 
-                                endforeach;
-                            else: 
-                            ?>
-                            <div class="p-3 text-center text-muted" style="font-size: 11.5px;">Không có thông báo mới</div>
+                                <?php endforeach; ?>
+                            <?php else: ?>
+                                <div class="p-3 text-center text-muted" style="font-size: 11.5px;">Không có thông báo mới</div>
                             <?php endif; ?>
                         </div>
                         <?php if (!empty($perms['canViewAuditLogs'])): ?>

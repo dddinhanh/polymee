@@ -5788,12 +5788,30 @@ function openEventWorkspace(eventId, defaultTab = 2) {
     updateWorkspaceDescCount();
 
     const canEditThisEvent = ws.canDeleteAnyEvent || (ws.canCreateEvent && Number(ev.created_by) === Number(ws.currentUserId));
+    const editForm = document.getElementById('wsEventEditForm');
+    const roCard = document.getElementById('wsReadOnlyEventCard');
     const crudBar = document.getElementById('wsEventCrudActions');
-    if (crudBar) crudBar.style.display = canEditThisEvent ? 'flex' : 'none';
+    if (editForm) editForm.classList.toggle('d-none', !canEditThisEvent);
+    if (roCard) roCard.classList.toggle('d-none', canEditThisEvent);
+    if (crudBar) {
+        crudBar.classList.toggle('d-none', !canEditThisEvent);
+        crudBar.classList.toggle('d-flex', canEditThisEvent);
+    }
     ['wsEditTitle', 'wsEditStatus', 'wsEditLocation', 'wsEditDepartment', 'wsEditStart', 'wsEditEnd', 'wsEditDescription'].forEach(fid => {
         const fel = document.getElementById(fid);
         if (fel) fel.disabled = !canEditThisEvent;
     });
+
+    const setRo = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v || '—'; };
+    const statusLabelsRo = { Published: 'Đã công bố (Mở tuyển)', Completed: 'Đã hoàn thành', Draft: 'Bản nháp', Cancelled: 'Đã hủy' };
+    const roStart = ev.start_time ? `${ev.start_time.slice(8, 10)}/${ev.start_time.slice(5, 7)}/${ev.start_time.slice(0, 4)} ${ev.start_time.slice(11, 16)}` : '';
+    const roEnd = ev.end_time ? ev.end_time.slice(11, 16) : '';
+    setRo('wsRoTitle', ev.title);
+    setRo('wsRoStatus', statusLabelsRo[ev.status] || ev.status);
+    setRo('wsRoLocation', ev.location_name);
+    setRo('wsRoDepartment', ev.department);
+    setRo('wsRoTime', roStart ? `${roStart}${roEnd ? ' – ' + roEnd : ''}` : '—');
+    setRo('wsRoDescription', ev.description || 'Chưa có mô tả chi tiết cho sự kiện này.');
 
     renderWorkspaceTabsData(activeWorkspaceEventId);
     switchWorkspaceTab(defaultTab || 2);
@@ -5840,7 +5858,11 @@ function renderWorkspaceTabsData(eventId) {
     const ev = (ws.events || []).find(item => Number(item.id) === Number(eventId)) || {};
     const evSessions = (ws.sessions || []).filter(s => Number(s.event_id) === Number(eventId) && s.status !== 'Cancelled');
     const evShifts = (ws.shifts || []).filter(s => Number(s.event_id) === Number(eventId));
-    const evAssigns = (ws.assignments || []).filter(a => Number(a.event_id) === Number(eventId));
+    const isCtvOnly = !ws.canCreateEvent && !ws.canCreateShift && !ws.canVerifyLecturer && !ws.canApproveAccounting;
+    const allEvAssigns = (ws.assignments || []).filter(a => Number(a.event_id) === Number(eventId));
+    const evAssigns = isCtvOnly
+        ? allEvAssigns.filter(a => Number(a.user_id) === Number(ws.currentUserId))
+        : allEvAssigns;
 
     const cShifts = document.getElementById('wsTabCountShifts');
     const cProofs = document.getElementById('wsTabCountProofs');
@@ -5869,17 +5891,23 @@ function renderWorkspaceTabsData(eventId) {
 
     const hintEl = document.getElementById('wsTab1AiHintText');
     if (hintEl) {
-        const totalNeed = evShifts.reduce((s, sh) => s + Number(sh.target_qty || 0), 0);
-        const totalAssigned = evAssigns.length;
-        const pendingVerify = evAssigns.filter(a => Number(a.lecturer_verified) !== 1 && (a.proof_drive_url || a.proof_image_url)).length;
-        if (evShifts.length === 0) {
-            hintEl.textContent = 'Sự kiện chưa có ca trực nào. Chuyển sang Tab 2 để thêm buổi hoạt động hoặc phân công CTV.';
-        } else if (totalAssigned < totalNeed) {
-            hintEl.textContent = `Còn thiếu ${(totalNeed - totalAssigned).toLocaleString('vi-VN')} vị trí CTV cho ${evShifts.length} ca trực. Bạn có thể dùng "AI Gợi ý CTV rảnh" ở Tab 2.`;
-        } else if (pendingVerify > 0) {
-            hintEl.textContent = `Có ${pendingVerify} minh chứng đã nộp đang chờ nghiệm thu ở Tab 3.`;
+        if (isCtvOnly) {
+            hintEl.textContent = evAssigns.length > 0
+                ? `Bạn đã được phân công ${evAssigns.length} ca trong sự kiện này. Chuyển sang Tab 3 để nộp hoặc theo dõi minh chứng.`
+                : 'Xem danh sách các buổi và ca trực ở Tab 2 để đăng ký nhận ca phù hợp với lịch học của bạn.';
         } else {
-            hintEl.textContent = 'Nhân sự và hồ sơ sự kiện đã đầy đủ. Kiểm tra đối soát và chi trả ở Tab 3 & Tab 4.';
+            const totalNeed = evShifts.reduce((s, sh) => s + Number(sh.target_qty || 0), 0);
+            const totalAssigned = allEvAssigns.length;
+            const pendingVerify = evAssigns.filter(a => Number(a.lecturer_verified) !== 1 && (a.proof_drive_url || a.proof_image_url)).length;
+            if (evShifts.length === 0) {
+                hintEl.textContent = 'Sự kiện chưa có ca trực nào. Chuyển sang Tab 2 để thêm buổi hoạt động hoặc phân công CTV.';
+            } else if (totalAssigned < totalNeed) {
+                hintEl.textContent = `Còn thiếu ${(totalNeed - totalAssigned).toLocaleString('vi-VN')} vị trí CTV cho ${evShifts.length} ca trực. Bạn có thể dùng "AI Gợi ý CTV rảnh" ở Tab 2.`;
+            } else if (pendingVerify > 0) {
+                hintEl.textContent = `Có ${pendingVerify} minh chứng đã nộp đang chờ nghiệm thu ở Tab 3.`;
+            } else {
+                hintEl.textContent = 'Nhân sự và hồ sơ sự kiện đã đầy đủ. Kiểm tra đối soát và chi trả ở Tab 3 & Tab 4.';
+            }
         }
     }
 
@@ -6034,7 +6062,8 @@ function renderWorkspaceProofsTab(eventId) {
     const ws = window.POLYMEE_WORKSPACE_DATA;
     const proofsBox = document.getElementById('wsProofsContainer');
     if (!ws || !proofsBox) return;
-    const evAssigns = (ws.assignments || []).filter(a => Number(a.event_id) === Number(eventId));
+    const isCtvOnly = !ws.canCreateEvent && !ws.canCreateShift && !ws.canVerifyLecturer && !ws.canApproveAccounting;
+    const evAssigns = (ws.assignments || []).filter(a => Number(a.event_id) === Number(eventId) && (!isCtvOnly || Number(a.user_id) === Number(ws.currentUserId)));
 
     const totalCount = evAssigns.length;
     const approvedCount = evAssigns.filter(a => Number(a.lecturer_verified) === 1).length;
@@ -6191,7 +6220,8 @@ function renderWorkspaceContractsTab(eventId) {
     const ws = window.POLYMEE_WORKSPACE_DATA;
     const contractsBox = document.getElementById('wsContractsContainer');
     if (!ws || !contractsBox) return;
-    const evAssigns = (ws.assignments || []).filter(a => Number(a.event_id) === Number(eventId));
+    const isCtvOnly = !ws.canCreateEvent && !ws.canCreateShift && !ws.canVerifyLecturer && !ws.canApproveAccounting;
+    const evAssigns = (ws.assignments || []).filter(a => Number(a.event_id) === Number(eventId) && (!isCtvOnly || Number(a.user_id) === Number(ws.currentUserId)));
     const verifiedRows = evAssigns.filter(a => Number(a.lecturer_verified) === 1);
 
     const totalContracts = verifiedRows.length;

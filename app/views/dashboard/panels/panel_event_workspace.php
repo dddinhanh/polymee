@@ -97,6 +97,41 @@ $wsPayload = [
                             <i class="bi bi-info-circle text-muted"></i>
                             <h3 class="mb-0 fw-semibold text-dark" style="font-size: 15px;">Thông tin sự kiện</h3>
                         </div>
+                        <!-- Chế độ chỉ xem cho CTV / người không có quyền sửa -->
+                        <div id="wsReadOnlyEventCard" class="d-none">
+                            <div class="row g-3 mb-3">
+                                <div class="col-12 col-md-8">
+                                    <div class="text-muted" style="font-size: 12px;">Tên sự kiện</div>
+                                    <div class="fw-semibold text-dark mt-0.5" id="wsRoTitle" style="font-size: 15px;">—</div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <div class="text-muted" style="font-size: 12px;">Trạng thái</div>
+                                    <div class="fw-medium text-dark mt-0.5" id="wsRoStatus" style="font-size: 13.5px;">—</div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <div class="text-muted" style="font-size: 12px;">Phòng / Hội trường</div>
+                                    <div class="fw-medium text-dark mt-0.5" id="wsRoLocation" style="font-size: 13.5px;">—</div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <div class="text-muted" style="font-size: 12px;">Bộ môn phụ trách</div>
+                                    <div class="fw-medium text-dark mt-0.5" id="wsRoDepartment" style="font-size: 13.5px;">—</div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <div class="text-muted" style="font-size: 12px;">Thời gian tổ chức</div>
+                                    <div class="fw-medium text-dark mt-0.5 num-tabular" id="wsRoTime" style="font-size: 13.5px;">—</div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="text-muted mb-1" style="font-size: 12px;">Mô tả sự kiện</div>
+                                    <div class="p-3 rounded-3 bg-light border text-dark" id="wsRoDescription" style="font-size: 13px; line-height: 1.55;">—</div>
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-end pt-3 border-top" style="border-color: rgba(17,17,17,0.06) !important;">
+                                <button type="button" class="btn btn-dark btn-sm rounded-pill px-4" onclick="switchWorkspaceTab(2)">
+                                    Xem &amp; Đăng ký ca trực <i class="bi bi-arrow-right ms-1"></i>
+                                </button>
+                            </div>
+                        </div>
+
                         <form id="wsEventEditForm" onsubmit="handleWorkspaceEventUpdate(event)">
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken ?? '') ?>">
                             <input type="hidden" name="event_id" id="wsEditEventId" value="">
