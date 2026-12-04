@@ -91,11 +91,11 @@
         overflow: hidden;
     }
 
-    /* Left Column: Nền trắng kem ấm áp với Ambient Motion */
+    /* Left Column: Nền màu be ấm (Warm Beige) với không gian 3D */
     .auth-hero-pane {
         flex: 1.1;
-        background: #FAF8F5 !important;
-        border-right: 1px solid rgba(0, 0, 0, 0.07);
+        background: #EDE8DD !important;
+        border-right: 1px solid rgba(17, 17, 17, 0.08);
         padding: 28px 40px;
         display: flex;
         flex-direction: column;
