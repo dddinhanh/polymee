@@ -663,7 +663,7 @@
 
         <!-- Left Column: Hero Identity Showcase -->
         <div class="auth-hero-pane" id="authHeroPane">
-            <!-- Hand Motion Background Video (Plain #f0f0ee backdrop, no extra decorative shapes) -->
+            <!-- Hand Motion Background Video (Placed below calm headline zone with soft #f0f0ee edge fade) -->
             <video
                 autoplay
                 muted
@@ -671,7 +671,7 @@
                 playsinline
                 preload="auto"
                 aria-hidden="true"
-                style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 70%; z-index: 0; pointer-events: none;"
+                style="position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 74%; object-fit: cover; object-position: center 45%; z-index: 0; pointer-events: none; -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 20%, black 90%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0%, black 20%, black 90%, transparent 100%);"
             >
                 <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260508_215831_c6a8989c-d716-4d8d-8745-e972a2eec711.mp4" type="video/mp4">
             </video>
@@ -686,14 +686,14 @@
                         <div class="vr" style="height: 26px; opacity: 0.3; background-color: var(--ux-line-2);"></div>
                         <span class="fw-bold fs-4 tracking-tight" style="color: var(--ux-ink);">Poly<strong style="color: var(--ux-accent);">Mee</strong></span>
                     </div>
-                    <span class="badge rounded-pill" style="background: rgba(15, 23, 42, 0.05); color: var(--ux-ink-2); border: 1px solid rgba(15, 23, 42, 0.08); font-size: 11px; font-weight: 500; padding: 6px 12px;">
+                    <span class="badge rounded-pill" style="background: rgba(17, 17, 17, 0.05); color: var(--ux-ink-2); border: 1px solid rgba(17, 17, 17, 0.08); font-size: 11px; font-weight: 500; padding: 6px 12px;">
                         FPT Polytechnic • Đồng Nai
                     </span>
                 </div>
 
-                <!-- Hero Headline Only (3D Extruded & Lifted above motion) -->
-                <h1 class="display-6 fw-bold mb-0 position-relative" style="z-index: 5; letter-spacing: -0.025em; line-height: 1.18; max-width: 560px; color: #111111; text-shadow: 0 1px 0 rgba(255,255,255,0.85), 0 2px 0 #d6d3cb, 0 3px 0 #c4c0b6, 0 4px 0 #b0aba0, 0 0 20px rgba(240,240,238,0.92), 0 12px 26px rgba(17,17,17,0.22); transform: perspective(800px) translateZ(16px);">
-                    Nền Tảng Điều Phối Sự Kiện &amp; <span style="color: #EA580C; text-shadow: 0 1px 0 #ffedd5, 0 2px 0 #c2410c, 0 3px 0 #9a3412, 0 4px 0 #7c2d12, 0 0 22px rgba(240,240,238,0.95), 0 12px 26px rgba(154,52,18,0.28);">Nghiệm Thu Thù Lao CTV</span>
+                <!-- Hero Headline (Unslop / Apple-style: Crisp typography on calm #f0f0ee space) -->
+                <h1 class="mb-0" style="font-size: clamp(1.75rem, 2.5vw, 2.25rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; max-width: 520px; color: #111111;">
+                    Nền Tảng Điều Phối Sự Kiện &amp; <span style="color: #EA580C;">Nghiệm Thu Thù Lao CTV</span>
                 </h1>
             </div>
 
