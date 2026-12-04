@@ -129,11 +129,17 @@ foreach ($roles as $roleName => $roleId) {
         "[$roleName] Còn tồn tại subtitle dưới tiêu đề"
     );
 
-    // 5. Nút chức năng bên phải đầy đủ
+    // 5. Nút chức năng bên phải đầy đủ (CTV/Media không có quyền tạo lịch nên ẩn btnCreateCalendarSchedule)
+    $expectsCreateScheduleBtn = in_array($uid, [1, 2, 8], true);
+    $hasValidActionCluster = ($expectsCreateScheduleBtn ? str_contains($html, 'btnCreateCalendarSchedule') : !str_contains($html, 'btnCreateCalendarSchedule'))
+        && str_contains($html, 'topbarNotificationBtn')
+        && str_contains($html, 'btn-topbar-ai');
     assertRule(
-        str_contains($html, 'btnCreateCalendarSchedule') && str_contains($html, 'topbarNotificationBtn') && str_contains($html, 'btn-topbar-ai'),
-        "[$roleName] Đầy đủ nút Tạo lịch, Thông báo, Trợ lý AI và Tài khoản",
-        "[$roleName] Thiếu nút chức năng trên topbar"
+        $hasValidActionCluster,
+        $expectsCreateScheduleBtn
+            ? "[$roleName] Đầy đủ nút Tạo lịch, Thông báo, Trợ lý AI và Tài khoản"
+            : "[$roleName] Ẩn nút Tạo lịch đúng phân quyền và đầy đủ Thông báo, Trợ lý AI",
+        "[$roleName] Nút chức năng trên topbar không khớp phân quyền"
     );
 }
 

@@ -43,11 +43,6 @@
                         <?php endif; ?>
                     </ul>
                 </div>
-                <?php else: ?>
-                <button type="button" class="btn btn-studio-obsidian d-inline-flex align-items-center gap-1.5" id="btnCreateCalendarSchedule" onclick="showAddNoteModal()" style="height: 36px; padding: 0 14px !important; font-size: 12.5px !important;">
-                    <i class="bi bi-plus-lg"></i>
-                    <span>Tạo lịch</span>
-                </button>
                 <?php endif; ?>
 
                 <!-- 2. Trợ lý AI (Quiet Minimal Pill) -->
