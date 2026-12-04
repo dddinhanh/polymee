@@ -689,99 +689,14 @@
                     </span>
                 </div>
 
-                <!-- Hero Headline -->
-                <h1 class="display-6 fw-bold mb-3" style="letter-spacing: -0.025em; line-height: 1.2;">
+                <!-- Hero Headline Only -->
+                <h1 class="display-6 fw-bold mb-3" style="letter-spacing: -0.025em; line-height: 1.18; max-width: 560px;">
                     Nền Tảng Điều Phối Sự Kiện & <span style="color: var(--ux-accent);">Nghiệm Thu Thù Lao CTV</span>
                 </h1>
-                <p class="mb-4" style="color: var(--ux-ink-3); font-size: 15px; max-width: 520px; line-height: 1.6;">
-                    PolyMee đồng bộ hóa toàn bộ quy trình từ đăng ký ca trực, kiểm tra xung đột thời gian thực, chụp ảnh minh chứng tại chỗ, ký hợp đồng điện tử và quyết toán tài chính FPT Polytechnic.
-                </p>
 
-                <!-- 4 Core Engine Showcases (3 Màu Chuẩn Logo FPT: Cam, Xanh Lá, Xanh Dương) -->
-                <div class="d-flex flex-column gap-2.5 mb-4" style="max-width: 540px;">
-                    <div class="feature-pill" style="border-left: 3.5px solid #EA580C !important;">
-                        <div class="feature-icon-box" style="color: #EA580C; background: rgba(234, 88, 12, 0.12);">
-                            <i class="bi bi-shield-check"></i>
-                        </div>
-                        <div>
-                            <strong style="color: var(--ux-ink); font-size: 13.5px;">Interval Collision Engine</strong>
-                            <div style="font-size: 12px; color: var(--ux-ink-3);">Tự động phát hiện và chặn trùng ca trực tức thời theo mốc thời gian giao thoa.</div>
-                        </div>
-                    </div>
-
-                    <div class="feature-pill" style="border-left: 3.5px solid #16A34A !important;">
-                        <div class="feature-icon-box" style="color: #16A34A; background: rgba(22, 163, 74, 0.12);">
-                            <i class="bi bi-camera-fill"></i>
-                        </div>
-                        <div>
-                            <strong style="color: var(--ux-ink); font-size: 13.5px;">Minh Chứng Hiện Trường (Zero Fraud)</strong>
-                            <div style="font-size: 12px; color: var(--ux-ink-3);">CTV chụp ảnh có mặt thực tế, Giảng viên nghiệm thu và tự động sinh hợp đồng chuẩn A4.</div>
-                        </div>
-                    </div>
-
-                    <div class="feature-pill" style="border-left: 3.5px solid #0054A6 !important;">
-                        <div class="feature-icon-box" style="color: #0054A6; background: rgba(0, 84, 166, 0.12);">
-                            <i class="bi bi-robot"></i>
-                        </div>
-                        <div>
-                            <strong style="color: var(--ux-ink); font-size: 13.5px;">Trợ Lý AI Function Calling 4.0</strong>
-                            <div style="font-size: 12px; color: var(--ux-ink-3);">Admin/BTC có thể hỏi tự nhiên: tra cứu phòng trống, lọc CTV rảnh, gửi email và đặt lịch tự động.</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Animated Event Timeline -->
-                <div class="event-timeline-box" aria-label="Tiến trình điều phối sự kiện">
-                    <div class="timeline-header-row">
-                        <span>Luồng điều phối sự kiện trực tiếp</span>
-                        <span class="num-tabular font-monospace" style="font-size: 10.5px; color: #EA580C;">5 chặng vận hành</span>
-                    </div>
-                    <div class="timeline-track-wrap">
-                        <div class="timeline-track-bg"></div>
-                        <div class="timeline-track-progress"></div>
-                        <div class="timeline-steps-grid">
-                            <div class="timeline-step-item" style="--stagger: 120ms;" tabindex="0">
-                                <div class="timeline-dot"></div>
-                                <div class="timeline-card" style="--float-dur: 7.2s; --float-delay: 0s;">
-                                    <div class="timeline-card-title">Workshop</div>
-                                    <div class="timeline-card-time">08:00</div>
-                                </div>
-                                <div class="timeline-tooltip"><strong>Workshop</strong><br>Đón tiếp diễn giả &amp; check-in sinh viên tại sảnh.</div>
-                            </div>
-                            <div class="timeline-step-item" style="--stagger: 240ms;" tabindex="0">
-                                <div class="timeline-dot"></div>
-                                <div class="timeline-card" style="--float-dur: 8.4s; --float-delay: 0.6s;">
-                                    <div class="timeline-card-title">Hậu cần</div>
-                                    <div class="timeline-card-time">09:30</div>
-                                </div>
-                                <div class="timeline-tooltip"><strong>Hậu cần</strong><br>Setup âm thanh, micro &amp; điều phối khu vực sự kiện.</div>
-                            </div>
-                            <div class="timeline-step-item" style="--stagger: 360ms;" tabindex="0">
-                                <div class="timeline-dot"></div>
-                                <div class="timeline-card" style="--float-dur: 7.8s; --float-delay: 1.2s;">
-                                    <div class="timeline-card-title">Tổng duyệt</div>
-                                    <div class="timeline-card-time">13:00</div>
-                                </div>
-                                <div class="timeline-tooltip"><strong>Tổng duyệt</strong><br>Chạy thử kịch bản ánh sáng, slide &amp; kiểm tra xung đột ca.</div>
-                            </div>
-                            <div class="timeline-step-item" style="--stagger: 480ms;" tabindex="0">
-                                <div class="timeline-dot"></div>
-                                <div class="timeline-card" style="--float-dur: 8.8s; --float-delay: 0.3s;">
-                                    <div class="timeline-card-title">Media</div>
-                                    <div class="timeline-card-time">15:00</div>
-                                </div>
-                                <div class="timeline-tooltip"><strong>Media</strong><br>Ghi hình, chụp ảnh hiện trường &amp; bàn giao link Drive.</div>
-                            </div>
-                            <div class="timeline-step-item" style="--stagger: 600ms;" tabindex="0">
-                                <div class="timeline-dot"></div>
-                                <div class="timeline-card" style="--float-dur: 6.8s; --float-delay: 0.9s;">
-                                    <div class="timeline-card-title">Chung kết</div>
-                                    <div class="timeline-card-time">18:30</div>
-                                </div>
-                                <div class="timeline-tooltip"><strong>Chung kết</strong><br>Vận hành cao điểm, nghiệm thu &amp; xuất hợp đồng điện tử.</div>
-                            </div>
-                        </div>
-                    </div>
+                <!-- Interactive 3D Sculptural Stage -->
+                <div class="position-relative w-100 flex-grow-1 d-flex align-items-center justify-content-center my-2" style="min-height: 360px;">
+                    <canvas id="polymee3dHeroCanvas" aria-label="Mô hình 3D không gian sự kiện PolyMee" style="width: 100%; height: 400px; max-width: 560px; cursor: grab; touch-action: none;"></canvas>
                 </div>
             </div>
 
@@ -889,6 +804,46 @@
                         <i class="bi bi-box-arrow-in-right me-1.5"></i> Đăng Nhập Vào Hệ Thống
                     </button>
                 </form>
+
+                <!-- Ngăn cách "hoặc" + Tiếp tục với Google (Apple-style tối giản, chuẩn Google Branding) -->
+                <div class="d-flex align-items-center gap-2.5 my-3" aria-hidden="true">
+                    <div class="flex-grow-1" style="height: 1px; background: var(--ux-line);"></div>
+                    <span style="font-size: 12px; color: var(--ux-ink-3); font-weight: 500;">hoặc</span>
+                    <div class="flex-grow-1" style="height: 1px; background: var(--ux-line);"></div>
+                </div>
+
+                <div id="googleAuthStatusAlert" class="alert alert-danger py-2 px-3 small mb-2.5 d-none" role="alert" style="font-size: 12.5px; border-radius: 10px;"></div>
+
+                <div id="googleSignInWrapper" class="mb-3">
+                    <?php if (!empty($googleClientId)): ?>
+                        <div id="googleGisButtonContainer" class="d-flex justify-content-center w-100" style="min-height: 42px;"></div>
+                    <?php else: ?>
+                        <button type="button" id="googleFallbackBtn" onclick="showGoogleConfigNotice()" class="w-100 d-flex align-items-center justify-content-center gap-2.5 bg-white" style="height: 42px; border: 1px solid #DADCE0; border-radius: 8px; color: #3C4043; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease;">
+                            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+                                <path fill="#4285F4" d="M17.64 9.2045c0-.6381-.0573-1.2518-.1636-1.8409H9v3.4814h4.8436c-.2086 1.125-.8427 2.0782-1.7959 2.7164v2.2581h2.9087c1.7018-1.5668 2.6836-3.874 2.6836-6.615z"/>
+                                <path fill="#34A853" d="M9 18c2.43 0 4.4673-.806 5.9564-2.1805l-2.9087-2.2581c-.8059.54-1.8368.859-3.0477.859-2.344 0-4.3282-1.5831-5.036-3.7104H.9574v2.3318C2.4382 15.9832 5.4818 18 9 18z"/>
+                                <path fill="#FBBC05" d="M3.964 10.71c-.18-.54-.2822-1.1168-.2822-1.71s.1023-1.17.2823-1.71V4.9582H.9573A8.9965 8.9965 0 0 0 0 9c0 1.4523.3477 2.8268.9573 4.0418L3.964 10.71z"/>
+                                <path fill="#EA4335" d="M9 3.5795c1.3214 0 2.5077.4541 3.4405 1.346l2.5813-2.5814C13.4632.8918 11.4259 0 9 0 5.4818 0 2.4382 2.0168.9573 4.9582L3.964 7.29C4.6718 5.1627 6.6559 3.5795 9 3.5795z"/>
+                            </svg>
+                            <span>Tiếp tục với Google</span>
+                        </button>
+                    <?php endif; ?>
+                </div>
+
+                <!-- Xác minh liên kết tài khoản Google với tài khoản PolyMee có sẵn -->
+                <div id="googleLinkBox" class="p-3 rounded-3 border bg-light mb-3 <?= !empty($pendingGoogleLink) ? '' : 'd-none' ?>" style="border-color: var(--ux-line) !important;">
+                    <div class="fw-semibold text-dark mb-1" style="font-size: 13px;">Xác minh liên kết tài khoản Google</div>
+                    <div class="text-muted mb-2.5" id="googleLinkHint" style="font-size: 12px; line-height: 1.45;">
+                        <?= !empty($pendingGoogleLink) ? ('Nhập mật khẩu PolyMee của tài khoản <strong>' . htmlspecialchars((string)($pendingGoogleLink['email'] ?? '')) . '</strong> để hoàn tất liên kết an toàn.') : '' ?>
+                    </div>
+                    <form id="googleLinkForm" onsubmit="submitGoogleLinkForm(event)" class="d-flex flex-column gap-2">
+                        <input type="password" id="googleLinkPassword" class="form-control form-control-sm" placeholder="Nhập mật khẩu PolyMee hiện tại..." required>
+                        <div class="d-flex gap-2">
+                            <button type="submit" id="googleLinkSubmitBtn" class="btn btn-dark btn-sm rounded-pill px-3 flex-grow-1">Xác minh &amp; Liên kết</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="document.getElementById('googleLinkBox').classList.add('d-none')">Hủy</button>
+                        </div>
+                    </form>
+                </div>
 
                 <div class="text-center pb-2.5 border-bottom mb-3" style="font-size: 12.5px; border-color: var(--ux-line) !important;">
                     <span style="color: var(--ux-ink-3);">Chưa có tài khoản CTV?</span>
@@ -1047,7 +1002,285 @@
             btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Đang xác thực...';
         });
     })();
+
+    const POLYMEE_AUTH_CSRF = <?= json_encode($csrfToken ?? '', JSON_UNESCAPED_UNICODE) ?>;
+    const POLYMEE_GOOGLE_CLIENT_ID = <?= json_encode($googleClientId ?? '', JSON_UNESCAPED_UNICODE) ?>;
+
+    function showGoogleAuthAlert(message, isWarning) {
+        const alertEl = document.getElementById('googleAuthStatusAlert');
+        if (!alertEl) return;
+        alertEl.className = 'alert py-2 px-3 small mb-2.5 ' + (isWarning ? 'alert-warning' : 'alert-danger');
+        alertEl.textContent = message;
+        alertEl.classList.remove('d-none');
+    }
+
+    function showGoogleConfigNotice() {
+        showGoogleAuthAlert('Chưa cấu hình GOOGLE_CLIENT_ID. Vui lòng thiết lập biến môi trường GOOGLE_CLIENT_ID hoặc file config/google_oauth.local.php.', true);
+    }
+
+    async function handleGoogleCredentialResponse(response) {
+        const alertEl = document.getElementById('googleAuthStatusAlert');
+        if (alertEl) alertEl.classList.add('d-none');
+        if (!response || !response.credential) {
+            showGoogleAuthAlert('Không nhận được mã xác thực từ Google.', false);
+            return;
+        }
+        try {
+            const res = await fetch('/auth/googleCallback', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                body: JSON.stringify({
+                    credential: response.credential,
+                    csrf_token: POLYMEE_AUTH_CSRF
+                })
+            });
+            const data = await res.json();
+            if (data.success && data.redirect) {
+                window.location.href = data.redirect;
+                return;
+            }
+            if (data.requires_link) {
+                const linkBox = document.getElementById('googleLinkBox');
+                const hintEl = document.getElementById('googleLinkHint');
+                if (hintEl) {
+                    hintEl.textContent = `Tìm thấy tài khoản ${data.full_name || ''} (${data.email || ''}). Nhập mật khẩu PolyMee hiện tại để xác minh và liên kết Google an toàn.`;
+                }
+                if (linkBox) linkBox.classList.remove('d-none');
+                return;
+            }
+            showGoogleAuthAlert(data.message || 'Đăng nhập Google không thành công.', false);
+        } catch (e) {
+            showGoogleAuthAlert('Lỗi kết nối khi xác thực Google Sign-In.', false);
+        }
+    }
+
+    async function submitGoogleLinkForm(event) {
+        event.preventDefault();
+        const pwdInput = document.getElementById('googleLinkPassword');
+        const btn = document.getElementById('googleLinkSubmitBtn');
+        const password = pwdInput ? pwdInput.value : '';
+        if (!password) return;
+        if (btn) btn.disabled = true;
+        try {
+            const res = await fetch('/auth/linkGoogle', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                body: JSON.stringify({
+                    password: password,
+                    csrf_token: POLYMEE_AUTH_CSRF
+                })
+            });
+            const data = await res.json();
+            if (data.success && data.redirect) {
+                window.location.href = data.redirect;
+                return;
+            }
+            showGoogleAuthAlert(data.message || 'Không thể liên kết tài khoản Google.', false);
+        } catch (e) {
+            showGoogleAuthAlert('Lỗi kết nối khi liên kết tài khoản Google.', false);
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    function initPolymeeGoogleSignIn() {
+        if (!POLYMEE_GOOGLE_CLIENT_ID || typeof google === 'undefined' || !google.accounts || !google.accounts.id) return;
+        const container = document.getElementById('googleGisButtonContainer');
+        if (!container) return;
+        google.accounts.id.initialize({
+            client_id: POLYMEE_GOOGLE_CLIENT_ID,
+            callback: handleGoogleCredentialResponse,
+            auto_select: false,
+            cancel_on_tap_outside: true
+        });
+        const targetWidth = Math.min(400, Math.max(240, container.parentElement ? container.parentElement.clientWidth : 360));
+        google.accounts.id.renderButton(container, {
+            theme: 'outline',
+            size: 'large',
+            type: 'standard',
+            shape: 'rectangular',
+            text: 'continue_with',
+            logo_alignment: 'left',
+            locale: 'vi',
+            width: targetWidth
+        });
+    }
+
+    window.addEventListener('load', initPolymeeGoogleSignIn);
+
+    // Interactive 3D Sculptural Stage (Self-contained 60fps 3D Engine)
+    (function () {
+        const canvas = document.getElementById('polymee3dHeroCanvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        let width = 560, height = 400, dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        function resizeCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            width = Math.max(300, rect.width || 560);
+            height = Math.max(280, rect.height || 400);
+            canvas.width = Math.round(width * dpr);
+            canvas.height = Math.round(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        function makeBox(cx, cy, cz, sx, sy, sz, baseColor, rx = 0, ry = 0, rz = 0) {
+            const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+            const rawVerts = [
+                [-hx, -hy, -hz], [hx, -hy, -hz], [hx, hy, -hz], [-hx, hy, -hz],
+                [-hx, -hy, hz], [hx, -hy, hz], [hx, hy, hz], [-hx, hy, hz]
+            ];
+            const verts = rawVerts.map(v => {
+                let [x, y, z] = v;
+                if (rx) { const c = Math.cos(rx), s = Math.sin(rx); [y, z] = [y * c - z * s, y * s + z * c]; }
+                if (ry) { const c = Math.cos(ry), s = Math.sin(ry); [x, z] = [x * c + z * s, -x * s + z * c]; }
+                if (rz) { const c = Math.cos(rz), s = Math.sin(rz); [x, y] = [x * c - y * s, x * s + y * c]; }
+                return [x + cx, y + cy, z + cz];
+            });
+            const faces = [
+                [0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7],
+                [1, 5, 6, 2], [3, 2, 6, 7], [4, 5, 1, 0]
+            ];
+            return faces.map(idx => ({ pts: idx.map(i => verts[i]), color: baseColor }));
+        }
+
+        function shadeRgb(rgb, factor) {
+            const r = Math.max(0, Math.min(255, Math.round(rgb[0] * factor)));
+            const g = Math.max(0, Math.min(255, Math.round(rgb[1] * factor)));
+            const b = Math.max(0, Math.min(255, Math.round(rgb[2] * factor)));
+            return `rgb(${r}, ${g}, ${b})`;
+        }
+
+        let rotY = 0.65, rotX = 0.42;
+        let targetRotY = 0.65, targetRotX = 0.42;
+        let dragging = false, lastX = 0, lastY = 0, t = 0;
+
+        canvas.addEventListener('pointerdown', e => {
+            dragging = true;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            canvas.style.cursor = 'grabbing';
+        });
+        window.addEventListener('pointerup', () => {
+            dragging = false;
+            canvas.style.cursor = 'grab';
+        });
+        window.addEventListener('pointermove', e => {
+            if (dragging) {
+                const dx = e.clientX - lastX;
+                const dy = e.clientY - lastY;
+                lastX = e.clientX;
+                lastY = e.clientY;
+                targetRotY += dx * 0.008;
+                targetRotX = Math.max(0.18, Math.min(0.85, targetRotX + dy * 0.006));
+            }
+        });
+
+        function project(p) {
+            let [x, y, z] = p;
+            const cy = Math.cos(rotY), sy = Math.sin(rotY);
+            [x, z] = [x * cy + z * sy, -x * sy + z * cy];
+            const cx = Math.cos(rotX), sx = Math.sin(rotX);
+            [y, z] = [y * cx - z * sx, y * sx + z * cx];
+            const dist = 560;
+            const scale = dist / (dist + z);
+            return {
+                x: width / 2 + x * scale,
+                y: height / 2 + y * scale + 12,
+                z: z,
+                world: [x, y, z]
+            };
+        }
+
+        function drawFrame() {
+            ctx.clearRect(0, 0, width, height);
+            if (!reduced) {
+                t += 0.018;
+                if (!dragging) targetRotY += 0.0032;
+            }
+            rotY += (targetRotY - rotY) * 0.1;
+            rotX += (targetRotX - rotX) * 0.1;
+
+            // Soft ground shadow
+            const shadowGrad = ctx.createRadialGradient(width / 2, height / 2 + 108, 12, width / 2, height / 2 + 108, 165);
+            shadowGrad.addColorStop(0, 'rgba(17, 17, 17, 0.14)');
+            shadowGrad.addColorStop(1, 'rgba(17, 17, 17, 0)');
+            ctx.fillStyle = shadowGrad;
+            ctx.beginPath();
+            ctx.ellipse(width / 2, height / 2 + 108, 165, 42, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Orbital ring
+            ctx.save();
+            ctx.strokeStyle = 'rgba(234, 88, 12, 0.22)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            for (let i = 0; i <= 64; i++) {
+                const a = (i / 64) * Math.PI * 2;
+                const pt = project([Math.cos(a) * 145, -18 + Math.sin(a * 2 + t) * 4, Math.sin(a) * 145]);
+                if (i === 0) ctx.moveTo(pt.x, pt.y);
+                else ctx.lineTo(pt.x, pt.y);
+            }
+            ctx.stroke();
+            ctx.restore();
+
+            const hoverY = Math.sin(t * 1.4) * 8;
+            const allFaces = [
+                // Base architectural ceramic plinth
+                ...makeBox(0, 62, 0, 178, 18, 178, [244, 242, 238]),
+                ...makeBox(0, 42, 0, 128, 22, 128, [255, 255, 255]),
+                // Central floating FPT Orange sculptural prism
+                ...makeBox(0, -14 + hoverY, 0, 64, 64, 64, [234, 88, 12], 0.22, t * 0.45, 0.15),
+                // Orbiting Obsidian & Warm Ceramic event session cubes
+                ...makeBox(Math.cos(t * 0.8) * 108, -22 + Math.sin(t * 1.6) * 7, Math.sin(t * 0.8) * 108, 28, 28, 28, [24, 24, 27], t * 0.5, t * 0.7, 0),
+                ...makeBox(Math.cos(t * 0.8 + 2.1) * 108, -8 + Math.cos(t * 1.3) * 7, Math.sin(t * 0.8 + 2.1) * 108, 24, 34, 14, [255, 255, 255], 0.2, t * 0.9, 0.1),
+                ...makeBox(Math.cos(t * 0.8 + 4.2) * 108, -32 + Math.sin(t * 1.2) * 6, Math.sin(t * 0.8 + 4.2) * 108, 22, 22, 22, [249, 115, 22], 0.3, -t * 0.6, 0.2)
+            ];
+
+            const lightDir = [0.45, -0.75, -0.48];
+            const renderable = allFaces.map(f => {
+                const proj = f.pts.map(project);
+                const ax = proj[1].world[0] - proj[0].world[0];
+                const ay = proj[1].world[1] - proj[0].world[1];
+                const az = proj[1].world[2] - proj[0].world[2];
+                const bx = proj[2].world[0] - proj[0].world[0];
+                const by = proj[2].world[1] - proj[0].world[1];
+                const bz = proj[2].world[2] - proj[0].world[2];
+                const nx = ay * bz - az * by;
+                const ny = az * bx - ax * bz;
+                const nz = ax * by - ay * bx;
+                const len = Math.hypot(nx, ny, nz) || 1;
+                const dot = (nx / len) * lightDir[0] + (ny / len) * lightDir[1] + (nz / len) * lightDir[2];
+                const shade = 0.68 + Math.max(0, dot) * 0.38;
+                const avgZ = proj.reduce((s, p) => s + p.z, 0) / proj.length;
+                return { proj, nz, shade, avgZ, color: f.color };
+            }).filter(f => f.nz < 0).sort((a, b) => b.avgZ - a.avgZ);
+
+            for (const f of renderable) {
+                ctx.beginPath();
+                ctx.moveTo(f.proj[0].x, f.proj[0].y);
+                for (let i = 1; i < f.proj.length; i++) ctx.lineTo(f.proj[i].x, f.proj[i].y);
+                ctx.closePath();
+                ctx.fillStyle = shadeRgb(f.color, f.shade);
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(17, 17, 17, 0.08)';
+                ctx.lineWidth = 0.8;
+                ctx.stroke();
+            }
+
+            if (!reduced) requestAnimationFrame(drawFrame);
+        }
+        drawFrame();
+    })();
     </script>
+    <?php if (!empty($googleClientId)): ?>
+    <script src="https://accounts.google.com/gsi/client" async defer onload="initPolymeeGoogleSignIn()"></script>
+    <?php endif; ?>
 
 </body>
 </html>

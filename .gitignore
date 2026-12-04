@@ -1,0 +1,6 @@
+.DS_Store
+.env
+.env.*
+config/google_oauth.local.php
+vendor/
+*.log

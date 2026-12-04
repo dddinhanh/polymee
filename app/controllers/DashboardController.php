@@ -50,6 +50,10 @@ class DashboardController extends BaseController
                        COALESCE(u_creator.department, e.department, 'Công nghệ Thông tin') as lecturer_department,
                        l.name as location_name, 
                        l.address as location_address,
+                       s.session_id,
+                       es.title as session_title,
+                       es.session_type as session_type,
+                       l_sess.name as session_location_name,
                        s.shift_type,
                        sa.id as my_assignment_id,
                        COALESCE(sa.ctv_type, s.shift_type, 'FACILITY') as my_ctv_type,
@@ -65,6 +69,8 @@ class DashboardController extends BaseController
                        CASE WHEN sa.id IS NOT NULL THEN 1 ELSE 0 END as is_registered_by_me
                 FROM shifts s
                 INNER JOIN events e ON s.event_id = e.id
+                LEFT JOIN event_sessions es ON s.session_id = es.id
+                LEFT JOIN locations l_sess ON es.location_id = l_sess.id
                 LEFT JOIN users u_creator ON e.created_by = u_creator.id
                 LEFT JOIN locations l ON e.location_id = l.id
                 LEFT JOIN shift_assignments sa ON sa.shift_id = s.id AND sa.user_id = :current_user_id
@@ -75,8 +81,9 @@ class DashboardController extends BaseController
         $stmt->execute();
         $allShifts = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        // 3. Lấy danh sách sự kiện và địa điểm
+        // 3. Lấy danh sách sự kiện, buổi hoạt động và địa điểm
         $events = $this->eventModel->getEventsWithDetails();
+        $sessions = $this->eventModel->getAllSessionsWithDetails();
         $locations = $this->eventModel->getAllLocations();
 
         // 4. Lấy BẢNG NGHIỆM THU KẾ TOÁN (Tuân thủ RBAC: Kế toán, Trưởng HC, Admin, Giảng viên xem toàn bộ để nghiệm thu & trình ký; CTV chỉ xem ca của mình)
@@ -198,6 +205,7 @@ class DashboardController extends BaseController
             'stats' => $stats,
             'shifts' => $allShifts,
             'events' => $events,
+            'sessions' => $sessions,
             'locations' => $locations,
             'accountingList' => $accountingList,
             'calendarNotes' => $calendarNotes,
@@ -237,6 +245,7 @@ class DashboardController extends BaseController
         }
 
         $eventId = (int)($_POST['event_id'] ?? 0);
+        $sessionId = (int)($_POST['session_id'] ?? 0);
         $name = trim($_POST['name'] ?? '');
         $startTime = trim($_POST['start_time'] ?? '');
         $endTime = trim($_POST['end_time'] ?? '');
@@ -261,11 +270,25 @@ class DashboardController extends BaseController
 
         try {
             $db = Database::getInstance()->getConnection();
-            $sql = "INSERT INTO shifts (event_id, name, shift_type, start_time, end_time, target_qty, approved_qty, points, remuneration_amount, skill_required)
-                    VALUES (:event_id, :name, :shift_type, :start_time, :end_time, :target_qty, 0, :points, :remuneration_amount, :skill_required)";
+            if ($sessionId <= 0) {
+                $stmtFirstSess = $db->prepare("SELECT id FROM event_sessions WHERE event_id = :eid AND status != 'Cancelled' ORDER BY sort_order ASC, id ASC LIMIT 1");
+                $stmtFirstSess->execute([':eid' => $eventId]);
+                $sessionId = (int)$stmtFirstSess->fetchColumn();
+            } else {
+                $stmtValidSess = $db->prepare("SELECT id FROM event_sessions WHERE id = :sid AND event_id = :eid LIMIT 1");
+                $stmtValidSess->execute([':sid' => $sessionId, ':eid' => $eventId]);
+                if (!$stmtValidSess->fetch()) {
+                    $this->json(['success' => false, 'message' => 'Buổi hoạt động không thuộc sự kiện đã chọn.'], 400);
+                    return;
+                }
+            }
+
+            $sql = "INSERT INTO shifts (event_id, session_id, name, shift_type, start_time, end_time, target_qty, approved_qty, points, remuneration_amount, skill_required)
+                    VALUES (:event_id, :session_id, :name, :shift_type, :start_time, :end_time, :target_qty, 0, :points, :remuneration_amount, :skill_required)";
             $stmt = $db->prepare($sql);
             $stmt->execute([
                 ':event_id' => $eventId,
+                ':session_id' => $sessionId > 0 ? $sessionId : null,
                 ':name' => $name,
                 ':shift_type' => $shiftType,
                 ':start_time' => $startTime,
@@ -410,6 +433,12 @@ class DashboardController extends BaseController
             return;
         }
 
+        $permissions = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($permissions['canSubmitProof'])) {
+            $this->json(['success' => false, 'message' => 'Chỉ CTV / CTV Media mới có nhiệm vụ nộp minh chứng nghiệm thu.'], 403);
+            return;
+        }
+
         $assignmentId = (int)($_POST['assignment_id'] ?? 0);
         $proofImageUrl = trim($_POST['proof_image_url'] ?? '');
         $proofDriveUrl = trim($_POST['proof_drive_url'] ?? '');
@@ -434,6 +463,14 @@ class DashboardController extends BaseController
         }
 
         $db = Database::getInstance()->getConnection();
+        $stmtOwner = $db->prepare("SELECT id, user_id FROM shift_assignments WHERE id = :id LIMIT 1");
+        $stmtOwner->execute([':id' => $assignmentId]);
+        $assignRow = $stmtOwner->fetch(PDO::FETCH_ASSOC);
+        if (!$assignRow || (int)$assignRow['user_id'] !== (int)($this->currentUser['id'] ?? 0)) {
+            $this->json(['success' => false, 'message' => 'Bạn chỉ có thể nộp minh chứng cho ca trực của chính mình.'], 403);
+            return;
+        }
+
         $stmt = $db->prepare("UPDATE shift_assignments SET 
                                 proof_image_url = :img, 
                                 proof_drive_url = :drive,
@@ -1250,7 +1287,7 @@ class DashboardController extends BaseController
         $permissions = RolePermissionHelper::getPermissions($this->currentUser);
         $role = $permissions['role'];
 
-        if (!in_array($role, ['LECTURER', 'HEAD_ADMIN', 'ADMIN'], true)) {
+        if (!in_array($role, ['LECTURER', 'STAFF', 'ADMIN'], true)) {
             $this->json(['success' => false, 'message' => 'Bạn không có quyền xóa sự kiện. Chức năng này chỉ dành cho cấp bậc từ Giảng viên trở lên.'], 403);
             return;
         }
@@ -1417,7 +1454,7 @@ class DashboardController extends BaseController
         $permissions = RolePermissionHelper::getPermissions($this->currentUser);
         $role = $permissions['role'];
 
-        if (!in_array($role, ['LECTURER', 'HEAD_ADMIN', 'ADMIN'], true)) {
+        if (!in_array($role, ['LECTURER', 'STAFF', 'ADMIN'], true)) {
             $this->json(['success' => false, 'message' => 'Bạn không có quyền xóa ca trực. Chức năng này chỉ dành cho cấp bậc từ Giảng viên trở lên.'], 403);
             return;
         }
@@ -1594,31 +1631,54 @@ class DashboardController extends BaseController
 
         $db = Database::getInstance()->getConnection();
 
-        // Kiểm tra trùng lịch phòng hội trường
-        $stmtConflict = $db->prepare("SELECT id, title FROM events WHERE location_id = :loc AND status != 'Cancelled' AND start_time < :end_t AND end_time > :start_t LIMIT 1");
-        $stmtConflict->execute([':loc' => $locationId, ':start_t' => $startTime, ':end_t' => $endTime]);
-        if ($conflict = $stmtConflict->fetch(PDO::FETCH_ASSOC)) {
-            $this->json(['success' => false, 'message' => "Phòng này đang trùng lịch với sự kiện [{$conflict['title']}] trong khung giờ đã chọn."], 409);
+        // Kiểm tra trùng lịch phòng hội trường theo buổi/sự kiện
+        $collisionService = new CollisionService();
+        $locConflict = $collisionService->checkLocationConflict($locationId, $startTime, $endTime);
+        if (!empty($locConflict['has_conflict'])) {
+            $this->json(['success' => false, 'message' => $locConflict['message']], 409);
             return;
         }
 
         $creatorId = (int)($this->currentUser['id'] ?? 1);
-        $stmt = $db->prepare("INSERT INTO events (title, description, location_id, start_time, end_time, status, created_by, department, created_at) VALUES (:title, :desc, :loc, :st, :et, :status, :creator, :dept, datetime('now', 'localtime'))");
-        $stmt->execute([
-            ':title' => $title,
-            ':desc' => $description,
-            ':loc' => $locationId,
-            ':st' => $startTime,
-            ':et' => $endTime,
-            ':status' => $status,
-            ':creator' => $creatorId,
-            ':dept' => $department
-        ]);
+        $db->beginTransaction();
+        try {
+            $stmt = $db->prepare("INSERT INTO events (title, description, location_id, start_time, end_time, status, created_by, department, created_at) VALUES (:title, :desc, :loc, :st, :et, :status, :creator, :dept, datetime('now', 'localtime'))");
+            $stmt->execute([
+                ':title' => $title,
+                ':desc' => $description,
+                ':loc' => $locationId,
+                ':st' => $startTime,
+                ':et' => $endTime,
+                ':status' => $status,
+                ':creator' => $creatorId,
+                ':dept' => $department
+            ]);
 
-        $newId = (int)$db->lastInsertId();
-        $this->logActivity('CREATE_EVENT', 'EVENT', $newId, "Tạo mới sự kiện [{$title}] tại phòng #{$locationId}.");
+            $newId = (int)$db->lastInsertId();
+            $sessionType = trim($_POST['session_type'] ?? 'main') ?: 'main';
+            $sessionTitle = trim($_POST['first_session_title'] ?? '') ?: $title;
+            $requiresCtv = isset($_POST['requires_ctv']) ? (int)$_POST['requires_ctv'] : 1;
 
-        $this->json(['success' => true, 'message' => 'Tạo sự kiện thành công!', 'event_id' => $newId]);
+            $stmtSess = $db->prepare("INSERT INTO event_sessions (event_id, session_code, title, session_type, location_id, start_time, end_time, status, requires_ctv, sort_order) VALUES (:eid, :scode, :stitle, :stype, :loc, :st, :et, 'Scheduled', :req, 1)");
+            $stmtSess->execute([
+                ':eid' => $newId,
+                ':scode' => "SS-{$newId}-01",
+                ':stitle' => $sessionTitle,
+                ':stype' => $sessionType,
+                ':loc' => $locationId,
+                ':st' => $startTime,
+                ':et' => $endTime,
+                ':req' => $requiresCtv
+            ]);
+            $newSessionId = (int)$db->lastInsertId();
+            $db->commit();
+
+            $this->logActivity('CREATE_EVENT', 'EVENT', $newId, "Tạo mới sự kiện [{$title}] kèm buổi đầu tiên #{$newSessionId} tại phòng #{$locationId}.");
+            $this->json(['success' => true, 'message' => 'Tạo sự kiện thành công!', 'event_id' => $newId, 'session_id' => $newSessionId]);
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            $this->json(['success' => false, 'message' => 'Lỗi tạo sự kiện: ' . $e->getMessage()], 500);
+        }
     }
 
     /**
@@ -1781,6 +1841,7 @@ class DashboardController extends BaseController
 
         $input = json_decode(file_get_contents('php://input'), true);
         $evData = $input['event'] ?? [];
+        $sessionsInput = $input['sessions'] ?? [];
         $shiftsData = $input['shifts'] ?? [];
 
         $title = trim((string)($evData['title'] ?? ''));
@@ -1800,13 +1861,60 @@ class DashboardController extends BaseController
         }
 
         $db = Database::getInstance()->getConnection();
+        $collisionService = new CollisionService();
 
-        $stmtConflict = $db->prepare("SELECT id, title FROM events WHERE location_id = :loc AND status != 'Cancelled' AND start_time < :et AND end_time > :st LIMIT 1");
-        $stmtConflict->execute([':loc' => $locationId, ':st' => $startTime, ':et' => $endTime]);
-        if ($conflict = $stmtConflict->fetch(PDO::FETCH_ASSOC)) {
-            $this->json(['success' => false, 'message' => "Phòng đã chọn bị trùng lịch với [{$conflict['title']}]. Vui lòng chọn phòng/giờ khác."], 409);
+        $normalizedSessions = [];
+        if (is_array($sessionsInput) && count($sessionsInput) > 0) {
+            foreach ($sessionsInput as $idx => $sItem) {
+                $sTitle = trim((string)($sItem['title'] ?? ''));
+                $sStart = str_replace('T', ' ', trim((string)($sItem['start_time'] ?? $startTime)));
+                $sEnd = str_replace('T', ' ', trim((string)($sItem['end_time'] ?? $endTime)));
+                $sLoc = (int)($sItem['location_id'] ?? $locationId);
+                if ($sTitle === '' || strtotime($sEnd) <= strtotime($sStart)) continue;
+
+                $locConflict = $collisionService->checkLocationConflict($sLoc, $sStart, $sEnd);
+                if (!empty($locConflict['has_conflict'])) {
+                    $this->json(['success' => false, 'message' => "Buổi [{$sTitle}]: " . $locConflict['message']], 409);
+                    return;
+                }
+                $normalizedSessions[] = [
+                    'title' => $sTitle,
+                    'session_type' => trim((string)($sItem['session_type'] ?? 'workshop')) ?: 'workshop',
+                    'location_id' => $sLoc,
+                    'start_time' => $sStart,
+                    'end_time' => $sEnd,
+                    'requires_ctv' => isset($sItem['requires_ctv']) ? (int)$sItem['requires_ctv'] : (!empty($sItem['shifts']) ? 1 : 0),
+                    'notes' => trim((string)($sItem['notes'] ?? '')),
+                    'sort_order' => $idx + 1,
+                    'shifts' => is_array($sItem['shifts'] ?? null) ? $sItem['shifts'] : []
+                ];
+            }
+        } else {
+            $locConflict = $collisionService->checkLocationConflict($locationId, $startTime, $endTime);
+            if (!empty($locConflict['has_conflict'])) {
+                $this->json(['success' => false, 'message' => $locConflict['message']], 409);
+                return;
+            }
+            $normalizedSessions[] = [
+                'title' => $title,
+                'session_type' => 'main',
+                'location_id' => $locationId,
+                'start_time' => $startTime,
+                'end_time' => $endTime,
+                'requires_ctv' => count($shiftsData) > 0 ? 1 : 0,
+                'notes' => '',
+                'sort_order' => 1,
+                'shifts' => $shiftsData
+            ];
+        }
+
+        if (empty($normalizedSessions)) {
+            $this->json(['success' => false, 'message' => 'Không có buổi hoạt động hợp lệ để lưu.'], 422);
             return;
         }
+
+        $minStart = min(array_column($normalizedSessions, 'start_time'));
+        $maxEnd = max(array_column($normalizedSessions, 'end_time'));
 
         try {
             $db->beginTransaction();
@@ -1816,83 +1924,701 @@ class DashboardController extends BaseController
             $stmtEv->execute([
                 ':t' => $title,
                 ':d' => $description,
-                ':l' => $locationId,
-                ':st' => $startTime,
-                ':et' => $endTime,
+                ':l' => (int)$normalizedSessions[0]['location_id'],
+                ':st' => $minStart,
+                ':et' => $maxEnd,
                 ':c' => $creatorId,
                 ':dept' => $department
             ]);
             $newEventId = (int)$db->lastInsertId();
 
-            $stmtShift = $db->prepare("INSERT INTO shifts (event_id, name, start_time, end_time, target_qty, approved_qty, skill_required, points, remuneration_amount, shift_type) VALUES (:eid, :name, :st, :et, :qty, :app, :skill, :pts, :pay, :stype)");
+            $stmtSess = $db->prepare("INSERT INTO event_sessions (event_id, session_code, title, session_type, location_id, start_time, end_time, status, requires_ctv, notes, sort_order) VALUES (:eid, :scode, :stitle, :stype, :loc, :st, :et, 'Scheduled', :req, :notes, :sord)");
+            $stmtShift = $db->prepare("INSERT INTO shifts (event_id, session_id, name, start_time, end_time, target_qty, approved_qty, skill_required, points, remuneration_amount, shift_type) VALUES (:eid, :sid, :name, :st, :et, :qty, :app, :skill, :pts, :pay, :stype)");
             $stmtAssign = $db->prepare("INSERT INTO shift_assignments (shift_id, user_id, status, assigned_at, ctv_type) VALUES (:sid, :uid, 'Approved', datetime('now', 'localtime'), :ctype)");
-            $collisionService = new CollisionService();
 
+            $createdSessions = 0;
             $createdShifts = 0;
             $assignedCount = 0;
 
-            foreach ($shiftsData as $sh) {
-                $shName = trim((string)($sh['name'] ?? ''));
-                if ($shName === '') continue;
-                $shStart = str_replace('T', ' ', trim((string)($sh['start_time'] ?? $startTime)));
-                $shEnd = str_replace('T', ' ', trim((string)($sh['end_time'] ?? $endTime)));
-                $shQty = max(1, (int)($sh['target_qty'] ?? 3));
-                $shPay = max(0, (int)($sh['remuneration_amount'] ?? 150000));
-                $shPts = max(5, (int)($sh['points'] ?? 15));
-                $shType = ($sh['shift_type'] ?? 'FACILITY') === 'MEDIA' ? 'MEDIA' : 'FACILITY';
-                $shSkill = trim((string)($sh['skill_required'] ?? 'Chung'));
-
-                $ctvIds = array_values(array_unique(array_map('intval', $sh['ctv_ids'] ?? [])));
-                $validCtvIds = [];
-                foreach ($ctvIds as $uid) {
-                    if ($uid <= 0) continue;
-                    $stmtU = $db->prepare("SELECT u.*, r.name as role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.id = :uid LIMIT 1");
-                    $stmtU->execute([':uid' => $uid]);
-                    $uRow = $stmtU->fetch(PDO::FETCH_ASSOC);
-                    if (!$uRow) continue;
-                    $gate = RolePermissionHelper::evaluateProfileCompleteness($uRow);
-                    if (!empty($gate['gateBlocksShift'])) continue;
-                    $col = $collisionService->checkStudentShiftConflict($uid, $shStart, $shEnd);
-                    if (!empty($col['has_conflict'])) continue;
-                    $validCtvIds[] = $uid;
-                }
-
-                $stmtShift->execute([
+            foreach ($normalizedSessions as $ns) {
+                $stmtSess->execute([
                     ':eid' => $newEventId,
-                    ':name' => $shName,
-                    ':st' => $shStart,
-                    ':et' => $shEnd,
-                    ':qty' => $shQty,
-                    ':app' => count($validCtvIds),
-                    ':skill' => $shSkill,
-                    ':pts' => $shPts,
-                    ':pay' => $shPay,
-                    ':stype' => $shType
+                    ':scode' => sprintf('SS-%d-%02d', $newEventId, $ns['sort_order']),
+                    ':stitle' => $ns['title'],
+                    ':stype' => $ns['session_type'],
+                    ':loc' => $ns['location_id'],
+                    ':st' => $ns['start_time'],
+                    ':et' => $ns['end_time'],
+                    ':req' => $ns['requires_ctv'],
+                    ':notes' => $ns['notes'],
+                    ':sord' => $ns['sort_order']
                 ]);
-                $newShiftId = (int)$db->lastInsertId();
-                $createdShifts++;
+                $newSessionId = (int)$db->lastInsertId();
+                $createdSessions++;
 
-                foreach ($validCtvIds as $uid) {
-                    $stmtAssign->execute([':sid' => $newShiftId, ':uid' => $uid, ':ctype' => $shType]);
-                    $assignedCount++;
+                foreach ($ns['shifts'] as $sh) {
+                    $shName = trim((string)($sh['name'] ?? ''));
+                    if ($shName === '') continue;
+                    $shStart = str_replace('T', ' ', trim((string)($sh['start_time'] ?? $ns['start_time'])));
+                    $shEnd = str_replace('T', ' ', trim((string)($sh['end_time'] ?? $ns['end_time'])));
+                    $shQty = max(0, (int)($sh['target_qty'] ?? 3));
+                    $shPay = max(0, (int)($sh['remuneration_amount'] ?? 150000));
+                    $shPts = max(5, (int)($sh['points'] ?? 15));
+                    $shType = strtoupper(trim((string)($sh['shift_type'] ?? 'FACILITY')));
+                    if (!in_array($shType, ['MEDIA', 'FACILITY', 'OTHER', 'NONE'], true)) $shType = 'FACILITY';
+                    $shSkill = trim((string)($sh['skill_required'] ?? 'Chung'));
+
+                    $ctvIds = array_values(array_unique(array_map('intval', $sh['ctv_ids'] ?? [])));
+                    $validCtvIds = [];
+                    foreach ($ctvIds as $uid) {
+                        if ($uid <= 0) continue;
+                        $stmtU = $db->prepare("SELECT u.*, r.name as role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.id = :uid LIMIT 1");
+                        $stmtU->execute([':uid' => $uid]);
+                        $uRow = $stmtU->fetch(PDO::FETCH_ASSOC);
+                        if (!$uRow) continue;
+                        $gate = RolePermissionHelper::evaluateProfileCompleteness($uRow);
+                        if (!empty($gate['gateBlocksShift'])) continue;
+                        $col = $collisionService->checkStudentShiftConflict($uid, $shStart, $shEnd);
+                        if (!empty($col['has_conflict'])) continue;
+                        $validCtvIds[] = $uid;
+                    }
+
+                    $stmtShift->execute([
+                        ':eid' => $newEventId,
+                        ':sid' => $newSessionId,
+                        ':name' => $shName,
+                        ':st' => $shStart,
+                        ':et' => $shEnd,
+                        ':qty' => $shQty,
+                        ':app' => count($validCtvIds),
+                        ':skill' => $shSkill,
+                        ':pts' => $shPts,
+                        ':pay' => $shPay,
+                        ':stype' => $shType
+                    ]);
+                    $newShiftId = (int)$db->lastInsertId();
+                    $createdShifts++;
+
+                    foreach ($validCtvIds as $uid) {
+                        $stmtAssign->execute([':sid' => $newShiftId, ':uid' => $uid, ':ctype' => $shType]);
+                        $assignedCount++;
+                    }
                 }
             }
 
             $db->commit();
-            $this->logActivity('AI_EVENT_COMMIT', 'EVENT', $newEventId, "Xác nhận tạo sự kiện AI-Native [{$title}] kèm {$createdShifts} ca trực và {$assignedCount} CTV.");
+            $this->logActivity('AI_EVENT_COMMIT', 'EVENT', $newEventId, "Xác nhận tạo sự kiện AI-Native [{$title}] gồm {$createdSessions} buổi, {$createdShifts} ca trực và {$assignedCount} CTV.");
 
             $this->json([
                 'success' => true,
                 'event_id' => $newEventId,
+                'created_sessions' => $createdSessions,
                 'created_shifts' => $createdShifts,
                 'assigned_ctvs' => $assignedCount,
-                'message' => "Đã tạo sự kiện [{$title}] với {$createdShifts} ca trực và {$assignedCount} CTV được phân công!"
+                'message' => "Đã tạo sự kiện [{$title}] gồm {$createdSessions} buổi, {$createdShifts} ca trực và {$assignedCount} CTV được phân công!"
             ]);
         } catch (\Throwable $e) {
             if ($db->inTransaction()) {
                 $db->rollBack();
             }
             $this->json(['success' => false, 'message' => 'Lỗi lưu bản nháp sự kiện AI: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * API Admin: Thêm mới phòng / loại phòng cho cơ sở hiện tại
+     */
+    public function createLocation(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Phương thức không được hỗ trợ.'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $permissions = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($permissions['canManageRooms'])) {
+            $this->json(['success' => false, 'message' => 'Chỉ Quản trị viên (Admin) mới có quyền thêm phòng / loại phòng.'], 403);
+            return;
+        }
+
+        $name = trim($_POST['name'] ?? '');
+        $roomType = trim($_POST['room_type'] ?? 'Phòng chuyên đề');
+        $campus = trim($_POST['campus'] ?? 'FPT Polytechnic Đồng Nai');
+        $address = trim($_POST['address'] ?? '');
+        $capacity = (int)($_POST['capacity'] ?? 50);
+        $equipment = trim($_POST['equipment'] ?? '');
+        $status = trim($_POST['status'] ?? 'Available');
+
+        if ($name === '' || $roomType === '' || $capacity <= 0) {
+            $this->json(['success' => false, 'message' => 'Vui lòng nhập đầy đủ tên phòng, loại phòng và sức chứa (> 0).'], 400);
+            return;
+        }
+        if ($address === '') {
+            $address = $campus;
+        }
+        if (!in_array($status, ['Available', 'Maintenance', 'Occupied'], true)) {
+            $status = 'Available';
+        }
+
+        $db = Database::getInstance()->getConnection();
+        $stmt = $db->prepare("INSERT INTO locations (name, room_type, campus, address, capacity, equipment, status) VALUES (:name, :rtype, :campus, :addr, :cap, :eq, :st)");
+        $stmt->execute([
+            ':name' => $name,
+            ':rtype' => $roomType,
+            ':campus' => $campus,
+            ':addr' => $address,
+            ':cap' => $capacity,
+            ':eq' => $equipment,
+            ':st' => $status
+        ]);
+        $newId = (int)$db->lastInsertId();
+
+        $this->logActivity('CREATE_LOCATION', 'locations', $newId, "Admin thêm phòng mới [{$name}] ({$roomType}, sức chứa {$capacity}) tại {$campus}.");
+
+        $this->json([
+            'success' => true,
+            'message' => "Đã thêm phòng '{$name}' ({$roomType}) thành công!",
+            'location' => [
+                'id' => $newId,
+                'name' => $name,
+                'room_type' => $roomType,
+                'campus' => $campus,
+                'address' => $address,
+                'capacity' => $capacity,
+                'equipment' => $equipment,
+                'status' => $status,
+                'event_count' => 0
+            ]
+        ]);
+    }
+
+    /**
+     * API Admin: Cập nhật thông tin phòng / loại phòng của cơ sở hiện tại
+     */
+    public function updateLocation(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Phương thức không được hỗ trợ.'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $permissions = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($permissions['canManageRooms'])) {
+            $this->json(['success' => false, 'message' => 'Chỉ Quản trị viên (Admin) mới có quyền chỉnh sửa phòng / loại phòng.'], 403);
+            return;
+        }
+
+        $id = (int)($_POST['location_id'] ?? 0);
+        $name = trim($_POST['name'] ?? '');
+        $roomType = trim($_POST['room_type'] ?? 'Phòng chuyên đề');
+        $campus = trim($_POST['campus'] ?? 'FPT Polytechnic Đồng Nai');
+        $address = trim($_POST['address'] ?? '');
+        $capacity = (int)($_POST['capacity'] ?? 50);
+        $equipment = trim($_POST['equipment'] ?? '');
+        $status = trim($_POST['status'] ?? 'Available');
+
+        if ($id <= 0 || $name === '' || $roomType === '' || $capacity <= 0) {
+            $this->json(['success' => false, 'message' => 'Dữ liệu cập nhật phòng không hợp lệ.'], 400);
+            return;
+        }
+        if ($address === '') {
+            $address = $campus;
+        }
+        if (!in_array($status, ['Available', 'Maintenance', 'Occupied'], true)) {
+            $status = 'Available';
+        }
+
+        $db = Database::getInstance()->getConnection();
+        $stmtCheck = $db->prepare("SELECT id FROM locations WHERE id = :id LIMIT 1");
+        $stmtCheck->execute([':id' => $id]);
+        if (!$stmtCheck->fetch()) {
+            $this->json(['success' => false, 'message' => 'Không tìm thấy phòng cần cập nhật.'], 404);
+            return;
+        }
+
+        $stmt = $db->prepare("UPDATE locations SET name = :name, room_type = :rtype, campus = :campus, address = :addr, capacity = :cap, equipment = :eq, status = :st WHERE id = :id");
+        $stmt->execute([
+            ':name' => $name,
+            ':rtype' => $roomType,
+            ':campus' => $campus,
+            ':addr' => $address,
+            ':cap' => $capacity,
+            ':eq' => $equipment,
+            ':st' => $status,
+            ':id' => $id
+        ]);
+
+        $this->logActivity('UPDATE_LOCATION', 'locations', $id, "Admin cập nhật phòng [{$name}] ({$roomType}, sức chứa {$capacity}, trạng thái {$status}).");
+
+        $this->json([
+            'success' => true,
+            'message' => "Đã cập nhật phòng '{$name}' thành công!"
+        ]);
+    }
+
+    /**
+     * API Admin: Xóa phòng khỏi cơ sở hiện tại (chặn nếu đang có sự kiện gắn với phòng)
+     */
+    public function deleteLocation(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Phương thức không được hỗ trợ.'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $permissions = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($permissions['canManageRooms'])) {
+            $this->json(['success' => false, 'message' => 'Chỉ Quản trị viên (Admin) mới có quyền xóa phòng.'], 403);
+            return;
+        }
+
+        $id = (int)($_POST['location_id'] ?? 0);
+        if ($id <= 0) {
+            $this->json(['success' => false, 'message' => 'Mã phòng không hợp lệ.'], 400);
+            return;
+        }
+
+        $db = Database::getInstance()->getConnection();
+        $stmtLoc = $db->prepare("SELECT name FROM locations WHERE id = :id LIMIT 1");
+        $stmtLoc->execute([':id' => $id]);
+        $loc = $stmtLoc->fetch(PDO::FETCH_ASSOC);
+        if (!$loc) {
+            $this->json(['success' => false, 'message' => 'Không tìm thấy phòng cần xóa.'], 404);
+            return;
+        }
+
+        $stmtUsage = $db->prepare("SELECT COUNT(*) FROM events WHERE location_id = :id");
+        $stmtUsage->execute([':id' => $id]);
+        $eventCount = (int)$stmtUsage->fetchColumn();
+        if ($eventCount > 0) {
+            $this->json([
+                'success' => false,
+                'message' => "Phòng '{$loc['name']}' đang gắn với {$eventCount} sự kiện. Hãy chuyển hoặc xóa sự kiện trước khi xóa phòng."
+            ], 409);
+            return;
+        }
+
+        $stmtDel = $db->prepare("DELETE FROM locations WHERE id = :id");
+        $stmtDel->execute([':id' => $id]);
+
+        $this->logActivity('DELETE_LOCATION', 'locations', $id, "Admin đã xóa phòng [{$loc['name']}] (ID: {$id}).");
+
+        $this->json([
+            'success' => true,
+            'message' => "Đã xóa phòng '{$loc['name']}' khỏi danh sách cơ sở vật chất!"
+        ]);
+    }
+
+    /**
+     * API Realtime Feed cho Lịch Hoạt Động (Smart Polling với version hash)
+     */
+    public function calendarFeed(): void
+    {
+        if (!SessionHelper::isLoggedIn() && php_sapi_name() !== 'cli') {
+            $this->json(['success' => false, 'message' => 'Phiên đăng nhập đã hết hạn.'], 401);
+            return;
+        }
+
+        $db = Database::getInstance()->getConnection();
+        $currentUserId = (int)($this->currentUser['id'] ?? 0);
+
+        $sql = "SELECT s.*, 
+                       e.title as event_title, 
+                       e.banner_url, 
+                       e.department as event_department,
+                       e.created_by as event_created_by,
+                       COALESCE(u_creator.full_name, 'Giảng viên FPT Poly') as lecturer_name,
+                       u_creator.student_code as lecturer_code,
+                       COALESCE(u_creator.department, e.department, 'Công nghệ Thông tin') as lecturer_department,
+                       l.name as location_name, 
+                       l.address as location_address,
+                       s.session_id,
+                       es.title as session_title,
+                       es.session_type as session_type,
+                       l_sess.name as session_location_name,
+                       s.shift_type,
+                       sa.id as my_assignment_id,
+                       COALESCE(sa.ctv_type, s.shift_type, 'FACILITY') as my_ctv_type,
+                       sa.proof_image_url as my_proof_image_url,
+                       sa.proof_drive_url as my_proof_drive_url,
+                       sa.proof_note as my_proof_note,
+                       sa.proof_submitted_at as my_proof_submitted_at,
+                       sa.lecturer_verified as my_lecturer_verified,
+                       sa.lecturer_name as my_lecturer_name,
+                       sa.contract_code as my_contract_code,
+                       sa.school_status as my_school_status,
+                       sa.accounting_status as my_accounting_status,
+                       CASE WHEN sa.id IS NOT NULL THEN 1 ELSE 0 END as is_registered_by_me
+                FROM shifts s
+                INNER JOIN events e ON s.event_id = e.id
+                LEFT JOIN event_sessions es ON s.session_id = es.id
+                LEFT JOIN locations l_sess ON es.location_id = l_sess.id
+                LEFT JOIN users u_creator ON e.created_by = u_creator.id
+                LEFT JOIN locations l ON e.location_id = l.id
+                LEFT JOIN shift_assignments sa ON sa.shift_id = s.id AND sa.user_id = :current_user_id
+                ORDER BY s.start_time ASC";
+
+        $stmt = $db->prepare($sql);
+        $stmt->bindValue(':current_user_id', $currentUserId, PDO::PARAM_INT);
+        $stmt->execute();
+        $allShifts = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $events = $this->eventModel->getEventsWithDetails();
+        $sessions = $this->eventModel->getAllSessionsWithDetails();
+        $calendarNotes = $db->query("SELECT * FROM calendar_notes ORDER BY date ASC")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        $permissions = RolePermissionHelper::getPermissions($this->currentUser);
+        $whereAccounting = "";
+        $paramsAccounting = [];
+        if (empty($permissions['canViewAccounting']) && ($permissions['role'] ?? '') !== 'LECTURER') {
+            $whereAccounting = " WHERE sa.user_id = :current_user_id ";
+            $paramsAccounting[':current_user_id'] = $currentUserId;
+        }
+
+        $sqlAccounting = "SELECT sa.id as assignment_id, sa.status as assignment_status, sa.assigned_at,
+                                 sa.accounting_status, sa.accounting_note,
+                                 COALESCE(sa.ctv_type, s.shift_type, 'FACILITY') as ctv_type,
+                                 sa.proof_image_url, sa.proof_drive_url, sa.proof_note, sa.proof_submitted_at,
+                                 sa.lecturer_verified, sa.lecturer_name, sa.lecturer_verified_at,
+                                 sa.contract_code, sa.school_status,
+                                 u.id as user_id, u.student_code, u.full_name, u.email, u.phone,
+                                 COALESCE(u.department, 'Công nghệ Thông tin') as user_department,
+                                 u.id_card_number, u.vneid_image_url, u.bank_name, u.bank_account_number, u.bank_account_name,
+                                 s.id as shift_id, s.name as shift_name, s.shift_type, s.start_time, s.end_time,
+                                 COALESCE(s.remuneration_amount, 150000) as remuneration_amount,
+                                 s.points,
+                                 e.id as event_id,
+                                 e.title as event_title,
+                                 e.created_by as event_created_by,
+                                 e.department as event_department,
+                                 COALESCE(u_creator.full_name, 'Giảng viên FPT Poly') as event_lecturer_name,
+                                 COALESCE(u_creator.department, e.department, 'Công nghệ Thông tin') as event_lecturer_department,
+                                 l.name as location_name
+                          FROM shift_assignments sa
+                          INNER JOIN users u ON sa.user_id = u.id
+                          INNER JOIN shifts s ON sa.shift_id = s.id
+                          INNER JOIN events e ON s.event_id = e.id
+                          LEFT JOIN users u_creator ON e.created_by = u_creator.id
+                          LEFT JOIN locations l ON e.location_id = l.id
+                          {$whereAccounting}
+                          ORDER BY sa.assigned_at DESC";
+        $stmtAcc = $db->prepare($sqlAccounting);
+        $stmtAcc->execute($paramsAccounting);
+        $accountingList = $stmtAcc->fetchAll(PDO::FETCH_ASSOC);
+
+        $canViewUnmaskedPii = in_array($permissions['role'] ?? '', ['ADMIN', 'STAFF'], true);
+        if (!$canViewUnmaskedPii) {
+            foreach ($accountingList as &$accRow) {
+                if ((int)($accRow['user_id'] ?? 0) !== $currentUserId) {
+                    $accRow['id_card_number'] = $this->maskSensitiveString($accRow['id_card_number'] ?? '');
+                    $accRow['bank_account_number'] = $this->maskSensitiveString($accRow['bank_account_number'] ?? '');
+                    $accRow['vneid_image_url'] = '';
+                }
+            }
+            unset($accRow);
+        }
+
+        $version = md5(json_encode([$events, $sessions, $allShifts, $calendarNotes, $accountingList], JSON_UNESCAPED_UNICODE) ?: '');
+        $clientVersion = trim((string)($_GET['version'] ?? ''));
+
+        if ($clientVersion !== '' && hash_equals($version, $clientVersion)) {
+            $this->json([
+                'success' => true,
+                'changed' => false,
+                'version' => $version,
+                'server_time' => date('Y-m-d H:i:s')
+            ]);
+            return;
+        }
+
+        $this->json([
+            'success' => true,
+            'changed' => true,
+            'version' => $version,
+            'server_time' => date('Y-m-d H:i:s'),
+            'events' => $events,
+            'sessions' => $sessions,
+            'shifts' => $allShifts,
+            'calendarNotes' => $calendarNotes,
+            'assignments' => $accountingList
+        ]);
+    }
+
+    /**
+     * API Tạo Buổi Hoạt Động mới cho Sự Kiện (Hỗ trợ sự kiện nhiều buổi rải rác)
+     */
+    public function createSession(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Phương thức không được hỗ trợ.'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canCreateEvent']) && empty($perms['canCreateShift'])) {
+            $this->json(['success' => false, 'message' => 'Bạn không có quyền thêm buổi hoạt động.'], 403);
+            return;
+        }
+
+        $eventId = (int)($_POST['event_id'] ?? 0);
+        $title = trim((string)($_POST['title'] ?? ''));
+        $sessionType = trim((string)($_POST['session_type'] ?? 'workshop')) ?: 'workshop';
+        $locationId = (int)($_POST['location_id'] ?? 1);
+        $startTime = str_replace('T', ' ', trim((string)($_POST['start_time'] ?? '')));
+        $endTime = str_replace('T', ' ', trim((string)($_POST['end_time'] ?? '')));
+        $requiresCtv = isset($_POST['requires_ctv']) ? (int)$_POST['requires_ctv'] : 1;
+        $notes = trim((string)($_POST['notes'] ?? ''));
+        $equipmentRequired = trim((string)($_POST['equipment_required'] ?? ''));
+
+        if ($eventId <= 0 || $title === '' || $startTime === '' || $endTime === '') {
+            $this->json(['success' => false, 'message' => 'Vui lòng nhập đầy đủ sự kiện, tên buổi và thời gian.'], 422);
+            return;
+        }
+        if (strtotime($endTime) <= strtotime($startTime)) {
+            $this->json(['success' => false, 'message' => 'Thời gian kết thúc buổi phải sau thời gian bắt đầu.'], 422);
+            return;
+        }
+
+        $db = Database::getInstance()->getConnection();
+        $stmtEv = $db->prepare("SELECT * FROM events WHERE id = :eid LIMIT 1");
+        $stmtEv->execute([':eid' => $eventId]);
+        $evRow = $stmtEv->fetch(PDO::FETCH_ASSOC);
+        if (!$evRow) {
+            $this->json(['success' => false, 'message' => 'Không tìm thấy sự kiện gốc.'], 404);
+            return;
+        }
+
+        $collision = new CollisionService();
+        $locConflict = $collision->checkLocationConflict($locationId, $startTime, $endTime);
+        if (!empty($locConflict['has_conflict'])) {
+            $this->json(['success' => false, 'message' => $locConflict['message']], 409);
+            return;
+        }
+
+        try {
+            $db->beginTransaction();
+            $stmtCount = $db->prepare("SELECT COUNT(*) FROM event_sessions WHERE event_id = :eid");
+            $stmtCount->execute([':eid' => $eventId]);
+            $nextOrd = ((int)$stmtCount->fetchColumn()) + 1;
+            $scode = sprintf('SS-%d-%02d', $eventId, $nextOrd);
+
+            $stmtIns = $db->prepare("INSERT INTO event_sessions (event_id, session_code, title, session_type, location_id, start_time, end_time, status, requires_ctv, notes, equipment_required, sort_order) VALUES (:eid, :scode, :title, :stype, :loc, :st, :et, 'Scheduled', :req, :notes, :eq, :sord)");
+            $stmtIns->execute([
+                ':eid' => $eventId,
+                ':scode' => $scode,
+                ':title' => $title,
+                ':stype' => $sessionType,
+                ':loc' => $locationId,
+                ':st' => $startTime,
+                ':et' => $endTime,
+                ':req' => $requiresCtv,
+                ':notes' => $notes,
+                ':eq' => $equipmentRequired,
+                ':sord' => $nextOrd
+            ]);
+            $newSessionId = (int)$db->lastInsertId();
+
+            $newEvStart = (strtotime($startTime) < strtotime($evRow['start_time'])) ? $startTime : $evRow['start_time'];
+            $newEvEnd = (strtotime($endTime) > strtotime($evRow['end_time'])) ? $endTime : $evRow['end_time'];
+            if ($newEvStart !== $evRow['start_time'] || $newEvEnd !== $evRow['end_time']) {
+                $stmtUpEv = $db->prepare("UPDATE events SET start_time = :st, end_time = :et WHERE id = :eid");
+                $stmtUpEv->execute([':st' => $newEvStart, ':et' => $newEvEnd, ':eid' => $eventId]);
+            }
+
+            $db->commit();
+            $this->logActivity('CREATE_SESSION', 'event_sessions', $newSessionId, "Thêm buổi [{$title}] ({$scode}) vào sự kiện [{$evRow['title']}].");
+
+            $this->json([
+                'success' => true,
+                'session_id' => $newSessionId,
+                'session_code' => $scode,
+                'message' => "Đã thêm buổi '{$title}' vào sự kiện!"
+            ]);
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            $this->json(['success' => false, 'message' => 'Lỗi tạo buổi hoạt động: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * API Cập nhật Buổi Hoạt Động (Kiểm tra trùng phòng & cảnh báo nếu đổi giờ buổi đã có CTV)
+     */
+    public function updateSession(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Phương thức không được hỗ trợ.'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canCreateEvent']) && empty($perms['canCreateShift'])) {
+            $this->json(['success' => false, 'message' => 'Bạn không có quyền chỉnh sửa buổi hoạt động.'], 403);
+            return;
+        }
+
+        $sessionId = (int)($_POST['session_id'] ?? 0);
+        $title = trim((string)($_POST['title'] ?? ''));
+        $sessionType = trim((string)($_POST['session_type'] ?? 'workshop')) ?: 'workshop';
+        $locationId = (int)($_POST['location_id'] ?? 1);
+        $startTime = str_replace('T', ' ', trim((string)($_POST['start_time'] ?? '')));
+        $endTime = str_replace('T', ' ', trim((string)($_POST['end_time'] ?? '')));
+        $notes = trim((string)($_POST['notes'] ?? ''));
+        $equipmentRequired = trim((string)($_POST['equipment_required'] ?? ''));
+        $confirmReschedule = !empty($_POST['confirm_reschedule']);
+
+        if ($sessionId <= 0 || $title === '' || $startTime === '' || $endTime === '') {
+            $this->json(['success' => false, 'message' => 'Dữ liệu cập nhật buổi không hợp lệ.'], 422);
+            return;
+        }
+        if (strtotime($endTime) <= strtotime($startTime)) {
+            $this->json(['success' => false, 'message' => 'Thời gian kết thúc phải sau thời gian bắt đầu.'], 422);
+            return;
+        }
+
+        $db = Database::getInstance()->getConnection();
+        $stmtOld = $db->prepare("SELECT * FROM event_sessions WHERE id = :id LIMIT 1");
+        $stmtOld->execute([':id' => $sessionId]);
+        $oldSess = $stmtOld->fetch(PDO::FETCH_ASSOC);
+        if (!$oldSess) {
+            $this->json(['success' => false, 'message' => 'Không tìm thấy buổi hoạt động.'], 404);
+            return;
+        }
+
+        $collision = new CollisionService();
+        $locConflict = $collision->checkLocationConflict($locationId, $startTime, $endTime, null, $sessionId);
+        if (!empty($locConflict['has_conflict'])) {
+            $this->json(['success' => false, 'message' => $locConflict['message']], 409);
+            return;
+        }
+
+        $timeChanged = ($oldSess['start_time'] !== $startTime || $oldSess['end_time'] !== $endTime);
+        if ($timeChanged && !$confirmReschedule) {
+            $stmtCtvCount = $db->prepare("SELECT COUNT(*) FROM shift_assignments sa INNER JOIN shifts s ON sa.shift_id = s.id WHERE s.session_id = :sid AND sa.status IN ('Approved', 'Pending')");
+            $stmtCtvCount->execute([':sid' => $sessionId]);
+            $affected = (int)$stmtCtvCount->fetchColumn();
+            if ($affected > 0) {
+                $this->json([
+                    'success' => false,
+                    'requires_confirmation' => true,
+                    'affected_ctvs' => $affected,
+                    'message' => "Buổi này đang có {$affected} phân công CTV. Thay đổi lịch sẽ ảnh hưởng đến ca trực đã gán — vui lòng xác nhận."
+                ], 409);
+                return;
+            }
+        }
+
+        try {
+            $db->beginTransaction();
+            $stmtUp = $db->prepare("UPDATE event_sessions SET title = :title, session_type = :stype, location_id = :loc, start_time = :st, end_time = :et, notes = :notes, equipment_required = :eq WHERE id = :id");
+            $stmtUp->execute([
+                ':title' => $title,
+                ':stype' => $sessionType,
+                ':loc' => $locationId,
+                ':st' => $startTime,
+                ':et' => $endTime,
+                ':notes' => $notes,
+                ':eq' => $equipmentRequired,
+                ':id' => $sessionId
+            ]);
+
+            $db->commit();
+            $this->logActivity('UPDATE_SESSION', 'event_sessions', $sessionId, "Cập nhật buổi [{$title}] (Phòng #{$locationId}, {$startTime} – {$endTime}).");
+            $this->json(['success' => true, 'message' => "Đã cập nhật buổi '{$title}' thành công!"]);
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            $this->json(['success' => false, 'message' => 'Lỗi cập nhật buổi: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * API Hủy / Xóa Buổi Hoạt Động (Bảo vệ dữ liệu khi đã có CTV, minh chứng hoặc nghiệm thu)
+     */
+    public function deleteSession(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Phương thức không được hỗ trợ.'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canCreateEvent']) && empty($perms['canCreateShift'])) {
+            $this->json(['success' => false, 'message' => 'Bạn không có quyền hủy buổi hoạt động.'], 403);
+            return;
+        }
+
+        $sessionId = (int)($_POST['session_id'] ?? 0);
+        $confirmCancel = !empty($_POST['confirm_cancel']);
+        if ($sessionId <= 0) {
+            $this->json(['success' => false, 'message' => 'Mã buổi không hợp lệ.'], 400);
+            return;
+        }
+
+        $db = Database::getInstance()->getConnection();
+        $stmtSess = $db->prepare("SELECT * FROM event_sessions WHERE id = :id LIMIT 1");
+        $stmtSess->execute([':id' => $sessionId]);
+        $sess = $stmtSess->fetch(PDO::FETCH_ASSOC);
+        if (!$sess) {
+            $this->json(['success' => false, 'message' => 'Không tìm thấy buổi hoạt động.'], 404);
+            return;
+        }
+
+        $stmtStats = $db->prepare("SELECT COUNT(*) as total_assign,
+                                          SUM(CASE WHEN sa.proof_image_url IS NOT NULL AND sa.proof_image_url != '' THEN 1 ELSE 0 END) as has_proof,
+                                          SUM(CASE WHEN sa.lecturer_verified = 1 OR sa.accounting_status = 'Paid' THEN 1 ELSE 0 END) as has_verified
+                                   FROM shift_assignments sa
+                                   INNER JOIN shifts s ON sa.shift_id = s.id
+                                   WHERE s.session_id = :sid");
+        $stmtStats->execute([':sid' => $sessionId]);
+        $stats = $stmtStats->fetch(PDO::FETCH_ASSOC) ?: ['total_assign' => 0, 'has_proof' => 0, 'has_verified' => 0];
+
+        if ((int)$stats['has_verified'] > 0) {
+            $this->json([
+                'success' => false,
+                'blocked_by_acceptance' => true,
+                'message' => 'Buổi này đã có hồ sơ nghiệm thu hoặc chi trả thù lao, không thể xóa để đảm bảo tính toàn vẹn kiểm toán.'
+            ], 409);
+            return;
+        }
+
+        if (((int)$stats['total_assign'] > 0 || (int)$stats['has_proof'] > 0) && !$confirmCancel) {
+            $this->json([
+                'success' => false,
+                'requires_confirmation' => true,
+                'message' => "Buổi '{$sess['title']}' đang có {$stats['total_assign']} phân công CTV / minh chứng. Bạn có chắc chắn muốn hủy buổi này?"
+            ], 409);
+            return;
+        }
+
+        try {
+            $db->beginTransaction();
+            if ((int)$stats['total_assign'] > 0) {
+                $stmtCancel = $db->prepare("UPDATE event_sessions SET status = 'Cancelled' WHERE id = :sid");
+                $stmtCancel->execute([':sid' => $sessionId]);
+            } else {
+                $stmtDelShifts = $db->prepare("DELETE FROM shifts WHERE session_id = :sid");
+                $stmtDelShifts->execute([':sid' => $sessionId]);
+                $stmtDelSess = $db->prepare("DELETE FROM event_sessions WHERE id = :sid");
+                $stmtDelSess->execute([':sid' => $sessionId]);
+            }
+            $db->commit();
+
+            $this->logActivity('CANCEL_SESSION', 'event_sessions', $sessionId, "Hủy/Xóa buổi [{$sess['title']}] (ID: {$sessionId}).");
+            $this->json(['success' => true, 'message' => "Đã hủy buổi '{$sess['title']}' an toàn!"]);
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            $this->json(['success' => false, 'message' => 'Lỗi hủy buổi: ' . $e->getMessage()], 500);
         }
     }
 }

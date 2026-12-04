@@ -175,9 +175,12 @@
                                 <form id="calCompFormShift" class="d-none" onsubmit="handleWorkspaceShiftSave(event)">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken ?? '') ?>">
                                     <div class="d-flex flex-column gap-1.5">
-                                        <select name="event_id" class="form-select form-select-sm" required>
+                                        <select name="event_id" id="calCompShiftEventSelect" class="form-select form-select-sm" onchange="onCalendarShiftEventSelectChange(this)" required>
                                             <?php foreach ($events ?? [] as $ev): ?>
-                                            <option value="<?= (int)$ev['id'] ?>"><?= htmlspecialchars($ev['title']) ?></option>
+                                            <?php $evDateAttr = substr((string)($ev['start_time'] ?? ''), 0, 10); ?>
+                                            <option value="<?= (int)$ev['id'] ?>" data-date="<?= htmlspecialchars($evDateAttr) ?>">
+                                                <?= htmlspecialchars($ev['title']) ?><?= $evDateAttr ? ' (' . date('d/m/Y', strtotime($evDateAttr)) . ')' : '' ?>
+                                            </option>
                                             <?php endforeach; ?>
                                         </select>
                                         <input type="text" name="name" class="form-control form-control-sm" placeholder="Tên ca trực (VD: Ca 1: Đón khách) *" required>

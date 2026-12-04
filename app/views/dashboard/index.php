@@ -92,11 +92,12 @@ $ctvRoster = array_values(array_filter($allUsers ?? [], fn($u) => in_array((int)
 <script>
     window.POLYMEE_CSRF_TOKEN = <?= json_encode($csrfToken ?? '', JSON_UNESCAPED_UNICODE) ?>;
     window.POLYMEE_CAN_MANAGE_SHIFTS = <?= !empty($perms['canCreateShift']) ? 'true' : 'false' ?>;
-    const rawShifts = <?= json_encode($shifts, JSON_UNESCAPED_UNICODE) ?>;
-    const rawEvents = <?= json_encode($events, JSON_UNESCAPED_UNICODE) ?>;
+    let rawShifts = <?= json_encode($shifts, JSON_UNESCAPED_UNICODE) ?>;
+    let rawEvents = <?= json_encode($events, JSON_UNESCAPED_UNICODE) ?>;
+    let rawSessions = <?= json_encode($sessions ?? [], JSON_UNESCAPED_UNICODE) ?>;
     const rawAccountingList = <?= json_encode($accountingList, JSON_UNESCAPED_UNICODE) ?>;
     window.ctvRosterData = <?= json_encode(array_values($ctvRoster ?? []), JSON_UNESCAPED_UNICODE) ?>;
-    const rawCalendarNotes = <?= json_encode($calendarNotes ?? [], JSON_UNESCAPED_UNICODE) ?>;
+    let rawCalendarNotes = <?= json_encode($calendarNotes ?? [], JSON_UNESCAPED_UNICODE) ?>;
     const rawAllUsers = <?= json_encode($allUsers ?? [], JSON_UNESCAPED_UNICODE) ?>;
     const rawRoles = <?= json_encode($roles ?? [], JSON_UNESCAPED_UNICODE) ?>;
     const rawActivityLogs = <?= json_encode($activityLogs ?? [], JSON_UNESCAPED_UNICODE) ?>;

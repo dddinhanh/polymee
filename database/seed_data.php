@@ -21,6 +21,20 @@ $isSqlite = (DB_CONNECTION === 'sqlite');
 
 // 1. DDL Statements (10 bảng)
 if ($isSqlite) {
+    $db->exec("INSERT INTO event_sessions (event_id, session_code, title, session_type, location_id, start_time, end_time, status, requires_ctv, sort_order)
+               SELECT e.id, 'SS-' || e.id || '-01', e.title, 'main', e.location_id, e.start_time, e.end_time,
+                      CASE WHEN e.status = 'Cancelled' THEN 'Cancelled' ELSE 'Scheduled' END, 1, 1
+               FROM events e;");
+    $db->exec("UPDATE shifts SET session_id = (SELECT es.id FROM event_sessions es WHERE es.event_id = shifts.event_id ORDER BY es.sort_order ASC, es.id ASC LIMIT 1) WHERE session_id IS NULL;");
+} else {
+    $db->exec("INSERT INTO event_sessions (event_id, session_code, title, session_type, location_id, start_time, end_time, status, requires_ctv, sort_order)
+               SELECT e.id, CONCAT('SS-', e.id, '-01'), e.title, 'main', e.location_id, e.start_time, e.end_time,
+                      CASE WHEN e.status = 'Cancelled' THEN 'Cancelled' ELSE 'Scheduled' END, 1, 1
+               FROM events e;");
+    $db->exec("UPDATE shifts s INNER JOIN event_sessions es ON es.event_id = s.event_id SET s.session_id = es.id WHERE s.session_id IS NULL;");
+}
+
+if ($isSqlite) {
     $db->exec("PRAGMA foreign_keys = OFF;");
     $statements = [
         "DROP TABLE IF EXISTS activity_logs;",
@@ -29,6 +43,7 @@ if ($isSqlite) {
         "DROP TABLE IF EXISTS check_ins;",
         "DROP TABLE IF EXISTS shift_assignments;",
         "DROP TABLE IF EXISTS shifts;",
+        "DROP TABLE IF EXISTS event_sessions;",
         "DROP TABLE IF EXISTS events;",
         "DROP TABLE IF EXISTS locations;",
         "DROP TABLE IF EXISTS users;",
@@ -57,14 +72,21 @@ if ($isSqlite) {
             bank_account_number VARCHAR(50) NULL,
             bank_account_name VARCHAR(100) NULL,
             department VARCHAR(100) NULL,
+            google_sub VARCHAR(64) NULL UNIQUE,
+            auth_provider VARCHAR(20) NOT NULL DEFAULT 'local',
+            google_linked_at DATETIME NULL,
+            avatar_url VARCHAR(500) NULL,
             FOREIGN KEY (role_id) REFERENCES roles(id)
         );",
 
         "CREATE TABLE locations (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name VARCHAR(100) NOT NULL,
+            room_type VARCHAR(80) NOT NULL DEFAULT 'Phòng chuyên đề',
+            campus VARCHAR(120) NOT NULL DEFAULT 'FPT Polytechnic Đồng Nai',
             address VARCHAR(255) NOT NULL,
             capacity INTEGER NOT NULL DEFAULT 50,
+            equipment TEXT NULL,
             status VARCHAR(20) DEFAULT 'Available'
         );",
 
@@ -84,9 +106,29 @@ if ($isSqlite) {
             FOREIGN KEY (created_by) REFERENCES users(id)
         );",
 
+        "CREATE TABLE event_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_id INTEGER NOT NULL,
+            session_code VARCHAR(30) NULL,
+            title VARCHAR(200) NOT NULL,
+            session_type VARCHAR(40) NOT NULL DEFAULT 'workshop',
+            location_id INTEGER NOT NULL,
+            start_time DATETIME NOT NULL,
+            end_time DATETIME NOT NULL,
+            status VARCHAR(30) NOT NULL DEFAULT 'Scheduled',
+            requires_ctv INTEGER NOT NULL DEFAULT 1,
+            notes TEXT NULL,
+            equipment_required TEXT NULL,
+            sort_order INTEGER NOT NULL DEFAULT 1,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
+            FOREIGN KEY (location_id) REFERENCES locations(id)
+        );",
+
         "CREATE TABLE shifts (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             event_id INTEGER NOT NULL,
+            session_id INTEGER NULL,
             name VARCHAR(100) NOT NULL,
             start_time DATETIME NOT NULL,
             end_time DATETIME NOT NULL,
@@ -178,6 +220,7 @@ if ($isSqlite) {
         "DROP TABLE IF EXISTS check_ins;",
         "DROP TABLE IF EXISTS shift_assignments;",
         "DROP TABLE IF EXISTS shifts;",
+        "DROP TABLE IF EXISTS event_sessions;",
         "DROP TABLE IF EXISTS events;",
         "DROP TABLE IF EXISTS locations;",
         "DROP TABLE IF EXISTS users;",
@@ -206,14 +249,21 @@ if ($isSqlite) {
             bank_account_number VARCHAR(50) NULL,
             bank_account_name VARCHAR(100) NULL,
             department VARCHAR(100) NULL,
+            google_sub VARCHAR(64) NULL UNIQUE,
+            auth_provider VARCHAR(20) NOT NULL DEFAULT 'local',
+            google_linked_at DATETIME NULL,
+            avatar_url VARCHAR(500) NULL,
             CONSTRAINT fk_users_roles FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE RESTRICT
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;",
 
         "CREATE TABLE locations (
             id INT AUTO_INCREMENT PRIMARY KEY,
             name VARCHAR(100) NOT NULL,
+            room_type VARCHAR(80) NOT NULL DEFAULT 'Phòng chuyên đề',
+            campus VARCHAR(120) NOT NULL DEFAULT 'FPT Polytechnic Đồng Nai',
             address VARCHAR(255) NOT NULL,
             capacity INT NOT NULL DEFAULT 50,
+            equipment TEXT NULL,
             status VARCHAR(20) DEFAULT 'Available'
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;",
 
@@ -233,9 +283,29 @@ if ($isSqlite) {
             CONSTRAINT fk_events_users FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;",
 
+        "CREATE TABLE event_sessions (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            event_id INT NOT NULL,
+            session_code VARCHAR(30) NULL,
+            title VARCHAR(200) NOT NULL,
+            session_type VARCHAR(40) NOT NULL DEFAULT 'workshop',
+            location_id INT NOT NULL,
+            start_time DATETIME NOT NULL,
+            end_time DATETIME NOT NULL,
+            status VARCHAR(30) NOT NULL DEFAULT 'Scheduled',
+            requires_ctv TINYINT(1) NOT NULL DEFAULT 1,
+            notes TEXT NULL,
+            equipment_required TEXT NULL,
+            sort_order INT NOT NULL DEFAULT 1,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_sessions_events FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
+            CONSTRAINT fk_sessions_locations FOREIGN KEY (location_id) REFERENCES locations(id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;",
+
         "CREATE TABLE shifts (
             id INT AUTO_INCREMENT PRIMARY KEY,
             event_id INT NOT NULL,
+            session_id INT NULL,
             name VARCHAR(100) NOT NULL,
             start_time DATETIME NOT NULL,
             end_time DATETIME NOT NULL,
@@ -362,15 +432,15 @@ foreach ($users as $u) {
 }
 echo "✓ Đã nạp 13 tài khoản người dùng sạch FPoly Đồng Nai.\n";
 
-// 4. Locations (5 Locations)
+// 4. Locations (5 Locations - FPT Polytechnic Đồng Nai)
 $locations = [
-    [1, 'Hội trường Trịnh Văn Bô (Tòa A)', 'Cơ sở FPT Polytechnic Đồng Nai, Số 120/1 Trương Định, TP. Biên Hòa, Tỉnh Đồng Nai', 500, 'Available'],
-    [2, 'Phòng Hội thảo Quốc tế (Phòng 301)', 'Tầng 3, Tòa A, FPT Polytechnic Đồng Nai, TP. Biên Hòa', 120, 'Available'],
-    [3, 'Sân khấu Ngoài trời Central Yard', 'Khuôn viên trung tâm FPT Polytechnic Đồng Nai, TP. Biên Hòa', 800, 'Available'],
-    [4, 'Phòng Lab Chuyên đề AI (Phòng 405)', 'Tầng 4, Tòa B, FPT Polytechnic Đồng Nai, TP. Biên Hòa', 60, 'Available'],
-    [5, 'Studio Đa phương tiện & Livestream (Phòng 208)', 'Tầng 2, Tòa B, FPT Polytechnic Đồng Nai, TP. Biên Hòa', 40, 'Available']
+    [1, 'Hội trường Trịnh Văn Bô (Tòa A)', 'Hội trường', 'FPT Polytechnic Đồng Nai', 'Cơ sở FPT Polytechnic Đồng Nai, Số 120/1 Trương Định, TP. Biên Hòa, Tỉnh Đồng Nai', 500, 'Âm thanh sân khấu, Máy chiếu 4K, 4 Micro không dây, Điều hòa trung tâm', 'Available'],
+    [2, 'Phòng Hội thảo Quốc tế (Phòng 301)', 'Phòng Hội thảo', 'FPT Polytechnic Đồng Nai', 'Tầng 3, Tòa A, FPT Polytechnic Đồng Nai, TP. Biên Hòa', 120, 'Màn hình LED 120 inch, Micro cổ ngỗng, Hệ thống họp trực tuyến', 'Available'],
+    [3, 'Sân khấu Ngoài trời Central Yard', 'Sân khấu ngoài trời', 'FPT Polytechnic Đồng Nai', 'Khuôn viên trung tâm FPT Polytechnic Đồng Nai, TP. Biên Hòa', 800, 'Sân khấu khung thép, Hệ thống đèn Beam, Dù che cánh buồm', 'Available'],
+    [4, 'Phòng Lab Chuyên đề AI (Phòng 405)', 'Phòng Lab', 'FPT Polytechnic Đồng Nai', 'Tầng 4, Tòa B, FPT Polytechnic Đồng Nai, TP. Biên Hòa', 60, '40 Máy trạm GPU, Máy chiếu tương tác, Đường truyền 1Gbps', 'Available'],
+    [5, 'Studio Đa phương tiện & Livestream (Phòng 208)', 'Studio Media', 'FPT Polytechnic Đồng Nai', 'Tầng 2, Tòa B, FPT Polytechnic Đồng Nai, TP. Biên Hòa', 40, 'Phông xanh, Đèn Key/Fill Studio, Bàn trộn Livestream, Micro thu âm', 'Available']
 ];
-$stmt = $db->prepare("INSERT INTO locations (id, name, address, capacity, status) VALUES (?, ?, ?, ?, ?)");
+$stmt = $db->prepare("INSERT INTO locations (id, name, room_type, campus, address, capacity, equipment, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
 foreach ($locations as $l) {
     $stmt->execute($l);
 }
@@ -482,6 +552,20 @@ foreach ($logs as $lg) {
     $stmt->execute($lg);
 }
 echo "✓ Đã nạp 10 nhật ký kiểm toán (Audit Logs) chân thực.\n";
+
+if ($isSqlite) {
+    $db->exec("INSERT INTO event_sessions (event_id, session_code, title, session_type, location_id, start_time, end_time, status, requires_ctv, sort_order)
+               SELECT e.id, 'SS-' || e.id || '-01', e.title, 'main', e.location_id, e.start_time, e.end_time,
+                      CASE WHEN e.status = 'Cancelled' THEN 'Cancelled' ELSE 'Scheduled' END, 1, 1
+               FROM events e;");
+    $db->exec("UPDATE shifts SET session_id = (SELECT es.id FROM event_sessions es WHERE es.event_id = shifts.event_id ORDER BY es.sort_order ASC, es.id ASC LIMIT 1) WHERE session_id IS NULL;");
+} else {
+    $db->exec("INSERT INTO event_sessions (event_id, session_code, title, session_type, location_id, start_time, end_time, status, requires_ctv, sort_order)
+               SELECT e.id, CONCAT('SS-', e.id, '-01'), e.title, 'main', e.location_id, e.start_time, e.end_time,
+                      CASE WHEN e.status = 'Cancelled' THEN 'Cancelled' ELSE 'Scheduled' END, 1, 1
+               FROM events e;");
+    $db->exec("UPDATE shifts s INNER JOIN event_sessions es ON es.event_id = s.event_id SET s.session_id = es.id WHERE s.session_id IS NULL;");
+}
 
 if ($isSqlite) {
     $db->exec("PRAGMA foreign_keys = ON;");

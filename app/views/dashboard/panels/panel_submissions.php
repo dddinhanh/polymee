@@ -79,7 +79,7 @@
                                                 <i class="bi bi-arrow-up-right text-muted" style="font-size: 10px;"></i>
                                             </a>
                                             <div class="text-sub mt-1" style="font-size: 11.5px;">
-                                                <i class="bi bi-check2 text-success me-1"></i>120 ảnh đã gắn logo
+                                                <i class="bi bi-check2 text-success me-1"></i><?= !empty($subItem['proof_submitted_at']) ? 'Nộp lúc ' . date('d/m H:i', strtotime($subItem['proof_submitted_at'])) : 'Link Drive đã nộp' ?>
                                             </div>
                                         </div>
                                         <?php else: ?>
@@ -103,7 +103,7 @@
                                 <!-- 4. Ghi chú nghiệm thu (Thu gọn 2 dòng, tooltip xem đầy đủ) -->
                                 <td>
                                     <?php
-                                    $proofNote = $subItem['proof_note'] ?: ($isDriveLink ? 'Bộ ảnh Media đã chỉnh sửa sáng và gắn logo FPT' : 'Có mặt đúng giờ tại địa điểm trực sự kiện');
+                                    $proofNote = trim((string)($subItem['proof_note'] ?? '')) !== '' ? $subItem['proof_note'] : 'Chưa có ghi chú';
                                     ?>
                                     <div class="note-clamp" title="<?= htmlspecialchars($proofNote) ?>">
                                         <?= htmlspecialchars($proofNote) ?>
@@ -136,7 +136,7 @@
                                 <!-- 6. Thao tác nghiệm thu -->
                                 <td class="text-end">
                                     <div class="d-flex align-items-center justify-content-end gap-1.5">
-                                        <?php if ((int)$subItem['user_id'] === (int)($currentUser['id'] ?? 0) || empty($perms['canVerifyLecturer'])): ?>
+                                        <?php if (!empty($perms['canSubmitProof']) && (int)$subItem['user_id'] === (int)($currentUser['id'] ?? 0)): ?>
                                         <button type="button" class="btn-action-review" onclick="openSubmitProofModal(<?= $subAssId ?>, '<?= htmlspecialchars(addslashes($subItem['shift_name'])) ?>', '<?= htmlspecialchars(addslashes($subItem['start_time'])) ?>')">
                                             <i class="bi bi-cloud-arrow-up"></i> <?= $hasProof ? 'Cập nhật' : 'Nộp minh chứng' ?>
                                         </button>

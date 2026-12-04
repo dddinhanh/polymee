@@ -1,27 +1,63 @@
+            <?php
+            $ovEvents = $events ?? [];
+            $ovShifts = $shifts ?? [];
+            $ovAcc = $accountingList ?? [];
+            $ovLocations = $locations ?? [];
+            $ovRole = $perms['role'] ?? 'CTV';
+
+            $pendingVerifyCount = 0;
+            $pendingSchoolSignCount = 0;
+            $pendingAccountingCount = 0;
+            $myMissingProofCount = 0;
+            $curUid = (int)($currentUser['id'] ?? 0);
+
+            foreach ($ovAcc as $accItem) {
+                $hasProofItem = !empty($accItem['proof_image_url']) || !empty($accItem['proof_drive_url']);
+                $isVerifiedItem = (int)($accItem['lecturer_verified'] ?? 0) === 1;
+                $schoolSt = (string)($accItem['school_status'] ?? 'Pending');
+                $accSt = (string)($accItem['accounting_status'] ?? 'Pending');
+
+                if ($hasProofItem && !$isVerifiedItem) {
+                    $pendingVerifyCount++;
+                }
+                if ($isVerifiedItem && $schoolSt === 'Pending') {
+                    $pendingSchoolSignCount++;
+                }
+                if ($isVerifiedItem && $accSt === 'Pending') {
+                    $pendingAccountingCount++;
+                }
+                if ((int)($accItem['user_id'] ?? 0) === $curUid && !$hasProofItem) {
+                    $myMissingProofCount++;
+                }
+            }
+
+            $featuredEvents = array_slice($ovEvents, 0, 3);
+            $upcomingEvents = array_slice($ovEvents, 0, 4);
+            ?>
             <section id="panelOverviewReport" style="display:none !important; flex-direction: column;" class="spa-panel fade-in-up">
 
-                <!-- 1. Studio Odometer KPI Strip -->
+                <!-- 1. Studio Odometer KPI Strip (Real DB Counts) -->
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3 flex-shrink-0 px-1">
                     <div class="d-flex flex-wrap align-items-center gap-4">
                         <div class="d-flex align-items-baseline gap-2">
-                            <span class="fw-bold text-dark num-tabular studio-odometer" data-target="<?= count($events ?? []) ?>" style="font-size: 28px; line-height: 1; letter-spacing: -0.03em;"><?= count($events ?? []) ?></span>
+                            <span class="fw-bold text-dark num-tabular studio-odometer" data-target="<?= count($ovEvents) ?>" style="font-size: 28px; line-height: 1; letter-spacing: -0.03em;"><?= count($ovEvents) ?></span>
                             <span class="text-muted fw-medium" style="font-size: 13px;">Sự kiện</span>
                         </div>
                         <div class="vr opacity-25" style="height: 22px;"></div>
                         <div class="d-flex align-items-baseline gap-2">
-                            <span class="fw-bold text-dark num-tabular studio-odometer" data-target="<?= count($shifts ?? []) ?>" style="font-size: 28px; line-height: 1; letter-spacing: -0.03em;"><?= count($shifts ?? []) ?></span>
+                            <span class="fw-bold text-dark num-tabular studio-odometer" data-target="<?= count($ovShifts) ?>" style="font-size: 28px; line-height: 1; letter-spacing: -0.03em;"><?= count($ovShifts) ?></span>
                             <span class="text-muted fw-medium" style="font-size: 13px;">Ca trực</span>
                         </div>
                         <div class="vr opacity-25" style="height: 22px;"></div>
                         <div class="d-flex align-items-baseline gap-2">
-                            <span class="fw-bold num-tabular studio-odometer" data-target="<?= count($accountingList ?? []) ?>" style="font-size: 28px; line-height: 1; letter-spacing: -0.03em; color: #EA580C;"><?= count($accountingList ?? []) ?></span>
+                            <span class="fw-bold num-tabular studio-odometer" data-target="<?= count($ovAcc) ?>" style="font-size: 28px; line-height: 1; letter-spacing: -0.03em; color: #EA580C;"><?= count($ovAcc) ?></span>
                             <span class="text-muted fw-medium" style="font-size: 13px;">Hồ sơ nghiệm thu</span>
                         </div>
                     </div>
 
                     <div class="d-flex flex-wrap align-items-center gap-1.5">
                         <button type="button" class="studio-filter-pill is-active" onclick="filterStudioSessions('all', this)">Tất cả</button>
-                        <button type="button" class="studio-filter-pill" onclick="filterStudioSessions('in_progress', this)">Đang diễn ra</button>
+                        <button type="button" class="studio-filter-pill" onclick="filterStudioSessions('in_progress', this)">Đang mở</button>
                         <button type="button" class="studio-filter-pill" onclick="filterStudioSessions('scheduled', this)">Đã xếp lịch</button>
                     </div>
                 </div>
@@ -29,109 +65,122 @@
                 <!-- 2. Main 2-Column Studio Workspace -->
                 <div class="row g-3 flex-1 min-h-0 overflow-hidden" id="overviewMainSplitRow">
 
-                    <!-- Left-Center Column: Interactive Session Cards + Việc cần làm hôm nay -->
+                    <!-- Left-Center Column: Real DB Event Cards + Việc cần làm hôm nay -->
                     <div class="col-12 col-lg-8 h-100 min-h-0 d-flex flex-column gap-3 overflow-y-auto pe-1">
 
-                        <!-- Interactive Studio Session Cards Grid -->
+                        <!-- Interactive Studio Event Cards Grid (Real DB Events) -->
                         <div class="row g-2.5 flex-shrink-0" id="studioSessionsGrid">
-                            <div class="col-12 col-md-4">
-                                <div class="studio-session-card is-active-orange studio-stagger-in" style="--stagger-delay: 0ms;" data-status="in_progress" onclick="navigateToPage('my-shifts')">
-                                    <div class="d-flex align-items-start justify-content-between gap-2">
-                                        <div>
-                                            <div class="fw-bold" style="font-size: 14px; line-height: 1.3;">Ca 2: Điều phối sân khấu</div>
-                                            <div class="studio-session-sub" style="font-size: 11.5px; margin-top: 2px;">FPoly TechDay 2026</div>
+                            <?php if (empty($featuredEvents)): ?>
+                            <div class="col-12">
+                                <div class="saas-card p-3 bg-white text-muted small">Chưa có sự kiện nào trong cơ sở dữ liệu.</div>
+                            </div>
+                            <?php else: ?>
+                                <?php foreach ($featuredEvents as $idx => $fe): ?>
+                                <?php
+                                $isFirst = ($idx === 0);
+                                $feStatus = $isFirst ? 'in_progress' : 'scheduled';
+                                $feStatusLabel = $isFirst ? 'Đang hoạt động' : 'Đã xếp lịch';
+                                $feTimeStr = !empty($fe['start_time']) ? date('d/m • H:i', strtotime($fe['start_time'])) : 'Chưa rõ lịch';
+                                ?>
+                                <div class="col-12 col-md-4">
+                                    <div class="studio-session-card <?= $isFirst ? 'is-active-orange' : '' ?> studio-stagger-in" style="--stagger-delay: <?= $idx * 90 ?>ms;" data-status="<?= $feStatus ?>" onclick="openEventWorkspace(<?= (int)$fe['id'] ?>, 1)">
+                                        <div class="d-flex align-items-start justify-content-between gap-2" style="min-width: 0;">
+                                            <div class="flex-grow-1" style="min-width: 0;">
+                                                <div class="studio-session-title" title="<?= htmlspecialchars($fe['title']) ?>"><?= htmlspecialchars($fe['title']) ?></div>
+                                                <div class="studio-session-sub text-truncate" style="font-size: 11.5px; margin-top: 3px;"><?= htmlspecialchars($fe['location_name'] ?? 'FPT Polytechnic Đồng Nai') ?></div>
+                                            </div>
+                                            <span class="studio-arrow-btn flex-shrink-0"><i class="bi bi-arrow-right"></i></span>
                                         </div>
-                                        <span class="studio-arrow-btn"><i class="bi bi-arrow-right"></i></span>
-                                    </div>
-                                    <div class="d-flex align-items-center justify-content-between pt-2">
-                                        <span class="studio-session-meta num-tabular" style="font-size: 11px;">13:30 – 17:30</span>
-                                        <button type="button" class="studio-status-pill" onclick="toggleStudioSessionActive(event, this.closest('.studio-session-card'), 'Ca 2: Điều phối sân khấu')">
-                                            <span class="studio-status-label">Đang diễn ra</span>
-                                        </button>
+                                        <div class="d-flex align-items-center justify-content-between gap-2 pt-2">
+                                            <span class="studio-session-meta num-tabular" style="font-size: 11px;"><?= htmlspecialchars($feTimeStr) ?></span>
+                                            <button type="button" class="studio-status-pill flex-shrink-0" onclick="toggleStudioSessionActive(event, this.closest('.studio-session-card'), '<?= htmlspecialchars(addslashes($fe['title'])) ?>')">
+                                                <span class="studio-status-label"><?= $feStatusLabel ?></span>
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
-
-                            <div class="col-12 col-md-4">
-                                <div class="studio-session-card studio-stagger-in" style="--stagger-delay: 90ms;" data-status="scheduled" onclick="navigateToPage('contract-dossier')">
-                                    <div class="d-flex align-items-start justify-content-between gap-2">
-                                        <div>
-                                            <div class="fw-bold text-dark" style="font-size: 14px; line-height: 1.3;">Ký duyệt hợp đồng HDNT</div>
-                                            <div class="studio-session-sub text-muted" style="font-size: 11.5px; margin-top: 2px;">Nghiệm thu thù lao CTV</div>
-                                        </div>
-                                        <span class="studio-arrow-btn"><i class="bi bi-arrow-right"></i></span>
-                                    </div>
-                                    <div class="d-flex align-items-center justify-content-between pt-2">
-                                        <span class="studio-session-meta text-muted num-tabular" style="font-size: 11px;">Hôm nay • 15:00</span>
-                                        <button type="button" class="studio-status-pill" onclick="toggleStudioSessionActive(event, this.closest('.studio-session-card'), 'Ký duyệt hợp đồng HDNT')">
-                                            <span class="studio-status-label">Đã xếp lịch</span>
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="col-12 col-md-4">
-                                <div class="studio-session-card studio-stagger-in" style="--stagger-delay: 180ms;" data-status="scheduled" onclick="navigateToPage('submissions')">
-                                    <div class="d-flex align-items-start justify-content-between gap-2">
-                                        <div>
-                                            <div class="fw-bold text-dark" style="font-size: 14px; line-height: 1.3;">Thẩm định ảnh Media</div>
-                                            <div class="studio-session-sub text-muted" style="font-size: 11.5px; margin-top: 2px;">Google Drive &amp; Hiện trường</div>
-                                        </div>
-                                        <span class="studio-arrow-btn"><i class="bi bi-arrow-right"></i></span>
-                                    </div>
-                                    <div class="d-flex align-items-center justify-content-between pt-2">
-                                        <span class="studio-session-meta text-muted num-tabular" style="font-size: 11px;">Chờ duyệt • 16:30</span>
-                                        <button type="button" class="studio-status-pill" onclick="toggleStudioSessionActive(event, this.closest('.studio-session-card'), 'Thẩm định ảnh Media')">
-                                            <span class="studio-status-label">Đã xếp lịch</span>
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
                         </div>
 
-                        <!-- Việc cần làm hôm nay -->
+                        <!-- Việc cần làm hôm nay (Role-Specific & Real DB Counts) -->
                         <div class="card rounded-3 p-3 d-flex flex-column flex-1 min-h-0 overflow-hidden bg-white" style="border: 1px solid rgba(17, 17, 17, 0.07);">
                             <div class="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom flex-shrink-0" style="border-color: rgba(17, 17, 17, 0.06) !important;">
                                 <div class="d-flex align-items-center gap-2">
                                     <i class="bi bi-check2-square text-dark" style="font-size: 15px;"></i>
                                     <h6 class="fw-bold mb-0 text-dark" style="font-size: 14px;">Việc cần làm hôm nay</h6>
                                 </div>
+                                <span class="text-muted small" style="font-size: 11.5px;"><?= htmlspecialchars($perms['roleNameDisplay'] ?? '') ?></span>
                             </div>
 
                             <div class="d-flex flex-column gap-2 overflow-y-auto flex-1 min-h-0 pe-1">
+                                <?php if (!empty($perms['canSubmitProof'])): ?>
                                 <div class="dash-todo-card">
                                     <div class="d-flex align-items-center gap-3">
                                         <div class="rounded-3 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px; background: #FFF7ED; color: #EA580C; font-size: 16px;">
                                             <i class="bi bi-upload"></i>
                                         </div>
                                         <div>
-                                            <h6 class="fw-bold text-dark mb-0.5" style="font-size: 13.5px;">Nộp minh chứng hậu cần</h6>
-                                            <div class="text-muted small" style="font-size: 11.5px;">Ca 2 • Chung kết KN trẻ</div>
+                                            <h6 class="fw-bold text-dark mb-0.5" style="font-size: 13.5px;">Nộp minh chứng ca trực</h6>
+                                            <div class="text-muted small" style="font-size: 11.5px;"><?= $myMissingProofCount ?> ca trực chưa nộp minh chứng</div>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-studio-obsidian btn-sm" style="height: 32px; padding: 0 14px !important; font-size: 11.5px !important;" onclick="navigateToPage('my-shifts')">Xem ca trực</button>
+                                </div>
+                                <?php endif; ?>
+
+                                <?php if (!empty($perms['canVerifyLecturer'])): ?>
+                                <div class="dash-todo-card">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="rounded-3 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px; background: #FFF7ED; color: #EA580C; font-size: 16px;">
+                                            <i class="bi bi-shield-check"></i>
+                                        </div>
+                                        <div>
+                                            <h6 class="fw-bold text-dark mb-0.5" style="font-size: 13.5px;">Duyệt minh chứng CTV</h6>
+                                            <div class="text-muted small" style="font-size: 11.5px;"><?= $pendingVerifyCount ?> hồ sơ đã nộp đang chờ xác nhận nghiệm thu</div>
                                         </div>
                                     </div>
                                     <div class="d-flex align-items-center gap-2">
-                                        <span class="badge rounded-pill" style="background: #FFF7ED; color: #EA580C; font-size: 11px; padding: 4px 10px; font-weight: 600;">Cần thực hiện</span>
-                                        <button type="button" class="btn btn-studio-obsidian btn-sm" style="height: 32px; padding: 0 14px !important; font-size: 11.5px !important;" onclick="navigateToPage('submissions')">Nộp ngay</button>
+                                        <span class="badge rounded-pill num-tabular" style="background: #FFF7ED; color: #EA580C; font-size: 11px; padding: 4px 10px; font-weight: 600;"><?= $pendingVerifyCount ?> chờ duyệt</span>
+                                        <button type="button" class="btn btn-studio-obsidian btn-sm" style="height: 32px; padding: 0 14px !important; font-size: 11.5px !important;" onclick="navigateToPage('submissions')">Kiểm tra</button>
                                     </div>
                                 </div>
+                                <?php endif; ?>
 
+                                <?php if (!empty($perms['canApproveAccounting']) || !empty($perms['canSubmitSchoolSigning'])): ?>
                                 <div class="dash-todo-card">
                                     <div class="d-flex align-items-center gap-3">
                                         <div class="rounded-3 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px; background: #F4F4F5; color: #18181B; font-size: 16px;">
                                             <i class="bi bi-file-earmark-text"></i>
                                         </div>
                                         <div>
-                                            <h6 class="fw-bold text-dark mb-0.5" style="font-size: 13.5px;">Đối soát hồ sơ hợp đồng điện tử</h6>
-                                            <div class="text-muted small" style="font-size: 11.5px;">Kiểm tra VNeID &amp; STK nhận thù lao</div>
+                                            <h6 class="fw-bold text-dark mb-0.5" style="font-size: 13.5px;">Ký hợp đồng &amp; Quyết toán thù lao</h6>
+                                            <div class="text-muted small" style="font-size: 11.5px;"><?= $pendingSchoolSignCount ?> chờ ký trường • <?= $pendingAccountingCount ?> chờ duyệt chi</div>
                                         </div>
                                     </div>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" style="font-size: 11.5px;" onclick="navigateToPage('contract-dossier')">Xem hồ sơ</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" style="font-size: 11.5px;" onclick="navigateToPage('accounting')">Mở quyết toán</button>
                                 </div>
+                                <?php endif; ?>
+
+                                <?php if (!empty($perms['canManageRooms'])): ?>
+                                <div class="dash-todo-card">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="rounded-3 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px; background: #ECFDF5; color: #059669; font-size: 16px;">
+                                            <i class="bi bi-building"></i>
+                                        </div>
+                                        <div>
+                                            <h6 class="fw-bold text-dark mb-0.5" style="font-size: 13.5px;">Quản lý phòng &amp; cơ sở vật chất</h6>
+                                            <div class="text-muted small" style="font-size: 11.5px;"><?= count($ovLocations) ?> phòng / loại phòng đang vận hành tại cơ sở</div>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" style="font-size: 11.5px;" onclick="navigateToPage('rooms-booking')">Quản lý phòng</button>
+                                </div>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Right Column: Dark Obsidian Context Rail (#18181B) -->
+                    <!-- Right Column: Upcoming Real Events Timeline -->
                     <div class="col-12 col-lg-4 h-100 min-h-0">
                         <div class="studio-dark-panel">
                             <div class="d-flex align-items-center justify-content-between mb-3 pb-2" style="border-bottom: 1px solid rgba(17, 17, 17, 0.07);">
@@ -145,29 +194,23 @@
                             </div>
 
                             <div class="d-flex flex-column gap-3 overflow-y-auto flex-1 min-h-0 pe-1">
-                                <div class="studio-dark-timeline-item">
-                                    <div class="text-muted num-tabular mb-1" style="font-size: 11px;">08:00 • Hôm nay</div>
-                                    <div class="studio-dark-card" onclick="navigateToPage('calendar')">
-                                        <div class="fw-semibold text-dark" style="font-size: 13px;">FPoly TechDay 2026</div>
-                                        <div class="text-muted mt-0.5" style="font-size: 11.5px;">Hội trường Trịnh Văn Bô • Đã phân công</div>
+                                <?php if (empty($upcomingEvents)): ?>
+                                <div class="text-muted small">Chưa có lịch sự kiện sắp tới.</div>
+                                <?php else: ?>
+                                    <?php foreach ($upcomingEvents as $ue): ?>
+                                    <div class="studio-dark-timeline-item">
+                                        <div class="text-muted num-tabular mb-1" style="font-size: 11px;">
+                                            <?= !empty($ue['start_time']) ? date('H:i • d/m/Y', strtotime($ue['start_time'])) : 'Chưa rõ thời gian' ?>
+                                        </div>
+                                        <div class="studio-dark-card" onclick="openEventWorkspace(<?= (int)$ue['id'] ?>, 1)">
+                                            <div class="fw-semibold text-dark text-truncate" style="font-size: 13px;" title="<?= htmlspecialchars($ue['title']) ?>"><?= htmlspecialchars($ue['title']) ?></div>
+                                            <div class="text-muted mt-0.5 text-truncate" style="font-size: 11.5px;">
+                                                <?= htmlspecialchars($ue['location_name'] ?? 'FPT Polytechnic Đồng Nai') ?> • <?= (int)($ue['total_shifts'] ?? 0) ?> ca trực
+                                            </div>
+                                        </div>
                                     </div>
-                                </div>
-
-                                <div class="studio-dark-timeline-item">
-                                    <div class="text-muted num-tabular mb-1" style="font-size: 11px;">13:00 • Thứ 4</div>
-                                    <div class="studio-dark-card" onclick="navigateToPage('my-shifts')">
-                                        <div class="fw-semibold text-dark" style="font-size: 13px;">Workshop AI &amp; Bảo trì Lab</div>
-                                        <div class="text-muted mt-0.5" style="font-size: 11.5px;">Phòng CSC • Sắp diễn ra</div>
-                                    </div>
-                                </div>
-
-                                <div class="studio-dark-timeline-item">
-                                    <div class="text-muted num-tabular mb-1" style="font-size: 11px;">16:00 • Thứ 6</div>
-                                    <div class="studio-dark-card" onclick="navigateToPage('contract-dossier')">
-                                        <div class="fw-semibold text-dark" style="font-size: 13px;">Quyết toán thù lao đợt 1</div>
-                                        <div class="text-muted mt-0.5" style="font-size: 11.5px;">Phòng Hành chính • Dự kiến</div>
-                                    </div>
-                                </div>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </div>

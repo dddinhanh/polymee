@@ -43,6 +43,12 @@
                             <span>Sự Kiện</span>
                         </button>
                     </li>
+                    <li>
+                        <button class="u040-it" type="button" data-page="rooms-booking" onclick="navigateToPage('rooms-booking')" title="Quản lý loại phòng & cơ sở vật chất hiện tại">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01"/></svg>
+                            <span>Phòng &amp; Cơ Sở</span>
+                        </button>
+                    </li>
 
                     <li class="u040-section-label"><span>Nhân sự &amp; Hệ thống</span></li>
                     <li>

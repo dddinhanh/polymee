@@ -31,7 +31,7 @@ class SessionHelper
 
     public static function setCurrentUser(array $user): void
     {
-        unset($_SESSION['is_logged_out']);
+        unset($user['password_hash'], $_SESSION['is_logged_out'], $_SESSION['pending_google_link']);
         $_SESSION['user'] = $user;
         if (session_status() === PHP_SESSION_ACTIVE) {
             @session_regenerate_id(true); // Phòng chống Session Fixation
@@ -40,8 +40,11 @@ class SessionHelper
 
     public static function logout(): void
     {
-        unset($_SESSION['user']);
+        unset($_SESSION['user'], $_SESSION['pending_google_link']);
         $_SESSION['is_logged_out'] = true;
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            @session_regenerate_id(true);
+        }
     }
 
     public static function isLoggedIn(): bool
@@ -61,7 +64,7 @@ class SessionHelper
         $stmt = $db->prepare("SELECT u.*, r.name as role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.id = ?");
         $stmt->execute([$userId]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
-        if ($user) {
+        if ($user && (int)($user['is_active'] ?? 1) === 1) {
             unset($user['password_hash']);
             self::setCurrentUser($user);
         }
