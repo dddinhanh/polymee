@@ -5923,30 +5923,34 @@ function renderWorkspaceTabsData(eventId) {
                 .join('');
 
             const renderShiftCard = (sh) => {
-                const shAssigns = evAssigns.filter(a => Number(a.shift_id) === Number(sh.id));
-                const isMine = Number(sh.is_registered_by_me) === 1;
+                const shAllAssigns = allEvAssigns.filter(a => Number(a.shift_id) === Number(sh.id));
+                const shAssigns = isCtvOnly ? shAllAssigns.filter(a => Number(a.user_id) === Number(ws.currentUserId)) : shAllAssigns;
+                const isMine = Number(sh.is_registered_by_me) === 1 || (isCtvOnly && shAssigns.length > 0);
                 const payFmt = Number(sh.remuneration_amount || 150000).toLocaleString('vi-VN') + ' đ';
                 const timeFmt = `${(sh.start_time || '').slice(11, 16)} – ${(sh.end_time || '').slice(11, 16)}`;
                 const targetQty = Math.max(1, Number(sh.target_qty || 1));
-                const pct = Math.min(100, Math.round((shAssigns.length / targetQty) * 100));
-                const isFull = shAssigns.length >= targetQty;
+                const filledQty = Math.max(shAllAssigns.length, Number(sh.approved_qty || 0));
+                const pct = Math.min(100, Math.round((filledQty / targetQty) * 100));
+                const isFull = filledQty >= targetQty;
 
-                const assignedChips = shAssigns.length > 0
-                    ? `<div class="d-flex flex-wrap gap-2 mt-3">` + shAssigns.map(a => {
-                        const tint = getIdentityTint(a.user_id || a.full_name);
-                        const init = getInitials(a.full_name);
-                        const verifiedDot = Number(a.lecturer_verified) === 1 ? '<span class="ms-1 text-success" title="Đã nghiệm thu">✓</span>' : '';
-                        return `<div class="d-inline-flex align-items-center gap-2 px-2.5 py-1.5 rounded-3 border bg-white" style="border-color: rgba(17,17,17,0.08) !important; font-size: 12px;">
-                            <span class="ws-avatar-initials" style="width:24px; height:24px; font-size:10px; background:${tint.bg}; color:${tint.fg};">${init}</span>
-                            <span class="fw-medium text-dark">${escapeHtmlSafe(a.full_name)}</span>
-                            <span class="text-muted font-monospace" style="font-size:11px;">${escapeHtmlSafe(a.student_code)}</span>${verifiedDot}
-                        </div>`;
-                    }).join('') + `</div>`
-                    : `<div class="mt-3 p-4 rounded-3 text-center" style="background: #FAFAFA; border: 1px dashed rgba(17,17,17,0.12);">
-                        <i class="bi bi-people text-muted d-block mb-1" style="font-size: 20px;"></i>
-                        <div class="fw-medium text-dark" style="font-size: 13px;">Chưa có CTV đăng ký</div>
-                        <div class="text-muted" style="font-size: 12px;">Hiện chưa có cộng tác viên nào được phân công vào ca này.</div>
-                    </div>`;
+                const assignedChips = isCtvOnly
+                    ? ''
+                    : (shAssigns.length > 0
+                        ? `<div class="d-flex flex-wrap gap-2 mt-3">` + shAssigns.map(a => {
+                            const tint = getIdentityTint(a.user_id || a.full_name);
+                            const init = getInitials(a.full_name);
+                            const verifiedDot = Number(a.lecturer_verified) === 1 ? '<span class="ms-1 text-success" title="Đã nghiệm thu">✓</span>' : '';
+                            return `<div class="d-inline-flex align-items-center gap-2 px-2.5 py-1.5 rounded-3 border bg-white" style="border-color: rgba(17,17,17,0.08) !important; font-size: 12px;">
+                                <span class="ws-avatar-initials" style="width:24px; height:24px; font-size:10px; background:${tint.bg}; color:${tint.fg};">${init}</span>
+                                <span class="fw-medium text-dark">${escapeHtmlSafe(a.full_name)}</span>
+                                <span class="text-muted font-monospace" style="font-size:11px;">${escapeHtmlSafe(a.student_code)}</span>${verifiedDot}
+                            </div>`;
+                        }).join('') + `</div>`
+                        : `<div class="mt-3 p-4 rounded-3 text-center" style="background: #FAFAFA; border: 1px dashed rgba(17,17,17,0.12);">
+                            <i class="bi bi-people text-muted d-block mb-1" style="font-size: 20px;"></i>
+                            <div class="fw-medium text-dark" style="font-size: 13px;">Chưa có CTV đăng ký</div>
+                            <div class="text-muted" style="font-size: 12px;">Hiện chưa có cộng tác viên nào được phân công vào ca này.</div>
+                        </div>`);
 
                 let actionArea = '';
                 if (ws.canManageCtvProfiles) {
@@ -5966,13 +5970,26 @@ function renderWorkspaceTabsData(eventId) {
                         <div id="wsAiSuggestBox_${sh.id}" class="d-none mt-2 p-2.5 rounded-3 bg-light border" style="font-size:12px;"></div>
                     `;
                 } else if (ws.canRegisterShift) {
+                    const remain = Math.max(0, targetQty - filledQty);
+                    let leftNote = remain > 0
+                        ? `<span class="text-muted" style="font-size:12px;"><i class="bi bi-check2-circle me-1 text-success"></i>Còn <strong class="text-dark num-tabular">${remain}</strong> vị trí trống • Có thể đăng ký ngay</span>`
+                        : `<span class="text-muted" style="font-size:12px;">Ca trực đã đủ chỉ tiêu CTV</span>`;
+                    let rightBtn = `<button type="button" class="btn btn-dark btn-sm rounded-pill px-3.5" onclick="registerShiftFromWorkspace(${sh.id})">Đăng ký nhận ca này</button>`;
                     if (isMine) {
-                        actionArea = `<div class="mt-3 pt-2.5 border-top"><span class="badge rounded-pill px-2.5 py-1" style="background:#ECFDF5; color:#059669;">Bạn đã đăng ký ca này</span></div>`;
+                        leftNote = `<span class="text-success fw-medium" style="font-size:12px;"><i class="bi bi-check-circle-fill me-1"></i>Bạn đã đăng ký nhận ca này</span>`;
+                        rightBtn = `<span class="badge rounded-pill px-3 py-1.5" style="background:#ECFDF5; color:#059669; font-size:11.5px;">Đã nhận ca</span>`;
                     } else if (ws.profileGateBlocksShift) {
-                        actionArea = `<div class="mt-3 pt-2.5 border-top d-flex align-items-center justify-content-between gap-2"><span class="text-danger" style="font-size:12px;">Cần hoàn thiện CCCD/STK trước khi nhận ca</span><button type="button" class="btn btn-dark btn-sm rounded-pill" onclick="navigateToProfileTab('${ws.profileGateTab}')">Điền hồ sơ ngay</button></div>`;
-                    } else {
-                        actionArea = `<div class="mt-3 pt-2.5 border-top"><button type="button" class="btn btn-dark btn-sm rounded-pill px-3" onclick="registerShiftFromWorkspace(${sh.id})">Đăng ký nhận ca này</button></div>`;
+                        leftNote = `<span class="text-danger" style="font-size:12px;"><i class="bi bi-exclamation-circle me-1"></i>Cần hoàn thiện CCCD &amp; STK ngân hàng trước khi nhận ca</span>`;
+                        rightBtn = `<button type="button" class="btn btn-dark btn-sm rounded-pill px-3" onclick="navigateToProfileTab('${ws.profileGateTab}')">Điền hồ sơ ngay</button>`;
+                    } else if (isFull) {
+                        rightBtn = `<span class="badge rounded-pill bg-light text-muted border px-3 py-1.5" style="font-size:11.5px;">Đã đủ CTV</span>`;
                     }
+                    actionArea = `
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top" style="border-color: rgba(17,17,17,0.06) !important;">
+                            ${leftNote}
+                            ${rightBtn}
+                        </div>
+                    `;
                 }
 
                 const shiftIcon = sh.shift_type === 'MEDIA' ? 'bi-camera-video' : 'bi-tools';
@@ -5998,7 +6015,7 @@ function renderWorkspaceTabsData(eventId) {
                             </div>
                             <div class="d-flex flex-column align-items-end gap-1">
                                 <span class="badge rounded-pill num-tabular" style="background:${isFull ? '#ECFDF5' : '#FFF7ED'}; color:${isFull ? '#059669' : '#C2410C'}; font-size:11.5px; font-weight:600;">
-                                    <i class="bi bi-people me-1"></i>${shAssigns.length}/${sh.target_qty || 0} CTV
+                                    <i class="bi bi-people me-1"></i>${filledQty}/${targetQty} CTV
                                 </span>
                                 <div class="ws-progress-track">
                                     <div class="ws-progress-fill" style="width:${pct}%; background:${isFull ? '#059669' : '#EA580C'};"></div>
