@@ -5198,7 +5198,7 @@ function submitProofDecision() {
     });
 }
 
-// 4. Điều Khiển Bảng Công Việc Của Tôi & Drawer Chi Tiết (Mockup Image 15)
+// 4. Điều Khiển Bảng Công Việc Của Tôi & Drawer Chi Tiết (Dữ liệu thật & phân quyền CTV)
 function selectMyShiftRow(row, id) {
     document.querySelectorAll('#myShiftsTableBody tr').forEach(r => r.classList.remove('table-active'));
     if (row) row.classList.add('table-active');
@@ -5206,17 +5206,71 @@ function selectMyShiftRow(row, id) {
     const drawer = document.getElementById('myShiftsDetailDrawer');
     if (drawer) drawer.style.display = 'flex';
 
+    const payload = window.POLYMEE_MY_SHIFTS_DATA || { rows: [], isVerifier: false };
+    const item = (payload.rows || []).find(r => Number(r.assignment_id || r.id) === Number(id));
+    if (!item) return;
+
     const titleEl = document.getElementById('drawerEventTitle');
     const subEl = document.getElementById('drawerShiftSub');
-    if (id === 1) {
-        if (titleEl) titleEl.textContent = 'FPoly TechDay 2026';
-        if (subEl) subEl.textContent = '📅 15/11/2026 • Ca 3: Media';
-    } else if (id === 2) {
-        if (titleEl) titleEl.textContent = 'Chung kết Khởi nghiệp trẻ';
-        if (subEl) subEl.textContent = '📅 18/11/2026 • Ca 2: Hậu cần';
-    } else if (id === 3) {
-        if (titleEl) titleEl.textContent = 'Workshop AI';
-        if (subEl) subEl.textContent = '📅 20/11/2026 • Ca 3: Hậu cần';
+    const proofBox = document.getElementById('drawerProofPreviewBox');
+    const criteriaEl = document.getElementById('drawerCriteriaList');
+    const footerEl = document.getElementById('drawerFooterActions');
+
+    const stStart = String(item.shift_start || item.start_time || '');
+    const dateFmt = stStart ? `${stStart.slice(8, 10)}/${stStart.slice(5, 7)}/${stStart.slice(0, 4)}` : '—';
+    const isMedia = String(item.shift_type || '').toUpperCase() === 'MEDIA';
+    const proofUrl = String(item.proof_drive_url || item.proof_image_url || '').trim();
+    const isVerified = Number(item.lecturer_verified || 0) === 1;
+    const aid = Number(item.assignment_id || item.id || 0);
+    const eid = Number(item.event_id || 0);
+
+    if (titleEl) titleEl.textContent = item.event_title || 'Sự kiện PolyMee';
+    if (subEl) subEl.textContent = `${dateFmt} • ${item.shift_name || 'Ca trực'}`;
+
+    if (proofBox) {
+        proofBox.innerHTML = proofUrl
+            ? `<a href="${escapeHtmlSafe(proofUrl)}" target="_blank" rel="noopener noreferrer" class="d-flex align-items-center justify-content-between p-2.5 rounded-3 border text-decoration-none text-dark bg-light" style="font-size: 12px;">
+                <span class="text-truncate me-2"><i class="bi bi-folder2-open me-1.5 text-success"></i>${escapeHtmlSafe(proofUrl)}</span>
+                <i class="bi bi-box-arrow-up-right text-muted"></i>
+            </a>`
+            : `<div class="p-3 rounded-3 border bg-light text-muted text-center" style="font-size: 12px;">Chưa có link hoặc ảnh minh chứng cho ca này.</div>`;
+    }
+
+    if (criteriaEl) {
+        const mediaOrFacRule = isMedia
+            ? 'Link Google Drive chứa trên 50 ảnh có logo chương trình'
+            : 'Ảnh minh chứng tham gia nhiệm vụ hậu cần tại hiện trường';
+        criteriaEl.innerHTML = `
+            <div class="d-flex align-items-center gap-2 text-dark"><i class="bi bi-check-circle-fill text-success"></i> Tham gia đúng khung giờ ca trực</div>
+            <div class="d-flex align-items-center gap-2 text-dark"><i class="bi bi-check-circle-fill text-success"></i> ${mediaOrFacRule}</div>
+            <div class="d-flex align-items-center gap-2 text-dark"><i class="bi bi-check-circle-fill text-success"></i> Hồ sơ CCCD &amp; STK ngân hàng hợp lệ</div>
+        `;
+    }
+
+    if (footerEl) {
+        if (payload.isVerifier) {
+            footerEl.innerHTML = `
+                <button type="button" class="btn btn-light border flex-1 rounded-pill fw-medium py-2 text-muted" onclick="verifyAssignmentFromWorkspace(${aid}, 'reject')" style="font-size: 12.5px;">
+                    <i class="bi bi-file-earmark-text me-1"></i> Yêu cầu bổ sung
+                </button>
+                <button type="button" class="btn btn-studio-obsidian flex-1 rounded-pill fw-semibold py-2" onclick="verifyAssignmentFromWorkspace(${aid}, 'approve')" style="height: 36px; font-size: 12.5px;">
+                    <i class="bi bi-check-lg me-1"></i> Duyệt
+                </button>
+            `;
+        } else {
+            const btnLabel = proofUrl ? 'Bổ sung minh chứng' : 'Nộp minh chứng';
+            const shiftArg = JSON.stringify(item.shift_name || 'Ca trực').replace(/"/g, '&quot;');
+            const timeArg = JSON.stringify(stStart).replace(/"/g, '&quot;');
+            const secondaryBtn = isVerified
+                ? `<button type="button" class="btn btn-light border rounded-pill fw-medium py-2 px-3" onclick="if(typeof openContractModalById==='function'){openContractModalById(${aid});}" style="font-size: 12.5px;">Xem hợp đồng</button>`
+                : (eid > 0 ? `<button type="button" class="btn btn-light border rounded-pill fw-medium py-2 px-3" onclick="openEventWorkspace(${eid}, 3)" style="font-size: 12.5px;">Chi tiết</button>` : '');
+            footerEl.innerHTML = `
+                <button type="button" class="btn btn-studio-obsidian flex-1 rounded-pill fw-semibold py-2" onclick="openSubmitProofModal(${aid}, ${shiftArg}, ${timeArg}, ${isMedia ? 'true' : 'false'})" style="height: 36px; font-size: 12.5px;">
+                    <i class="bi bi-upload me-1"></i> ${btnLabel}
+                </button>
+                ${secondaryBtn}
+            `;
+        }
     }
 }
 
@@ -5230,17 +5284,10 @@ function filterMyShifts(type, btn) {
     if (group) group.querySelectorAll('.cal-view-btn').forEach(b => b.classList.remove('active'));
     if (btn) btn.classList.add('active');
 
-    const rows = document.querySelectorAll('#myShiftsTableBody tr');
-    rows.forEach((r, idx) => {
-        if (type === 'all') {
-            r.style.display = '';
-        } else if (type === 'upcoming') {
-            r.style.display = (idx === 2) ? '' : 'none';
-        } else if (type === 'pending') {
-            r.style.display = (idx === 1 || idx === 2) ? '' : 'none';
-        } else if (type === 'completed') {
-            r.style.display = (idx === 0) ? '' : 'none';
-        }
+    const rows = document.querySelectorAll('#myShiftsTableBody tr[data-status-cat]');
+    rows.forEach(r => {
+        const cat = r.getAttribute('data-status-cat') || '';
+        r.style.display = (type === 'all' || cat === type) ? '' : 'none';
     });
 }
 
