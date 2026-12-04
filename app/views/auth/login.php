@@ -117,6 +117,27 @@
         z-index: 2;
     }
 
+    .hero-title-3d {
+        display: inline-block;
+        cursor: default;
+        transform: perspective(700px) translate3d(0, 0, 0) rotateX(0deg);
+        transition: transform 320ms cubic-bezier(0.23, 1, 0.32, 1), text-shadow 320ms ease;
+    }
+
+    .hero-title-3d:hover {
+        transform: perspective(700px) translate3d(0, -3px, 18px) rotateX(4deg);
+        text-shadow: 0 12px 28px rgba(17, 17, 17, 0.16);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .hero-title-3d {
+            transition: none;
+        }
+        .hero-title-3d:hover {
+            transform: none;
+        }
+    }
+
     /* =========================================================
        AMBIENT MOTION LAYER (60 FPS GPU-Composited)
        ========================================================= */
@@ -663,7 +684,7 @@
 
         <!-- Left Column: Hero Identity Showcase -->
         <div class="auth-hero-pane" id="authHeroPane">
-            <!-- Hand Motion Background Video (Placed below calm headline zone with soft #f0f0ee edge fade) -->
+            <!-- Hand Motion Background Video (Full pane like original) -->
             <video
                 autoplay
                 muted
@@ -671,7 +692,7 @@
                 playsinline
                 preload="auto"
                 aria-hidden="true"
-                style="position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 74%; object-fit: cover; object-position: center 45%; z-index: 0; pointer-events: none; -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 20%, black 90%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0%, black 20%, black 90%, transparent 100%);"
+                style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; pointer-events: none;"
             >
                 <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260508_215831_c6a8989c-d716-4d8d-8745-e972a2eec711.mp4" type="video/mp4">
             </video>
@@ -691,8 +712,8 @@
                     </span>
                 </div>
 
-                <!-- Hero Headline (Unslop / Apple-style: Crisp typography on calm #f0f0ee space) -->
-                <h1 class="mb-0" style="font-size: clamp(1.75rem, 2.5vw, 2.25rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; max-width: 520px; color: #111111;">
+                <!-- Hero Headline with 3D Hover -->
+                <h1 class="hero-title-3d mb-0" style="font-size: clamp(1.75rem, 2.5vw, 2.25rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; max-width: 540px; color: #111111;">
                     Nền Tảng Điều Phối Sự Kiện &amp; <span style="color: #EA580C;">Nghiệm Thu Thù Lao CTV</span>
                 </h1>
             </div>
