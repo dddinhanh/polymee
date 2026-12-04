@@ -2107,32 +2107,32 @@ function renderCalendarSidebarDayDetail(dateStr) {
 
             if (item.type === 'event') {
                 crudStrip = `
-                    <div class="d-flex flex-wrap gap-1.5 mt-2 pt-1.5 border-top" onclick="event.stopPropagation()">
-                        <button type="button" class="btn btn-dark btn-sm py-0 px-2" style="font-size:11px;" onclick="openEventWorkspace(${item.eventId}, 1)">Mở Workspace</button>
-                        ${canCrudEv ? `<button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 ms-auto" style="font-size:11px;" onclick="deleteEventFromCalendar(${item.eventId})">Xóa sự kiện</button>` : ''}
+                    <div class="cal-crud-strip" onclick="event.stopPropagation()">
+                        ${canCrudEv ? `<button type="button" class="cal-crud-btn cal-crud-btn-danger" onclick="deleteEventFromCalendar(${item.eventId})"><i class="bi bi-trash3"></i> Xóa</button>` : ''}
+                        <button type="button" class="cal-crud-btn" onclick="openEventWorkspace(${item.eventId}, 1)"><i class="bi bi-box-arrow-up-right"></i> Mở sự kiện</button>
                     </div>
                 `;
             } else if (item.type === 'shift' && item.shiftId) {
                 if (ws.canCreateShift) {
                     crudStrip = `
-                        <div class="d-flex flex-wrap gap-1.5 mt-2 pt-1.5 border-top" onclick="event.stopPropagation()">
-                            <button type="button" class="btn btn-dark btn-sm py-0 px-2" style="font-size:11px;" onclick="openEventWorkspace(${item.eventId}, 2); openInlineAddShiftInWorkspace(${item.shiftId});">Sửa / Gán CTV</button>
-                            <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 ms-auto" style="font-size:11px;" onclick="deleteWorkspaceShift(${item.shiftId})">Xóa ca</button>
+                        <div class="cal-crud-strip" onclick="event.stopPropagation()">
+                            <button type="button" class="cal-crud-btn cal-crud-btn-danger" onclick="deleteWorkspaceShift(${item.shiftId})"><i class="bi bi-trash3"></i> Xóa ca</button>
+                            <button type="button" class="cal-crud-btn" onclick="openEventWorkspace(${item.eventId}, 2); openInlineAddShiftInWorkspace(${item.shiftId});"><i class="bi bi-pencil"></i> Sửa / Gán CTV</button>
                         </div>
                     `;
                 } else if (ws.canRegisterShift) {
                     crudStrip = `
-                        <div class="d-flex flex-wrap gap-1.5 mt-2 pt-1.5 border-top" onclick="event.stopPropagation()">
+                        <div class="cal-crud-strip" onclick="event.stopPropagation()">
                             ${item.isRegisteredByMe
-                                ? `<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size:11px;" onclick="openEventWorkspace(${item.eventId}, 3)">Nộp minh chứng →</button>`
-                                : `<button type="button" class="btn btn-dark btn-sm py-0 px-2" style="font-size:11px;" onclick="registerShiftFromWorkspace(${item.shiftId})">Đăng ký ca</button>`}
+                                ? `<button type="button" class="cal-crud-btn" onclick="openEventWorkspace(${item.eventId}, 3)"><i class="bi bi-upload"></i> Nộp minh chứng</button>`
+                                : `<button type="button" class="cal-crud-btn cal-crud-btn-accent" onclick="registerShiftFromWorkspace(${item.shiftId})"><i class="bi bi-plus-circle"></i> Đăng ký ca</button>`}
                         </div>
                     `;
                 }
             } else if (item.type === 'other' && item.noteId && userPermissions.canCreateNote) {
                 crudStrip = `
-                    <div class="d-flex justify-content-end mt-2 pt-1.5 border-top" onclick="event.stopPropagation()">
-                        <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" style="font-size:11px;" onclick="deleteCalendarNote(${item.noteId})">Xóa ghi chú</button>
+                    <div class="cal-crud-strip" onclick="event.stopPropagation()">
+                        <button type="button" class="cal-crud-btn cal-crud-btn-danger" onclick="deleteCalendarNote(${item.noteId})"><i class="bi bi-trash3"></i> Xóa ghi chú</button>
                     </div>
                 `;
             }
