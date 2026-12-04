@@ -174,6 +174,8 @@
                     <?php endif; ?>
                 </ul>
 
+                <?php include __DIR__ . '/bee_sidebar_animation.php'; ?>
+
                 <!-- Profile Footer With Side Account Flyout (Never Covers Navigation) -->
                 <?php
                 $isLoggedIn = !empty($currentUser['id']) && (int)$currentUser['id'] > 0 && ($currentUser['role_name'] ?? '') !== 'Guest';

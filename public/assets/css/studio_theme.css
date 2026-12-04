@@ -847,3 +847,166 @@ Anh
     font-weight: 600;
     border-bottom-color: #EA580C;
 }
+
+/* =========================================================
+   POLYMEE — ANIMATED BEE SIDEBAR (Apple-style Micro-Motion)
+   GPU-composited transform/opacity only, zero layout shift
+   ========================================================= */
+.bee-sidebar-stage {
+    flex: 1 1 0%;
+    min-height: 0;
+    width: 100%;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    user-select: none;
+    z-index: 1;
+    color: rgba(113, 113, 122, 0.42);
+}
+
+[data-bs-theme="dark"] .bee-sidebar-stage {
+    color: rgba(255, 255, 255, 0.24);
+}
+
+.bee-flight-trail {
+    width: 172px;
+    height: 84px;
+    max-width: 92%;
+    max-height: 88%;
+    opacity: 0.75;
+}
+
+.bee-trail-path {
+    animation: beeTrailFlow 10s linear infinite;
+}
+
+.bee-flight-mover {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 34px;
+    height: 28px;
+    margin-left: -17px;
+    margin-top: -14px;
+    will-change: transform;
+    animation: beeFigureEight 10s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+}
+
+.bee-actor {
+    width: 34px;
+    height: 28px;
+    display: block;
+}
+
+.bee-wing-front {
+    transform-box: fill-box;
+    transform-origin: 50% 90%;
+    animation: beeWingFlutterFront 0.24s ease-in-out infinite alternate;
+}
+
+.bee-wing-back {
+    transform-box: fill-box;
+    transform-origin: 50% 90%;
+    animation: beeWingFlutterBack 0.24s ease-in-out infinite alternate;
+}
+
+.bee-collapsed-static {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.85;
+}
+
+/* Sidebar thu gọn: ẩn đường bay, giữ ong tĩnh nhỏ gọn */
+.u040:not(.is-wide) .bee-flight-trail,
+.u040:not(.is-wide) .bee-flight-mover {
+    display: none;
+}
+
+.u040:not(.is-wide) .bee-collapsed-static {
+    display: flex;
+}
+
+@keyframes beeFigureEight {
+    0% {
+        transform: translate3d(-48px, 4px, 0) rotate(-4deg);
+    }
+    12.5% {
+        transform: translate3d(-26px, -16px, 0) rotate(5deg);
+    }
+    25% {
+        transform: translate3d(0px, -4px, 0) rotate(6deg);
+    }
+    37.5% {
+        transform: translate3d(28px, 14px, 0) rotate(3deg);
+    }
+    50% {
+        transform: translate3d(48px, -4px, 0) rotate(-5deg) scaleX(-1);
+    }
+    62.5% {
+        transform: translate3d(26px, -16px, 0) rotate(-4deg) scaleX(-1);
+    }
+    75% {
+        transform: translate3d(0px, 2px, 0) rotate(-6deg) scaleX(-1);
+    }
+    87.5% {
+        transform: translate3d(-28px, 14px, 0) rotate(-2deg) scaleX(-1);
+    }
+    100% {
+        transform: translate3d(-48px, 4px, 0) rotate(-4deg);
+    }
+}
+
+@keyframes beeWingFlutterFront {
+    0% {
+        transform: rotate(14deg) scaleY(1);
+    }
+    100% {
+        transform: rotate(-10deg) scaleY(0.76);
+    }
+}
+
+@keyframes beeWingFlutterBack {
+    0% {
+        transform: rotate(-18deg) scaleY(1);
+    }
+    100% {
+        transform: rotate(6deg) scaleY(0.78);
+    }
+}
+
+@keyframes beeTrailFlow {
+    from {
+        stroke-dashoffset: 0;
+    }
+    to {
+        stroke-dashoffset: -64;
+    }
+}
+
+/* Ưu tiên menu và profile khi viewport thấp hoặc trên mobile */
+@media (max-height: 700px), (max-width: 767.98px) {
+    .bee-sidebar-stage {
+        display: none !important;
+    }
+}
+
+/* Tôn trọng người dùng bật giảm chuyển động */
+@media (prefers-reduced-motion: reduce) {
+    .bee-flight-mover,
+    .bee-wing-front,
+    .bee-wing-back,
+    .bee-trail-path {
+        animation: none !important;
+    }
+    .bee-flight-trail {
+        opacity: 0.35;
+    }
+    .bee-flight-mover {
+        transform: translate3d(0, 0, 0) !important;
+    }
+}
+
