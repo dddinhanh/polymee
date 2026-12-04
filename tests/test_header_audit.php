@@ -130,7 +130,7 @@ foreach ($roles as $roleName => $roleId) {
     );
 
     // 5. Nút chức năng bên phải đầy đủ (CTV/Media không có quyền tạo lịch nên ẩn btnCreateCalendarSchedule)
-    $expectsCreateScheduleBtn = in_array($uid, [1, 2, 8], true);
+    $expectsCreateScheduleBtn = in_array($roleId, [1, 2, 3], true);
     $hasValidActionCluster = ($expectsCreateScheduleBtn ? str_contains($html, 'btnCreateCalendarSchedule') : !str_contains($html, 'btnCreateCalendarSchedule'))
         && str_contains($html, 'topbarNotificationBtn')
         && str_contains($html, 'btn-topbar-ai');
