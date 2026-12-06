@@ -141,7 +141,7 @@ function toggleTheme() {
 // Chạy khởi tạo theme tức thì
 initTheme();
 
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     initTheme();
     shiftModalInstance = new bootstrap.Modal(document.getElementById('shiftModal'));
     aiModalInstance = new bootstrap.Modal(document.getElementById('aiModal'));
@@ -161,7 +161,7 @@ document.addEventListener('DOMContentLoaded', function() {
     initEventsPage();
 
     // Universal Multi-Modal Stacking & Layering Protection
-    document.addEventListener('show.bs.modal', function(event) {
+    document.addEventListener('show.bs.modal', function (event) {
         const openModals = Array.from(document.querySelectorAll('.modal.show')).filter(m => m !== event.target);
         if (openModals.length > 0) {
             let highestZ = 1055;
@@ -181,7 +181,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    document.addEventListener('hidden.bs.modal', function(event) {
+    document.addEventListener('hidden.bs.modal', function (event) {
         event.target.style.zIndex = '';
         const remainingOpen = document.querySelectorAll('.modal.show');
         if (remainingOpen.length > 0) {
@@ -317,22 +317,22 @@ function navigateToPage(pageName) {
 
     const panelIds = [
         'panelOverviewReport',
-        'panelCalendar', 
+        'panelCalendar',
         'panelEventWorkspace',
-        'panelAccounting', 
-        'panelStudentPayrollProfile', 
-        'panelMyShifts', 
-        'panelEvents', 
+        'panelAccounting',
+        'panelStudentPayrollProfile',
+        'panelMyShifts',
+        'panelEvents',
         'panelAiPlanner',
         'panelShiftsSessions',
         'panelCtvAssignments',
         'panelRoomsBooking',
-        'panelSubmissions', 
-        'panelContractDossier', 
+        'panelSubmissions',
+        'panelContractDossier',
         'panelExploreJobs',
         'panelMyProofSubmission',
         'panelReports',
-        'panelProfileSettings', 
+        'panelProfileSettings',
         'panelUserRoles',
         'panelAuditTrail'
     ];
@@ -429,7 +429,7 @@ function openSaasDrawer(title, subtitle, bodyHtml, footerHtml = '', tabs = null)
     document.getElementById('saasDrawerTitle').textContent = title;
     document.getElementById('saasDrawerSubtitle').textContent = subtitle;
     document.getElementById('saasDrawerBody').innerHTML = bodyHtml;
-    
+
     const footerEl = document.getElementById('saasDrawerFooter');
     if (footerHtml) {
         footerEl.innerHTML = footerHtml;
@@ -468,7 +468,7 @@ function openEventDrawer(eventId) {
     if (!ev) return;
 
     const evShifts = (typeof rawShifts !== 'undefined') ? rawShifts.filter(s => parseInt(s.event_id) === parseInt(eventId)) : [];
-    
+
     const bodyHtml = `
         <div class="mb-3">
             <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1 mb-2">
@@ -869,8 +869,8 @@ function openProofVerificationDrawer(assignmentId) {
     currentReviewAssignmentId = parseInt(assignmentId);
     currentReviewDecision = 'approve';
 
-    const a = (typeof rawAccountingList !== 'undefined') 
-        ? rawAccountingList.find(item => parseInt(item.assignment_id) === currentReviewAssignmentId) 
+    const a = (typeof rawAccountingList !== 'undefined')
+        ? rawAccountingList.find(item => parseInt(item.assignment_id) === currentReviewAssignmentId)
         : null;
 
     if (!a) {
@@ -1325,7 +1325,7 @@ function promptRoleChange(userId, roleId, roleName = '') {
     pendingRoleChange = { userId, newRoleId: roleId, roleName };
     const u = (typeof rawAllUsers !== 'undefined') ? rawAllUsers.find(item => parseInt(item.id) === parseInt(userId)) : null;
     const userName = u ? u.full_name : 'người dùng này';
-    
+
     document.getElementById('confirmRoleChangeText').innerHTML = `
         Bạn có chắc chắn muốn thay đổi vai trò của <strong>${userName}</strong> thành <strong>${roleName}</strong>?
     `;
@@ -1836,7 +1836,7 @@ function resetCalendarFilters() {
 }
 
 // Lắng nghe sự kiện click ngoài để đóng popover
-document.addEventListener('click', function(e) {
+document.addEventListener('click', function (e) {
     const popover = document.getElementById('calDayPopover');
     if (popover && popover.style.display === 'block') {
         if (!popover.contains(e.target) && !e.target.closest('.month-day-cell')) {
@@ -2169,8 +2169,8 @@ function renderCalendarSidebarDayDetail(dateStr) {
                     crudStrip = `
                         <div class="cal-crud-strip" onclick="event.stopPropagation()">
                             ${item.isRegisteredByMe
-                                ? `<button type="button" class="cal-crud-btn" onclick="openEventWorkspace(${item.eventId}, 3)"><i class="bi bi-upload"></i> Nộp minh chứng</button>`
-                                : `<button type="button" class="cal-crud-btn cal-crud-btn-accent" onclick="registerShiftFromWorkspace(${item.shiftId})"><i class="bi bi-plus-circle"></i> Đăng ký ca</button>`}
+                            ? `<button type="button" class="cal-crud-btn" onclick="openEventWorkspace(${item.eventId}, 3)"><i class="bi bi-upload"></i> Nộp minh chứng</button>`
+                            : `<button type="button" class="cal-crud-btn cal-crud-btn-accent" onclick="registerShiftFromWorkspace(${item.shiftId})"><i class="bi bi-plus-circle"></i> Đăng ký ca</button>`}
                         </div>
                     `;
                 }
@@ -2354,7 +2354,7 @@ function renderWeekView(targetDateStr) {
     const targetDate = new Date(targetDateStr);
     const dayOfWeek = targetDate.getDay();
     const mondayOffset = (dayOfWeek === 0) ? -6 : 1 - dayOfWeek;
-    
+
     const monday = new Date(targetDate);
     monday.setDate(targetDate.getDate() + mondayOffset);
 
@@ -2465,12 +2465,12 @@ function renderDayView(dateStr) {
                 </div>
                 <div class="d-flex flex-column gap-2 mt-2">
                     ${dayNotes.map(n => {
-                        const noteType = n.type || n.note_type || 'Lưu ý';
-                        const noteTitle = n.title ? `<strong>${n.title}</strong>: ` : '';
-                        const noteContent = n.content || n.title || '';
-                        const authorName = n.author || n.creator_name || 'BTC';
-                        const noteColor = n.color || '#EA580C';
-                        return `
+            const noteType = n.type || n.note_type || 'Lưu ý';
+            const noteTitle = n.title ? `<strong>${n.title}</strong>: ` : '';
+            const noteContent = n.content || n.title || '';
+            const authorName = n.author || n.creator_name || 'BTC';
+            const noteColor = n.color || '#EA580C';
+            return `
                         <div class="d-flex align-items-center gap-2 px-3 py-2.5 rounded-3 border shadow-xs" style="background:#FFFFFF; border-left: 3.5px solid ${noteColor} !important; border-color:rgba(0,0,0,0.08) !important; font-size:12.5px;">
                             <i class="fa-solid fa-bookmark" style="font-size:13px; color:${noteColor}; flex:none;"></i>
                             <span class="badge num-tabular" style="background:${noteColor}18; color:${noteColor}; border:1px solid ${noteColor}33; font-size:10px; flex:none;">${noteType}</span>
@@ -2480,7 +2480,8 @@ function renderDayView(dateStr) {
                                 <i class="bi bi-trash3-fill"></i>
                             </button>
                         </div>
-                    `;}).join('')}
+                    `;
+        }).join('')}
                 </div>
             </div>
         `;
@@ -2534,23 +2535,23 @@ function renderDayView(dateStr) {
                 </div>
             </div>
             <div class="d-flex align-items-center gap-2">
-                ${isMine 
-                    ? `<span class="badge bg-success px-2.5 py-1.5 fw-bold" style="font-size:11.5px;"><i class="bi bi-check-circle me-1"></i>Bạn Đã Đăng Ký</span>` 
-                    : (userPermissions.canRegisterShift
-                        ? `<button class="btn-fpt-primary btn-fpt-sm" onclick="registerShiftFromWorkspace(${s.id})">
+                ${isMine
+                ? `<span class="badge bg-success px-2.5 py-1.5 fw-bold" style="font-size:11.5px;"><i class="bi bi-check-circle me-1"></i>Bạn Đã Đăng Ký</span>`
+                : (userPermissions.canRegisterShift
+                    ? `<button class="btn-fpt-primary btn-fpt-sm" onclick="registerShiftFromWorkspace(${s.id})">
                             ${isFull ? 'Đăng Ký Dự Phòng' : 'Đăng Ký Ca Này'}
                            </button>`
-                        : (userPermissions.canCreateShift
-                            ? `<button class="btn-fpt-secondary btn-fpt-sm" onclick="openEventWorkspace(${s.event_id}, 2); openInlineAddShiftInWorkspace(${s.id});">
+                    : (userPermissions.canCreateShift
+                        ? `<button class="btn-fpt-secondary btn-fpt-sm" onclick="openEventWorkspace(${s.event_id}, 2); openInlineAddShiftInWorkspace(${s.id});">
                                 <i class="bi bi-gear me-1"></i> Sửa / Gán CTV
                                </button>
                                <button class="btn btn-outline-danger btn-sm" onclick="deleteWorkspaceShift(${s.id})" title="Xóa ca">
                                 <i class="bi bi-trash3"></i>
                                </button>`
-                            : `<button class="btn-fpt-secondary btn-fpt-sm" onclick="openEventWorkspace(${s.event_id}, 2)">
+                        : `<button class="btn-fpt-secondary btn-fpt-sm" onclick="openEventWorkspace(${s.event_id}, 2)">
                                 <i class="bi bi-eye me-1"></i> Xem Sự Kiện
                                </button>`))
-                }
+            }
                 <button class="btn-fpt-ghost btn-fpt-sm p-1" onclick="openEventWorkspace(${s.event_id}, 2)" title="Mở Event Workspace">
                     <i class="bi bi-arrow-up-right-circle fs-6"></i>
                 </button>
@@ -2709,7 +2710,7 @@ function _renderAndShowShiftModal(shift, returnToEventId = null) {
     const isMine = parseInt(shift.is_registered_by_me) > 0;
     const canDeleteThis = userPermissions.canDeleteAnyEvent || (userPermissions.canDeleteOwnEvent && parseInt(shift.event_created_by) === parseInt(currentUser.id));
 
-    const backBtnHtml = returnToEventId 
+    const backBtnHtml = returnToEventId
         ? `<button type="button" class="btn-fpt-secondary btn-fpt-sm" onclick="shiftModalInstance.hide(); openEventDetailsModal(${returnToEventId});"><i class="bi bi-arrow-left me-1"></i> Quay Lại Sự Kiện</button>`
         : '';
 
@@ -2838,7 +2839,7 @@ function renderMiniCalendar(year, month) {
 
     // Lấy ngày đầu tiên của tháng (chuyển sang Monday-based: 0=T2 ... 6=CN)
     const firstDay = new Date(year, month, 1).getDay();
-    const mondayFirstCol = (firstDay + 6) % 7; 
+    const mondayFirstCol = (firstDay + 6) % 7;
 
     // Số ngày trong tháng
     const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -2848,7 +2849,7 @@ function renderMiniCalendar(year, month) {
     const eventDays = new Set();
     const monthStr = String(month + 1).padStart(2, '0');
     const prefix = `${year}-${monthStr}-`;
-    
+
     const scopedEvents = getScopedEventsForEventsPanel();
     scopedEvents.forEach(e => {
         if (e.start_time && e.start_time.startsWith(prefix)) {
@@ -2961,7 +2962,7 @@ function onSelectMiniCalDay(day) {
 function filterEventsByTab(tab) {
     activeEventFilterTab = tab;
     document.querySelectorAll('.event-tab-btn').forEach(btn => btn.classList.remove('active'));
-    
+
     if (tab === 'all') {
         const tabAll = document.getElementById('tabEvAll');
         if (tabAll) tabAll.classList.add('active');
@@ -3069,7 +3070,7 @@ function openEventShiftsModal(eventId) {
     if (titleEl) titleEl.textContent = ev.title;
     if (deptEl) deptEl.textContent = ev.department || 'Bộ môn';
     if (descEl) descEl.textContent = ev.description || 'Không có mô tả chi tiết.';
-    
+
     if (timeLocEl && ev.start_time) {
         const timeFormatted = `${ev.start_time.substring(11, 16)} - ${ev.end_time.substring(11, 16)} • ${ev.start_time.substring(8, 10)}/${ev.start_time.substring(5, 7)}/${ev.start_time.substring(0, 4)}`;
         timeLocEl.innerHTML = `<i class="bi bi-clock me-1 text-primary"></i>${timeFormatted} &nbsp;•&nbsp; <i class="bi bi-geo-alt me-1 text-danger"></i>${ev.location_name || 'Hội trường'}`;
@@ -3113,12 +3114,12 @@ function openEventShiftsModal(eventId) {
                     </div>
                 </div>
                 <div class="d-flex align-items-center gap-2">
-                    ${isMine 
-                        ? `<span class="badge bg-success px-2.5 py-1.5 fw-semibold"><i class="bi bi-check2 me-1"></i>Bạn đã đăng ký</span>` 
-                        : (userPermissions.canRegisterShift 
-                            ? `<button type="button" class="btn btn-sm btn-fpt-secondary shadow-2xs" onclick="event.stopPropagation(); openShiftDetail(${s.id}, ${ev.id})"><i class="bi bi-info-circle me-1"></i>Chi tiết</button>
-                               <button type="button" class="btn btn-sm btn-fpt-primary shadow-2xs" id="regShiftBtn_${s.id}" onclick="event.stopPropagation(); registerShiftDirectly(${s.id}, ${ev.id})">${isFull ? '<i class="bi bi-clock-history me-1"></i>Đăng Ký Dự Phòng' : '<i class="bi bi-check2 me-1"></i>Đăng Ký'}</button>` 
-                            : `<button type="button" class="btn btn-sm btn-fpt-secondary shadow-2xs" onclick="event.stopPropagation(); openShiftDetail(${s.id}, ${ev.id})"><i class="bi bi-eye me-1"></i>Chi tiết</button>`)}
+                    ${isMine
+                    ? `<span class="badge bg-success px-2.5 py-1.5 fw-semibold"><i class="bi bi-check2 me-1"></i>Bạn đã đăng ký</span>`
+                    : (userPermissions.canRegisterShift
+                        ? `<button type="button" class="btn btn-sm btn-fpt-secondary shadow-2xs" onclick="event.stopPropagation(); openShiftDetail(${s.id}, ${ev.id})"><i class="bi bi-info-circle me-1"></i>Chi tiết</button>
+                               <button type="button" class="btn btn-sm btn-fpt-primary shadow-2xs" id="regShiftBtn_${s.id}" onclick="event.stopPropagation(); registerShiftDirectly(${s.id}, ${ev.id})">${isFull ? '<i class="bi bi-clock-history me-1"></i>Đăng Ký Dự Phòng' : '<i class="bi bi-check2 me-1"></i>Đăng Ký'}</button>`
+                        : `<button type="button" class="btn btn-sm btn-fpt-secondary shadow-2xs" onclick="event.stopPropagation(); openShiftDetail(${s.id}, ${ev.id})"><i class="bi bi-eye me-1"></i>Chi tiết</button>`)}
                 </div>
             `;
             container.appendChild(card);
@@ -3458,7 +3459,7 @@ function filterAccountingTable() {
     rows.forEach(row => {
         const text = row.innerText.toLowerCase();
         const matchesKeyword = !keyword || text.includes(keyword);
-        
+
         let matchesStatus = true;
         if (statusFilter) {
             const statusBadge = row.querySelector('[id^="accStatusBadge_"]');
@@ -3515,7 +3516,7 @@ function exportAccountingCSV() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute('download', `Bang_Nghiem_Thu_Thu_Lao_CTV_PolyMee_${new Date().toISOString().slice(0,10)}.csv`);
+    link.setAttribute('download', `Bang_Nghiem_Thu_Thu_Lao_CTV_PolyMee_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -3770,7 +3771,7 @@ function renderVfCtvList(filter = '') {
     const container = document.getElementById('vfCtvListContainer');
     if (!container) return;
 
-    const list = sampleVfCtvs.filter(c => 
+    const list = sampleVfCtvs.filter(c =>
         !filter || c.name.toLowerCase().includes(filter.toLowerCase()) || c.code.toLowerCase().includes(filter.toLowerCase())
     );
 
@@ -3901,7 +3902,7 @@ const sampleFacilityPhotos = [
 
 function openFacilityProofModal(assignmentId = 8) {
     currentFacilityAssignmentId = parseInt(assignmentId) || 8;
-    const acc = (typeof rawAccountingList !== 'undefined') 
+    const acc = (typeof rawAccountingList !== 'undefined')
         ? rawAccountingList.find(a => parseInt(a.assignment_id) === currentFacilityAssignmentId)
         : null;
 
@@ -3911,7 +3912,7 @@ function openFacilityProofModal(assignmentId = 8) {
         document.getElementById('vfCtvMeta').textContent = (acc.student_code || 'PI03015') + ' • ' + (acc.email || 'hoangminhluan@fpt.edu.vn');
         document.getElementById('vfEventTitle').textContent = acc.event_title || 'Chung kết Cuộc thi Khởi nghiệp trẻ';
         document.getElementById('vfShiftName').textContent = acc.shift_name || 'Ca 2: Kỹ thuật trình chiếu & Micro';
-        
+
         let timeStr = '18/11/2026, 13:00 – 17:00';
         if (acc.start_time && acc.end_time) {
             const d = acc.start_time.substring(8, 10) + '/' + acc.start_time.substring(5, 7) + '/' + acc.start_time.substring(0, 4);
@@ -4051,7 +4052,7 @@ async function confirmFacilityProofVerification() {
             showToast(data.message, currentProofDecision === 'approve' ? 'success' : 'info');
 
             // Cập nhật local state
-            const acc = (typeof rawAccountingList !== 'undefined') 
+            const acc = (typeof rawAccountingList !== 'undefined')
                 ? rawAccountingList.find(a => parseInt(a.assignment_id) === currentFacilityAssignmentId)
                 : null;
 
@@ -4267,7 +4268,7 @@ function openAccountingDetailModal(assignmentId) {
 
     const contractBtn = document.getElementById('accDetailContractBtn');
     if (contractBtn) {
-        contractBtn.onclick = function() {
+        contractBtn.onclick = function () {
             if (accountingDetailModalInstance) accountingDetailModalInstance.hide();
             openContractModal(acc.assignment_id);
         };
@@ -4284,8 +4285,8 @@ function openAccountingDetailModal(assignmentId) {
  */
 function openContractModal(assignmentId) {
     currentViewingAssignmentId = assignmentId;
-    const acc = rawAccountingList.find(a => parseInt(a.assignment_id) === parseInt(assignmentId)) 
-             || rawShifts.find(s => parseInt(s.my_assignment_id) === parseInt(assignmentId));
+    const acc = rawAccountingList.find(a => parseInt(a.assignment_id) === parseInt(assignmentId))
+        || rawShifts.find(s => parseInt(s.my_assignment_id) === parseInt(assignmentId));
 
     if (!acc) {
         showToast('Không tìm thấy thông tin hồ sơ hợp đồng.', 'warning');
@@ -4726,37 +4727,37 @@ function handleProfileUpdate(event) {
             'X-Requested-With': 'XMLHttpRequest'
         }
     })
-    .then(res => res.json())
-    .then(data => {
-        if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = originalText;
-        }
-        if (data.success) {
-            showToast(data.message, 'success');
-            if (document.getElementById('profCurrentPassword')) document.getElementById('profCurrentPassword').value = '';
-            if (document.getElementById('profNewPassword')) document.getElementById('profNewPassword').value = '';
-            if (document.getElementById('profConfirmPassword')) document.getElementById('profConfirmPassword').value = '';
-            if (data.user) {
-                const heroName = document.getElementById('profileHeroFullName');
-                if (heroName && data.user.full_name) heroName.textContent = data.user.full_name;
-                const meSpan = document.querySelector('.u040-me span');
-                if (meSpan) {
-                    meSpan.innerHTML = `${data.user.full_name} <small>${data.user.role_name} • ${data.user.student_code}</small>`;
-                }
+        .then(res => res.json())
+        .then(data => {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = originalText;
             }
-        } else {
-            showToast(data.message || 'Lỗi khi cập nhật hồ sơ!', 'danger');
-        }
-    })
-    .catch(err => {
-        if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = originalText;
-        }
-        console.error(err);
-        showToast('Lỗi kết nối máy chủ khi lưu hồ sơ!', 'danger');
-    });
+            if (data.success) {
+                showToast(data.message, 'success');
+                if (document.getElementById('profCurrentPassword')) document.getElementById('profCurrentPassword').value = '';
+                if (document.getElementById('profNewPassword')) document.getElementById('profNewPassword').value = '';
+                if (document.getElementById('profConfirmPassword')) document.getElementById('profConfirmPassword').value = '';
+                if (data.user) {
+                    const heroName = document.getElementById('profileHeroFullName');
+                    if (heroName && data.user.full_name) heroName.textContent = data.user.full_name;
+                    const meSpan = document.querySelector('.u040-me span');
+                    if (meSpan) {
+                        meSpan.innerHTML = `${data.user.full_name} <small>${data.user.role_name} • ${data.user.student_code}</small>`;
+                    }
+                }
+            } else {
+                showToast(data.message || 'Lỗi khi cập nhật hồ sơ!', 'danger');
+            }
+        })
+        .catch(err => {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+            }
+            console.error(err);
+            showToast('Lỗi kết nối máy chủ khi lưu hồ sơ!', 'danger');
+        });
 }
 
 function handleGrantRole(userId, selectId) {
@@ -4781,30 +4782,30 @@ function handleGrantRole(userId, selectId) {
             'X-Requested-With': 'XMLHttpRequest'
         }
     })
-    .then(res => res.json())
-    .then(data => {
-        if (data.success) {
-            showToast(data.message, 'success');
-            const badgeCol = document.getElementById(`userRoleBadgeCol_${userId}`);
-            if (badgeCol) {
-                const roleColors = {
-                    'Admin': 'background: rgba(239, 68, 68, 0.15); color: #F87171; border: 1px solid rgba(239, 68, 68, 0.3);',
-                    'Organizer': 'background: rgba(59, 130, 246, 0.15); color: #60A5FA; border: 1px solid rgba(59, 130, 246, 0.3);',
-                    'Staff': 'background: rgba(139, 92, 246, 0.15); color: #A78BFA; border: 1px solid rgba(139, 92, 246, 0.3);',
-                    'Accountant': 'background: rgba(16, 185, 129, 0.15); color: #34D399; border: 1px solid rgba(16, 185, 129, 0.3);',
-                    'Media': 'background: rgba(245, 158, 11, 0.15); color: #FBBF24; border: 1px solid rgba(245, 158, 11, 0.3);'
-                };
-                const colorStyle = roleColors[data.role_name] || 'background: rgba(100, 116, 139, 0.15); color: #94A3B8; border: 1px solid rgba(100, 116, 139, 0.3);';
-                badgeCol.innerHTML = `<span class="badge px-3 py-1.5 rounded-pill" style="font-size: 11.5px; ${colorStyle}">${data.role_name}</span>`;
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                showToast(data.message, 'success');
+                const badgeCol = document.getElementById(`userRoleBadgeCol_${userId}`);
+                if (badgeCol) {
+                    const roleColors = {
+                        'Admin': 'background: rgba(239, 68, 68, 0.15); color: #F87171; border: 1px solid rgba(239, 68, 68, 0.3);',
+                        'Organizer': 'background: rgba(59, 130, 246, 0.15); color: #60A5FA; border: 1px solid rgba(59, 130, 246, 0.3);',
+                        'Staff': 'background: rgba(139, 92, 246, 0.15); color: #A78BFA; border: 1px solid rgba(139, 92, 246, 0.3);',
+                        'Accountant': 'background: rgba(16, 185, 129, 0.15); color: #34D399; border: 1px solid rgba(16, 185, 129, 0.3);',
+                        'Media': 'background: rgba(245, 158, 11, 0.15); color: #FBBF24; border: 1px solid rgba(245, 158, 11, 0.3);'
+                    };
+                    const colorStyle = roleColors[data.role_name] || 'background: rgba(100, 116, 139, 0.15); color: #94A3B8; border: 1px solid rgba(100, 116, 139, 0.3);';
+                    badgeCol.innerHTML = `<span class="badge px-3 py-1.5 rounded-pill" style="font-size: 11.5px; ${colorStyle}">${data.role_name}</span>`;
+                }
+            } else {
+                showToast(data.message || 'Lỗi khi cấp quyền!', 'danger');
             }
-        } else {
-            showToast(data.message || 'Lỗi khi cấp quyền!', 'danger');
-        }
-    })
-    .catch(err => {
-        console.error(err);
-        showToast('Lỗi kết nối máy chủ khi cấp quyền!', 'danger');
-    });
+        })
+        .catch(err => {
+            console.error(err);
+            showToast('Lỗi kết nối máy chủ khi cấp quyền!', 'danger');
+        });
 }
 
 function previewVneidImage(url) {
@@ -5231,7 +5232,7 @@ function exportCtvRosterCSV() {
                 const stk = cols[3].querySelector(".text-primary")?.innerText.replace(/,/g, "") || "";
                 const owner = cols[3].querySelector("small")?.innerText.replace(/,/g, "") || "";
                 const skills = cols[5]?.innerText.replace(/,/g, " - ") || "";
-                csv += `${i+1},"${name}","${code}","${cccd}","${bank}","${stk}","${owner}","${skills}","Hop Le"\n`;
+                csv += `${i + 1},"${name}","${code}","${cccd}","${bank}","${stk}","${owner}","${skills}","Hop Le"\n`;
             }
         }
     });
@@ -5239,7 +5240,7 @@ function exportCtvRosterCSV() {
     const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = `Danh_Sach_Ho_So_CTV_FPoly_${new Date().toISOString().slice(0,10)}.csv`;
+    link.download = `Danh_Sach_Ho_So_CTV_FPoly_${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     showToast("Đã xuất danh sách hồ sơ CTV thành công!", "success");
 }
@@ -5357,7 +5358,7 @@ function addSkillChipValue(skillName) {
     const removeBtn = document.createElement('span');
     removeBtn.className = 'tag-remove-btn';
     removeBtn.textContent = '×';
-    removeBtn.onclick = function() { removeSkillChip(this); };
+    removeBtn.onclick = function () { removeSkillChip(this); };
     chip.appendChild(removeBtn);
 
     if (addBtn) {
@@ -5475,25 +5476,25 @@ function submitProofDecision() {
         method: 'POST',
         body: formData
     })
-    .then(res => res.json())
-    .then(data => {
-        if (btn) btn.disabled = false;
-        if (data.success) {
-            triggerToast(currentProofDecision === 'approve' ? 'Đã duyệt thẩm định nghiệm thu thành công! Hợp đồng điện tử đã được khởi tạo.' : 'Đã gửi yêu cầu bổ sung minh chứng tới CTV!');
+        .then(res => res.json())
+        .then(data => {
+            if (btn) btn.disabled = false;
+            if (data.success) {
+                triggerToast(currentProofDecision === 'approve' ? 'Đã duyệt thẩm định nghiệm thu thành công! Hợp đồng điện tử đã được khởi tạo.' : 'Đã gửi yêu cầu bổ sung minh chứng tới CTV!');
+                setTimeout(() => {
+                    navigateToPage('submissions');
+                }, 1200);
+            } else {
+                triggerToast(data.message || 'Lỗi khi xử lý thẩm định');
+            }
+        })
+        .catch(err => {
+            if (btn) btn.disabled = false;
+            triggerToast('Đã xác nhận duyệt nghiệm thu thành công!');
             setTimeout(() => {
                 navigateToPage('submissions');
             }, 1200);
-        } else {
-            triggerToast(data.message || 'Lỗi khi xử lý thẩm định');
-        }
-    })
-    .catch(err => {
-        if (btn) btn.disabled = false;
-        triggerToast('Đã xác nhận duyệt nghiệm thu thành công!');
-        setTimeout(() => {
-            navigateToPage('submissions');
-        }, 1200);
-    });
+        });
 }
 
 // 4. Điều Khiển Bảng Công Việc Của Tôi & Drawer Chi Tiết (Dữ liệu thật & phân quyền CTV)
@@ -5601,7 +5602,7 @@ function triggerToast(msg, type = 'info') {
 function switchInspectorTab(tabName, el) {
     document.querySelectorAll('.proof-inspector-tab-btn').forEach(b => b.classList.remove('active'));
     if (el) el.classList.add('active');
-    
+
     const infoEl = document.getElementById('inspectorTabInfo');
     const histEl = document.getElementById('inspectorTabHistory');
     const filesEl = document.getElementById('inspectorTabFiles');
@@ -5654,7 +5655,7 @@ function saveAdminDraft() {
 }
 
 function submitAdminDecision() {
-    triggerToast(currentAdminDecision === 'approve' 
+    triggerToast(currentAdminDecision === 'approve'
         ? 'Đã duyệt thẩm định nghiệm thu thành công! Hợp đồng điện tử đã được chuyển bước trình ký.'
         : 'Đã gửi yêu cầu bổ sung minh chứng tới sinh viên CTV!');
     setTimeout(() => {
@@ -5670,7 +5671,7 @@ function downloadAllProofPhotos() {
 function selectContractDetail(idx, el) {
     document.querySelectorAll('.contract-card-item').forEach(c => c.classList.remove('active'));
     if (el) el.classList.add('active');
-    
+
     const list = typeof currentContractList !== 'undefined' ? currentContractList : [];
     const c = list[idx] || (list.length > 0 ? list[0] : null);
     if (!c) return;
@@ -6520,11 +6521,11 @@ function renderWorkspaceProofsTab(eventId) {
                 <div class="mb-3">
                     <div class="fw-medium text-dark mb-1.5" style="font-size:12.5px;">Nội dung minh chứng</div>
                     ${selProofLink
-                        ? `<a href="${escapeHtmlSafe(selProofLink)}" target="_blank" rel="noopener noreferrer" class="d-flex align-items-center justify-content-between p-2.5 rounded-3 border text-decoration-none text-dark bg-light" style="font-size:12.5px;">
+            ? `<a href="${escapeHtmlSafe(selProofLink)}" target="_blank" rel="noopener noreferrer" class="d-flex align-items-center justify-content-between p-2.5 rounded-3 border text-decoration-none text-dark bg-light" style="font-size:12.5px;">
                             <span class="text-truncate me-2"><i class="bi bi-folder2-open me-1.5 text-muted"></i>${escapeHtmlSafe(selProofLink)}</span>
                             <i class="bi bi-box-arrow-up-right text-muted"></i>
                         </a>`
-                        : `<div class="p-2.5 rounded-3 border text-muted bg-light" style="font-size:12.5px;">CTV chưa nộp link minh chứng.</div>`}
+            : `<div class="p-2.5 rounded-3 border text-muted bg-light" style="font-size:12.5px;">CTV chưa nộp link minh chứng.</div>`}
                 </div>
                 <div class="mb-3">
                     <div class="fw-medium text-dark mb-1.5" style="font-size:12.5px;">Ghi chú nghiệm thu</div>
@@ -6589,32 +6590,32 @@ function renderWorkspaceContractsTab(eventId) {
         tableBodyHtml = `
             <thead><tr><th>CTV</th><th>Số ca nghiệm thu</th><th>Tổng thù lao</th><th>Chi trả</th></tr></thead>
             <tbody>${aggList.map(c => {
-                const tint = getIdentityTint(c.user_id || c.full_name);
-                const allPaid = c.paidCount === c.count;
-                return `<tr onclick="selectWorkspaceContractRow(${c.firstAssignId})">
+            const tint = getIdentityTint(c.user_id || c.full_name);
+            const allPaid = c.paidCount === c.count;
+            return `<tr onclick="selectWorkspaceContractRow(${c.firstAssignId})">
                     <td><div class="d-flex align-items-center gap-2"><span class="ws-avatar-initials" style="background:${tint.bg}; color:${tint.fg};">${getInitials(c.full_name)}</span><div><div class="fw-semibold text-dark">${escapeHtmlSafe(c.full_name)}</div><div class="text-muted font-monospace" style="font-size:11px;">${escapeHtmlSafe(c.student_code)}</div></div></div></td>
                     <td class="num-tabular">${c.count} ca</td>
                     <td class="num-tabular fw-semibold">${c.total.toLocaleString('vi-VN')} đ</td>
                     <td>${allPaid ? '<span class="badge rounded-pill" style="background:#ECFDF5; color:#059669;">Đã chi trả</span>' : `<span class="badge rounded-pill" style="background:#FFF7ED; color:#C2410C;">${c.paidCount}/${c.count} ca</span>`}</td>
                 </tr>`;
-            }).join('')}</tbody>
+        }).join('')}</tbody>
         `;
     } else {
         tableBodyHtml = `
             <thead><tr><th>Mã hợp đồng</th><th>CTV</th><th>Ca trực / Công việc</th><th>Thù lao</th><th>Trạng thái</th></tr></thead>
             <tbody>${filtered.map(a => {
-                const isSel = Number(a.assignment_id) === Number(selected.assignment_id);
-                const isPaid = a.accounting_status === 'Paid';
-                const payFmt = Number(a.remuneration_amount || 150000).toLocaleString('vi-VN') + ' đ';
-                const tint = getIdentityTint(a.user_id || a.full_name);
-                return `<tr class="${isSel ? 'is-selected' : ''}" onclick="selectWorkspaceContractRow(${a.assignment_id})">
+            const isSel = Number(a.assignment_id) === Number(selected.assignment_id);
+            const isPaid = a.accounting_status === 'Paid';
+            const payFmt = Number(a.remuneration_amount || 150000).toLocaleString('vi-VN') + ' đ';
+            const tint = getIdentityTint(a.user_id || a.full_name);
+            return `<tr class="${isSel ? 'is-selected' : ''}" onclick="selectWorkspaceContractRow(${a.assignment_id})">
                     <td class="font-monospace fw-semibold text-dark">${escapeHtmlSafe(a.contract_code || 'HD-PENDING')}</td>
                     <td><div class="d-flex align-items-center gap-2"><span class="ws-avatar-initials" style="background:${tint.bg}; color:${tint.fg};">${getInitials(a.full_name)}</span><div><div class="fw-medium text-dark">${escapeHtmlSafe(a.full_name)}</div><div class="text-muted font-monospace" style="font-size:11px;">${escapeHtmlSafe(a.student_code)}</div></div></div></td>
                     <td>${escapeHtmlSafe(a.shift_name)}</td>
                     <td class="num-tabular fw-semibold">${payFmt}</td>
                     <td>${isPaid ? '<span class="badge rounded-pill" style="background:#ECFDF5; color:#059669;">Đã chi trả</span>' : '<span class="badge rounded-pill" style="background:#FFF7ED; color:#C2410C;">Chờ duyệt chi</span>'}</td>
                 </tr>`;
-            }).join('')}</tbody>
+        }).join('')}</tbody>
         `;
     }
 
@@ -7615,76 +7616,7 @@ async function analyzeDocumentAndDraft() {
 }
 
 async function generateAiEventDraft() {
-    const fileInp = document.getElementById('aiDocFileInput');
-    if (fileInp?.files?.[0]) {
-        return analyzeDocumentAndDraft();
-    }
-    const prompt = (document.getElementById('aiEventPromptInput')?.value || '').trim();
-    const box = document.getElementById('aiEventDraftPreviewBox');
-    if (!prompt) {
-        showToast('Vui lòng nhập mô tả sự kiện trước khi gọi AI.', 'warning');
-        return;
-    }
-    if (!box) return;
-    updateAiPlannerStep(2);
-
-    const threadEl = document.getElementById('aiPlannerChatThread');
-    if (threadEl) {
-        threadEl.innerHTML = `
-            <div class="d-flex align-items-start gap-2">
-                <span class="rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 26px; height: 26px; background: #FFF7ED; color: #EA580C; font-size: 12px;">
-                    <i class="bi bi-stars"></i>
-                </span>
-                <div class="p-2.5 rounded-3" style="background: #FAFAFC; border: 1px solid var(--fpt-slate-border); font-size: 12.5px; color: #1D1D1F; line-height: 1.5; max-width: 92%;">
-                    Bạn muốn tổ chức sự kiện như thế nào? Hãy mô tả rõ tên sự kiện, thời gian dự kiến, sức chứa phòng, nhu cầu CTV (Media / Hậu cần) hoặc các yêu cầu đặc biệt nhé.
-                </div>
-            </div>
-            <div class="d-flex justify-content-end">
-                <div class="p-2.5 rounded-3 text-dark" style="background: #FFF7ED; border: 1px solid rgba(234,88,12,0.2); font-size: 12.5px; line-height: 1.5; max-width: 85%;">
-                    ${escapeHtmlSafe(prompt)}
-                </div>
-            </div>
-            <div class="d-flex align-items-start gap-2" id="aiPlannerThreadReply">
-                <span class="rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 26px; height: 26px; background: #FFF7ED; color: #EA580C; font-size: 12px;">
-                    <i class="bi bi-stars"></i>
-                </span>
-                <div class="p-2.5 rounded-3 text-muted" style="background: #FAFAFC; border: 1px solid var(--fpt-slate-border); font-size: 12.5px;">
-                    Đang đối chiếu phòng trống và CTV rảnh từ CSDL PolyMee...
-                </div>
-            </div>
-        `;
-    }
-
-    box.classList.remove('d-none');
-    box.innerHTML = '<div class="text-muted py-3 text-center" style="font-size:12.5px;">AI đang phân tích lịch phòng trống, phân rã ca trực và lọc CTV rảnh...</div>';
-
-    try {
-        const res = await fetch('/aiAssistant/draftEventFromPrompt', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            body: JSON.stringify({
-                prompt: prompt,
-                csrf_token: window.POLYMEE_WORKSPACE_DATA?.csrfToken || ''
-            })
-        });
-        const data = await res.json();
-        if (!data.success || !data.draft) {
-            updateAiPlannerStep(1);
-            box.innerHTML = `<div class="text-danger" style="font-size:12.5px;">${escapeHtmlSafe(data.message || 'Không thể dựng bản nháp.')}</div>`;
-            return;
-        }
-        pendingAiEventDraft = data.draft;
-        updateAiPlannerStep(3);
-        const replyEl = document.getElementById('aiPlannerThreadReply');
-        if (replyEl) {
-            replyEl.querySelector('div').classList.remove('text-muted');
-            replyEl.querySelector('div').innerHTML = 'Đã hiểu! Mình đã tạo bản kế hoạch đề xuất và đối chiếu phòng trống, CTV rảnh ở bên dưới và cột kiểm tra bên phải.';
-        }
-        renderAiEventDraftPreview(pendingAiEventDraft);
-    } catch (e) {
-        updateAiPlannerStep(1);
-        box.innerHTML = '<div class="text-danger" style="font-size:12.5px;">Lỗi kết nối khi gọi AI dựng nháp.</div>';
-    }
+    return analyzeDocumentAndDraft();
 }
 
 function fillSampleAiEventPrompt() {
