@@ -2879,6 +2879,29 @@ function renderMiniCalendar(year, month) {
         cell.onclick = () => onSelectMiniCalDay(d);
         gridEl.appendChild(cell);
     }
+
+    // Cập nhật box "Ngày đang chọn" & card "Tổng quan tháng"
+    const nowTs = Date.now();
+    let mTotal = 0, mUpcoming = 0, mEnded = 0;
+    scopedEvents.forEach(e => {
+        if (e.start_time && e.start_time.startsWith(prefix)) {
+            mTotal++;
+            const endTs = e.end_time ? new Date(e.end_time.replace(' ', 'T')).getTime() : 0;
+            if (endTs && endTs < nowTs) mEnded++;
+            else mUpcoming++;
+        }
+    });
+    const setElTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setElTxt('eventsMonthOverviewLabel', `${monthNames[month]}, ${year}`);
+    setElTxt('eventsMonthTotalCount', mTotal);
+    setElTxt('eventsMonthUpcomingCount', mUpcoming);
+    setElTxt('eventsMonthEndedCount', mEnded);
+
+    const activeDay = selectedMiniCalDay || ((month === realToday.month && year === realToday.year) ? realToday.day : 1);
+    const activeDateStr = `${year}-${monthStr}-${String(activeDay).padStart(2, '0')}`;
+    const dayEventsCount = scopedEvents.filter(e => e.start_time && e.start_time.startsWith(activeDateStr)).length;
+    setElTxt('miniCalSelectedDayLabel', `Ngày ${activeDay} tháng ${month + 1}, ${year}`);
+    setElTxt('miniCalSelectedDaySub', `Có ${dayEventsCount} sự kiện`);
 }
 
 function onSelectMiniCalDay(day) {
@@ -7189,7 +7212,7 @@ function updateAiPromptCharCount() {
     const input = document.getElementById('aiEventPromptInput');
     const counter = document.getElementById('aiPromptCharCount');
     if (input && counter) {
-        counter.textContent = `${input.value.length} / 500`;
+        counter.textContent = `${input.value.length} / 20000 ký tự`;
     }
 }
 
@@ -7488,7 +7511,114 @@ function sendAiPlannerFollowup() {
     }
 }
 
+function handleAiDocFileSelect(input) {
+    const badge = document.getElementById('aiDocSelectedFileBadge');
+    const dropzone = document.getElementById('aiDocDropzone');
+    const file = input?.files?.[0];
+    if (!file) {
+        if (badge) badge.classList.add('d-none');
+        if (dropzone) dropzone.style.borderColor = '#CBD5E1';
+        return;
+    }
+    if (badge) {
+        badge.textContent = `Đã chọn: ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`;
+        badge.classList.remove('d-none');
+    }
+    if (dropzone) {
+        dropzone.style.borderColor = '#EA580C';
+    }
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (ext === 'txt' || ext === 'md' || ext === 'csv') {
+        const reader = new FileReader();
+        reader.onload = () => {
+            const ta = document.getElementById('aiEventPromptInput');
+            if (ta && !ta.value.trim()) {
+                ta.value = String(reader.result || '').slice(0, 20000);
+                updateAiPromptCharCount();
+            }
+        };
+        reader.readAsText(file);
+    }
+}
+
+function clearAiDocInputs() {
+    const fileInp = document.getElementById('aiDocFileInput');
+    const badge = document.getElementById('aiDocSelectedFileBadge');
+    const dropzone = document.getElementById('aiDocDropzone');
+    const ta = document.getElementById('aiEventPromptInput');
+    if (fileInp) fileInp.value = '';
+    if (badge) badge.classList.add('d-none');
+    if (dropzone) dropzone.style.borderColor = '#CBD5E1';
+    if (ta) ta.value = '';
+    updateAiPromptCharCount();
+    closeAiEventDraftPreview();
+}
+
+function fillSampleMeetingMinutes() {
+    const ta = document.getElementById('aiEventPromptInput');
+    if (!ta) return;
+    ta.value = [
+        'BIÊN BẢN HỌP BỘ MÔN CÔNG NGHỆ THÔNG TIN',
+        'Tên sự kiện: Workshop Ứng Dụng AI Trong Lập Trình Web Thực Chiến',
+        'Thời gian tổ chức: Ngày 20/12/2026, từ 13:30 đến 17:00',
+        'Địa điểm: Hội trường sức chứa 150 người (ưu tiên Tòa A)',
+        'Phân công nhân sự CTV:',
+        '- 2 CTV Media: quay phim, chụp ảnh hiện trường và dựng video recap',
+        '- 4 CTV Hậu cần: đón tiếp khách mời, check-in QR, chuẩn bị micro và nước uống',
+        'Kết luận: Giao giảng viên phụ trách lên ca trực trên PolyMee và mở đăng ký cho CTV.'
+    ].join('\n');
+    updateAiPromptCharCount();
+    ta.focus();
+}
+
+async function analyzeDocumentAndDraft() {
+    const fileInp = document.getElementById('aiDocFileInput');
+    const file = fileInp?.files?.[0] || null;
+    const textVal = (document.getElementById('aiEventPromptInput')?.value || '').trim();
+    const box = document.getElementById('aiEventDraftPreviewBox');
+
+    if (!file && !textVal) {
+        showToast('Vui lòng tải lên file kế hoạch / biên bản họp hoặc dán nội dung vào ô văn bản.', 'warning');
+        return;
+    }
+    if (!box) return;
+
+    updateAiPlannerStep(2);
+    box.classList.remove('d-none');
+    box.innerHTML = '<div class="text-muted py-4 text-center" style="font-size:12.5px;"><i class="fa-solid fa-spinner fa-spin me-1.5 text-warning"></i>AI đang đọc tài liệu, bóc tách sự kiện, kiểm tra phòng trống và phân rã ca trực...</div>';
+
+    const fd = new FormData();
+    if (file) fd.append('document_file', file);
+    if (textVal) fd.append('document_text', textVal);
+    fd.append('csrf_token', window.POLYMEE_WORKSPACE_DATA?.csrfToken || '');
+
+    try {
+        const res = await fetch('/aiAssistant/extractDocumentAndDraft', {
+            method: 'POST',
+            body: fd,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await res.json();
+        if (!data.success || !data.draft) {
+            updateAiPlannerStep(1);
+            box.innerHTML = `<div class="text-danger py-2" style="font-size:12.5px;"><i class="bi bi-exclamation-triangle me-1"></i>${escapeHtmlSafe(data.message || 'Không thể bóc tách tài liệu.')}</div>`;
+            return;
+        }
+        pendingAiEventDraft = data.draft;
+        updateAiPlannerStep(3);
+        renderAiEventDraftPreview(pendingAiEventDraft);
+        showToast(`Đã bóc tách từ "${data.source_name || 'tài liệu'}" (${data.extracted_chars || 0} ký tự).`, 'success');
+    } catch (e) {
+        updateAiPlannerStep(1);
+        box.innerHTML = '<div class="text-danger py-2" style="font-size:12.5px;">Lỗi kết nối khi bóc tách tài liệu.</div>';
+    }
+}
+
 async function generateAiEventDraft() {
+    const fileInp = document.getElementById('aiDocFileInput');
+    if (fileInp?.files?.[0]) {
+        return analyzeDocumentAndDraft();
+    }
     const prompt = (document.getElementById('aiEventPromptInput')?.value || '').trim();
     const box = document.getElementById('aiEventDraftPreviewBox');
     if (!prompt) {
@@ -8303,6 +8433,11 @@ const SUB_PAGE_SIZE = 5;
 let subSelectedAssignmentId = 0;
 let subInspectorActiveTab = 'proof';
 
+function isCompetitionEvent(title) {
+    const t = String(title || '').toLowerCase();
+    return t.includes('cuộc thi') || t.includes('giải') || t.includes('challenge') || t.includes('hackathon') || t.includes('vô địch') || t.includes('chung kết') || t.includes('thi đấu');
+}
+
 function getSubmissionBucket(row) {
     const hasProof = !!(row && row.proof_image_url);
     const isVerified = Number(row?.lecturer_verified || 0) === 1;
@@ -8421,7 +8556,10 @@ function renderSubmissionsMasterList() {
                 </td>
                 <td>
                     <div class="fw-semibold text-dark text-truncate" style="font-size:12.5px;" title="${escapeHtmlSafe(r.event_title || '')}">${escapeHtmlSafe(r.event_title || '')}</div>
-                    <div class="text-muted text-truncate mt-0.5" style="font-size:11.5px;"><i class="bi bi-calendar-event me-1"></i>${escapeHtmlSafe(r.shift_name || '')}</div>
+                    <div class="d-flex align-items-center gap-1.5 mt-0.5 min-w-0">
+                        <span class="badge rounded-pill flex-shrink-0" style="font-size:10px; padding:2px 7px; ${isCompetitionEvent(r.event_title) ? 'background:#F3E8FF; color:#6D28D9;' : 'background:#ECFDF5; color:#059669;'}">${isCompetitionEvent(r.event_title) ? 'Báo cáo điểm' : 'Báo cáo tiền'}</span>
+                        <span class="text-muted text-truncate" style="font-size:11.5px;"><i class="bi bi-calendar-event me-1"></i>${escapeHtmlSafe(r.shift_name || '')}</span>
+                    </div>
                 </td>
                 <td>${proofHtml}</td>
                 <td>${statusHtml}</td>
@@ -8593,13 +8731,19 @@ function renderSubmissionsInspector() {
                 <div class="rounded-circle d-grid place-items-center fw-bold flex-shrink-0" style="width:36px; height:36px; background:#F1F5F9; border:1px solid #E2E8F0; color:#334155;">${initial}</div>
                 <div class="min-w-0 flex-1">
                     <div class="fw-semibold text-dark text-truncate" style="font-size:13px;">${escapeHtmlSafe(a.full_name || '')} • <span class="font-monospace">${escapeHtmlSafe(a.student_code || '')}</span></div>
-                    <span class="badge rounded-pill" style="background:#F3E8FF; color:#6D28D9; font-size:10px;">CTV</span>
+                    <div class="d-flex align-items-center gap-1.5 mt-0.5">
+                        <span class="badge rounded-pill" style="background:#F3E8FF; color:#6D28D9; font-size:10px;">CTV</span>
+                        <span class="badge rounded-pill" style="font-size:10px; ${isCompetitionEvent(a.event_title) ? 'background:#EEF2FF; color:#4338CA;' : 'background:#ECFDF5; color:#059669;'}">
+                            ${isCompetitionEvent(a.event_title) ? '<i class="bi bi-trophy me-1"></i>Cuộc thi • Báo cáo điểm' : '<i class="bi bi-cash-coin me-1"></i>Workshop/SK • Báo cáo tiền'}
+                        </span>
+                    </div>
                 </div>
             </div>
             <div class="p-2.5 rounded-3" style="background:#F8FAFC; border:1px solid #E2E8F0; font-size:12px;">
-                <div class="d-flex gap-2 mb-1"><span class="text-muted" style="min-width:62px;"><i class="bi bi-calendar3 me-1"></i>Sự kiện:</span><span class="fw-semibold text-dark">${escapeHtmlSafe(a.event_title || '')}</span></div>
-                <div class="d-flex gap-2 mb-1"><span class="text-muted" style="min-width:62px;"><i class="bi bi-geo-alt me-1"></i>Ca trực:</span><span class="text-dark">${escapeHtmlSafe(a.shift_name || '')}</span></div>
-                <div class="d-flex gap-2"><span class="text-muted" style="min-width:62px;"><i class="bi bi-clock me-1"></i>Thời gian:</span><span class="text-dark num-tabular">${escapeHtmlSafe(startFmt)}</span></div>
+                <div class="d-flex gap-2 mb-1"><span class="text-muted" style="min-width:66px;"><i class="bi bi-calendar3 me-1"></i>Sự kiện:</span><span class="fw-semibold text-dark">${escapeHtmlSafe(a.event_title || '')}</span></div>
+                <div class="d-flex gap-2 mb-1"><span class="text-muted" style="min-width:66px;"><i class="bi bi-geo-alt me-1"></i>Ca trực:</span><span class="text-dark">${escapeHtmlSafe(a.shift_name || '')}</span></div>
+                <div class="d-flex gap-2 mb-1"><span class="text-muted" style="min-width:66px;"><i class="bi bi-clock me-1"></i>Thời gian:</span><span class="text-dark num-tabular">${escapeHtmlSafe(startFmt)}</span></div>
+                <div class="d-flex gap-2"><span class="text-muted" style="min-width:66px;"><i class="bi ${isCompetitionEvent(a.event_title) ? 'bi-award' : 'bi-cash-stack'} me-1"></i>${isCompetitionEvent(a.event_title) ? 'Báo cáo:' : 'Thù lao:'}</span><span class="fw-bold num-tabular" style="color:${isCompetitionEvent(a.event_title) ? '#4338CA' : '#059669'};">${isCompetitionEvent(a.event_title) ? 'Điểm rèn luyện (+10 điểm)' : `${Number(a.remuneration_amount || 150000).toLocaleString('vi-VN')} đ`}</span></div>
             </div>
         </div>
 
