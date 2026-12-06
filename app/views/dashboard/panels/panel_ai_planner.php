@@ -2,7 +2,7 @@
                  PANEL: AI DOCUMENT-TO-EVENT (NHẬP KẾ HOẠCH / BIÊN BẢN HỌP -> TỰ LÊN CA TRỰC)
                  ========================================================= -->
             <section class="spa-panel fade-in-up" id="panelAiPlanner" style="display:none !important; flex-direction: column;">
-                <div class="d-flex flex-column gap-3 flex-1 overflow-y-auto pe-1" id="eventsAiPlannerWorkspace" style="min-height: 0;">
+                <div class="panel-scroll-body d-flex flex-column gap-3 flex-1 overflow-y-auto pe-1" id="eventsAiPlannerWorkspace" style="min-height: 0;">
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 flex-shrink-0">
                         <div>
                             <div class="d-flex align-items-center gap-2">
