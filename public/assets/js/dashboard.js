@@ -1103,7 +1103,7 @@ async function submitProofVerificationFromDrawer(assignmentId) {
             showToast('Vui lòng kiểm tra đầy đủ các tiêu chí bắt buộc (*) trước khi duyệt!', 'warning');
             return;
         }
-        if (typeof window.confirm === 'function' && !window.confirm('Xác nhận duyệt minh chứng và chuyển lập Hợp đồng nghiệm thu?')) {
+        if (!(await showPolymeeConfirm('Xác nhận duyệt minh chứng và chuyển lập Hợp đồng nghiệm thu?', { title: 'Duyệt minh chứng', confirmText: 'Duyệt ngay', variant: 'primary' }))) {
             return;
         }
     }
@@ -2154,7 +2154,7 @@ function renderCalendarSidebarDayDetail(dateStr) {
                 crudStrip = `
                     <div class="cal-crud-strip" onclick="event.stopPropagation()">
                         ${canCrudEv ? `<button type="button" class="cal-crud-btn cal-crud-btn-danger" onclick="deleteEventFromCalendar(${item.eventId})"><i class="bi bi-trash3"></i> Xóa</button>` : ''}
-                        <button type="button" class="cal-crud-btn" onclick="openEventWorkspace(${item.eventId}, 1)"><i class="bi bi-box-arrow-up-right"></i> Mở sự kiện</button>
+                        <button type="button" class="cal-crud-btn" onclick="openQuickEventDrawer(${item.eventId})"><i class="bi bi-box-arrow-up-right"></i> Mở sự kiện</button>
                     </div>
                 `;
             } else if (item.type === 'shift' && item.shiftId) {
@@ -2183,7 +2183,7 @@ function renderCalendarSidebarDayDetail(dateStr) {
             }
 
             html += `
-                <div class="cal-detail-entry-card" style="border-left: 3.5px solid ${item.borderColor}; cursor: pointer; overflow: hidden;" onclick="openEventWorkspace(${item.eventId}, ${item.type === 'shift' ? 2 : 1})">
+                <div class="cal-detail-entry-card" style="border-left: 3.5px solid ${item.borderColor}; cursor: pointer; overflow: hidden;" onclick="${item.type === 'event' ? `openQuickEventDrawer(${item.eventId})` : `openEventWorkspace(${item.eventId}, 2)`}">
                     <div class="d-flex align-items-center justify-content-between gap-2 mb-1" style="min-width: 0;">
                         <div class="d-flex align-items-center gap-2" style="flex: 1 1 0%; min-width: 0;">
                             <i class="bi ${item.icon}" style="color: ${item.iconColor}; font-size: 14px; flex-shrink: 0;"></i>
@@ -2628,7 +2628,7 @@ async function handleAddNoteSubmit(event) {
  * Xóa lịch hẹn / ghi chú theo ID
  */
 async function deleteCalendarNote(noteId) {
-    if (!confirm('Bạn có chắc chắn muốn xóa lịch hẹn / ghi chú này khỏi hệ thống không?')) {
+    if (!(await showPolymeeConfirm('Bạn có chắc chắn muốn xóa lịch hẹn / ghi chú này khỏi hệ thống không?', { title: 'Xóa ghi chú', confirmText: 'Xóa ghi chú', variant: 'danger' }))) {
         return;
     }
 
@@ -3216,7 +3216,7 @@ async function registerShiftDirectly(shiftId, eventId) {
  * Xóa Sự Kiện & Toàn bộ Ca Trực
  */
 async function confirmDeleteEvent(eventId, eventTitle) {
-    if (!confirm(`Bạn có chắc chắn muốn xóa sự kiện "${eventTitle}" và toàn bộ các ca trực liên quan? Thao tác này không thể hoàn tác.`)) {
+    if (!(await showPolymeeConfirm(`Bạn có chắc chắn muốn xóa sự kiện "${eventTitle}" và toàn bộ các ca trực liên quan? Thao tác này không thể hoàn tác.`, { title: 'Xóa sự kiện', confirmText: 'Xóa sự kiện', variant: 'danger' }))) {
         return;
     }
 
@@ -3266,7 +3266,7 @@ async function confirmDeleteEvent(eventId, eventTitle) {
  * Xóa Ca Trực Đơn Lẻ
  */
 async function confirmDeleteShift(shiftId, shiftName) {
-    if (!confirm(`Bạn có chắc chắn muốn xóa ca trực "${shiftName}"?`)) {
+    if (!(await showPolymeeConfirm(`Bạn có chắc chắn muốn xóa ca trực "${shiftName}"?`, { title: 'Xóa ca trực', confirmText: 'Xóa ca', variant: 'danger' }))) {
         return;
     }
 
@@ -4024,7 +4024,7 @@ async function confirmFacilityProofVerification() {
             showToast('Vui lòng kiểm tra đầy đủ các tiêu chí bắt buộc (*) trước khi duyệt!', 'warning');
             return;
         }
-        if (typeof window.confirm === 'function' && !window.confirm('Xác nhận duyệt minh chứng và chuyển lập Hợp đồng nghiệm thu?')) {
+        if (!(await showPolymeeConfirm('Xác nhận duyệt minh chứng và chuyển lập Hợp đồng nghiệm thu?', { title: 'Duyệt minh chứng', confirmText: 'Duyệt ngay', variant: 'primary' }))) {
             return;
         }
     }
@@ -4760,14 +4760,14 @@ function handleProfileUpdate(event) {
         });
 }
 
-function handleGrantRole(userId, selectId) {
+async function handleGrantRole(userId, selectId) {
     const select = document.getElementById(selectId);
     if (!select) return;
     const newRoleId = select.value;
     const selectedOption = select.options[select.selectedIndex];
     const roleText = selectedOption ? selectedOption.text : '';
 
-    if (!confirm(`Bạn có chắc chắn muốn cấp quyền "${roleText}" cho người dùng này không?`)) {
+    if (!(await showPolymeeConfirm(`Bạn có chắc chắn muốn cấp quyền "${roleText}" cho người dùng này không?`, { title: 'Phân quyền tài khoản', confirmText: 'Cấp quyền', variant: 'warning' }))) {
         return;
     }
 
@@ -5049,68 +5049,97 @@ function selectCtvInspectorRow(idx) {
     const phone = ctv.phone || 'Chưa cập nhật';
     const email = ctv.email || (code.toLowerCase() + '@fpt.edu.vn');
     const isMedia = parseInt(ctv.role_id) === 6 || ctv.role_name === 'Media' || (ctv.skills && ctv.skills.toLowerCase().includes('media')) || (ctv.skills && ctv.skills.toLowerCase().includes('quay'));
-    const hasCccdStk = !!(ctv.is_profile_complete || (ctv.id_card_number && ctv.bank_account_number));
+    const skills = ctv.skills || (isMedia ? 'Chụp ảnh ống kính tele, quay dựng recap sự kiện' : 'Setup bàn ghế hội trường, kết nối âm thanh và micro');
+    const cccdRaw = String(ctv.id_card_number || '').trim();
+    const bankName = ctv.bank_name || 'Chưa liên kết';
+    const bankAccRaw = String(ctv.bank_account_number || '').trim();
+    const hasCccdStk = !!(ctv.is_profile_complete || (cccdRaw && bankAccRaw));
     const hasVneid = !!ctv.vneid_image_url;
     const initial = escapeHtmlSafe((name.charAt(0) || 'C').toUpperCase());
 
     contentEl.innerHTML = `
-        <div class="d-flex align-items-center gap-2.5 mb-3">
-            <div class="rounded-circle d-grid place-items-center fw-bold flex-shrink-0" style="width:42px; height:42px; background:#F1F5F9; border:1px solid #E2E8F0; color:#334155; font-size:15px;">${initial}</div>
-            <div class="min-w-0 flex-1">
-                <div class="fw-bold text-dark text-truncate" style="font-size:14px;">${escapeHtmlSafe(name)}</div>
-                <div class="d-flex align-items-center gap-1.5 mt-0.5">
-                    <span class="font-monospace text-muted" style="font-size:11.5px;">${escapeHtmlSafe(code)}</span>
-                    <span class="badge rounded-pill" style="background:#ECFDF5; color:#059669; font-size:10.5px;">Đang hoạt động</span>
+        <div class="flex-1 overflow-y-auto p-3 d-flex flex-column gap-2.5" style="min-height:0;">
+            <!-- Profile Summary Box -->
+            <div class="p-2.5 rounded-3" style="background:#F8FAFC; border:1px solid #E2E8F0;">
+                <div class="d-flex align-items-center gap-2.5 mb-2">
+                    <div class="rounded-circle d-grid place-items-center text-white fw-bold flex-shrink-0" style="width:40px; height:40px; background:#EA580C; font-size:15px;">${initial}</div>
+                    <div class="min-w-0 flex-1">
+                        <div class="fw-bold text-dark text-truncate" style="font-size:13.5px;">${escapeHtmlSafe(name)}</div>
+                        <div class="d-flex align-items-center gap-1.5 mt-0.5">
+                            <span class="font-monospace text-muted" style="font-size:11px;">${escapeHtmlSafe(code)}</span>
+                            <span class="badge rounded-pill" style="background:#ECFDF5; color:#059669; font-size:10px;">Đang hoạt động</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-1.5">
+                    <span class="badge rounded-pill px-2 py-1 fw-medium" style="${getDepartmentBadgeStyle(dept)} font-size:10.5px;">
+                        <i class="bi bi-mortarboard-fill me-1"></i>${escapeHtmlSafe(dept)}
+                    </span>
+                    <span class="badge rounded-pill px-2 py-1 fw-medium" style="font-size:10.5px; ${isMedia ? 'background:#FEF3C7; color:#B45309;' : 'background:#ECFEFF; color:#0E7490;'}">
+                        ${isMedia ? '<i class="bi bi-camera-reels-fill me-1"></i>CTV Media' : '<i class="bi bi-tools me-1"></i>CTV Hậu Cần'}
+                    </span>
+                </div>
+            </div>
+
+            <!-- Liên hệ & Kỹ năng -->
+            <div class="p-2.5 rounded-3 border bg-white" style="border-color:#E2E8F0 !important; font-size:12px;">
+                <div class="fw-bold text-dark mb-1.5" style="font-size:12px;">Liên hệ &amp; Kỹ năng</div>
+                <div class="d-flex flex-column gap-1.5">
+                    <div class="d-flex align-items-center gap-2 text-dark"><i class="bi bi-telephone text-muted"></i><span class="num-tabular">${escapeHtmlSafe(phone)}</span></div>
+                    <div class="d-flex align-items-center gap-2 text-dark text-truncate"><i class="bi bi-envelope text-muted"></i><span class="text-truncate">${escapeHtmlSafe(email)}</span></div>
+                    <div class="d-flex align-items-start gap-2 text-muted pt-1 border-top" style="border-color:#F1F5F9 !important;">
+                        <i class="bi bi-lightning-charge text-warning mt-0.5"></i>
+                        <span class="text-dark" style="line-height:1.4;">${escapeHtmlSafe(skills)}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Định danh & Thù lao (tóm tắt) -->
+            <div class="p-2.5 rounded-3 border bg-white" style="border-color:#E2E8F0 !important; font-size:12px;">
+                <div class="fw-bold text-dark mb-1.5" style="font-size:12px;">Định danh &amp; Thù lao</div>
+                <div class="d-flex justify-content-between py-1 border-bottom" style="border-color:#F8FAFC !important;">
+                    <span class="text-muted">Số CCCD</span>
+                    <span class="fw-semibold font-monospace text-dark">${escapeHtmlSafe(maskTail(cccdRaw, 4))}</span>
+                </div>
+                <div class="d-flex justify-content-between py-1 border-bottom" style="border-color:#F8FAFC !important;">
+                    <span class="text-muted">Ngân hàng</span>
+                    <span class="fw-semibold text-dark text-truncate ms-2">${escapeHtmlSafe(bankName)}</span>
+                </div>
+                <div class="d-flex justify-content-between pt-1">
+                    <span class="text-muted">Số tài khoản</span>
+                    <span class="fw-semibold font-monospace text-dark">${escapeHtmlSafe(maskTail(bankAccRaw, 4))}</span>
+                </div>
+            </div>
+
+            <!-- Trạng thái hồ sơ -->
+            <div class="p-2.5 rounded-3 border bg-white" style="border-color:#E2E8F0 !important; font-size:12px;">
+                <div class="fw-bold text-dark mb-1.5" style="font-size:12px;">Trạng thái hồ sơ</div>
+                <div class="d-flex flex-column gap-1">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi ${hasCccdStk ? 'bi-check-circle text-success' : 'bi-exclamation-circle text-warning'}"></i>
+                        <span>${hasCccdStk ? 'Đủ CCCD &amp; STK' : 'Chưa đủ CCCD &amp; STK'}</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi ${hasVneid ? 'bi-check-circle text-success' : 'bi-dash-circle text-muted'}"></i>
+                        <span>${hasVneid ? 'Đã nộp ảnh VNeID' : 'Chưa nộp ảnh VNeID'}</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-check-circle text-success"></i>
+                        <span>Khớp thông tin FPoly</span>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <div class="d-flex flex-column gap-1.5 pb-3 mb-3 border-bottom" style="border-color:#F1F5F9 !important; font-size:12.5px;">
-            <div class="d-flex align-items-center gap-2 text-dark"><i class="bi bi-telephone text-muted"></i><span class="num-tabular">${escapeHtmlSafe(phone)}</span></div>
-            <div class="d-flex align-items-center gap-2 text-dark text-truncate"><i class="bi bi-envelope text-muted"></i><span class="text-truncate">${escapeHtmlSafe(email)}</span></div>
-            <div class="mt-1">
-                <span class="badge rounded-pill px-2.5 py-1 fw-medium" style="${getDepartmentBadgeStyle(dept)} font-size:11px;">
-                    <i class="bi bi-mortarboard-fill me-1"></i>${escapeHtmlSafe(dept)}
-                </span>
-            </div>
-        </div>
-
-        <div class="pb-3 mb-3 border-bottom" style="border-color:#F1F5F9 !important;">
-            <div class="fw-bold text-dark mb-2" style="font-size:12.5px;">Phân loại CTV</div>
-            <span class="badge rounded-pill px-2.5 py-1 fw-medium" style="font-size:11.5px; ${isMedia ? 'background:#FEF3C7; color:#B45309;' : 'background:#ECFEFF; color:#0E7490;'}">
-                ${isMedia ? '<i class="bi bi-camera-reels-fill me-1"></i>CTV Media' : '<i class="bi bi-tools me-1"></i>CTV Hậu Cần'}
-            </span>
-        </div>
-
-        <div class="pb-3 mb-3 border-bottom" style="border-color:#F1F5F9 !important;">
-            <div class="fw-bold text-dark mb-2" style="font-size:12.5px;">Trạng thái hồ sơ</div>
-            <div class="d-flex flex-column gap-1.5" style="font-size:12px;">
-                <div class="d-flex align-items-center gap-2">
-                    <i class="bi ${hasCccdStk ? 'bi-check-circle text-success' : 'bi-exclamation-circle text-warning'}"></i>
-                    <span>${hasCccdStk ? 'Đủ CCCD &amp; STK' : 'Chưa đủ CCCD &amp; STK'}</span>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                    <i class="bi ${hasVneid ? 'bi-check-circle text-success' : 'bi-dash-circle text-muted'}"></i>
-                    <span>${hasVneid ? 'Đã nộp ảnh VNeID' : 'Chưa nộp ảnh VNeID'}</span>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                    <i class="bi bi-check-circle text-success"></i>
-                    <span>Khớp thông tin FPoly</span>
-                </div>
-            </div>
-        </div>
-
-        <div>
-            <div class="fw-bold text-dark mb-2" style="font-size:12.5px;">Thao tác nhanh</div>
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-                <button type="button" class="btn btn-sm btn-light border fw-semibold d-inline-flex align-items-center gap-1.5" style="border-radius:8px; font-size:12px; padding:5px 12px; white-space:nowrap;" onclick="openCtvEyeModalByIndex(${idx})">
-                    <i class="bi bi-eye"></i> Xem hồ sơ
-                </button>
-                ${(typeof userPermissions !== 'undefined' && userPermissions.canManageCtvProfiles) ? `
-                <button type="button" class="btn btn-sm btn-outline-danger fw-semibold d-inline-flex align-items-center gap-1.5" style="border-radius:8px; font-size:12px; padding:5px 12px; white-space:nowrap;" onclick="deleteCtvProfileByIndex(${idx})">
-                    <i class="bi bi-trash3"></i> Xóa hồ sơ
-                </button>` : ''}
-            </div>
+        <!-- Pinned Action Footer -->
+        <div class="p-2.5 px-3 border-top bg-white d-flex align-items-center gap-2 flex-shrink-0" style="border-color:#E2E8F0 !important;">
+            <button type="button" class="btn btn-sm btn-light border fw-semibold d-inline-flex align-items-center justify-content-center gap-1.5 flex-1" style="border-radius:8px; font-size:12px; height:32px; white-space:nowrap;" onclick="openCtvEyeModalByIndex(${idx})">
+                <i class="bi bi-eye"></i> Xem hồ sơ
+            </button>
+            ${(typeof userPermissions !== 'undefined' && (userPermissions.canDeleteCtvProfile || userPermissions.canManageCtvProfiles)) ? `
+            <button type="button" class="btn btn-sm btn-outline-danger fw-semibold d-inline-flex align-items-center justify-content-center gap-1.5 flex-1" style="border-radius:8px; font-size:12px; height:32px; white-space:nowrap;" onclick="deleteCtvProfileByIndex(${idx})">
+                <i class="bi bi-trash3"></i> Xóa hồ sơ
+            </button>` : ''}
         </div>
     `;
 }
@@ -5121,7 +5150,7 @@ async function deleteCtvProfileByIndex(idx) {
     if (!ctv) return;
     const name = ctv.full_name || 'CTV';
     const code = ctv.student_code || '';
-    if (!confirm(`Bạn có chắc chắn muốn xóa hồ sơ CTV ${name} (${code}) khỏi danh sách?`)) return;
+    if (!(await showPolymeeConfirm(`Bạn có chắc chắn muốn xóa hồ sơ CTV ${name} (${code}) khỏi danh sách?`, { title: 'Xóa hồ sơ CTV', confirmText: 'Xóa hồ sơ', variant: 'danger' }))) return;
 
     const fd = new FormData();
     fd.append('ctv_user_id', ctv.id);
@@ -5279,7 +5308,7 @@ async function submitDeleteAccount() {
         if (data.success) {
             window.location.href = data.redirect || "/auth/login?deleted=1";
         } else {
-            alert(data.message || "Không thể xóa tài khoản. Vui lòng thử lại.");
+            showToast(data.message || "Không thể xóa tài khoản. Vui lòng thử lại.", "danger");
             if (btn) {
                 btn.disabled = false;
                 btn.innerHTML = '<i class="bi bi-trash3-fill me-1"></i> Xóa Tài Khoản Vĩnh Viễn';
@@ -5594,7 +5623,7 @@ function triggerToast(msg, type = 'info') {
     if (typeof showToast === 'function') {
         showToast(msg, type);
     } else {
-        alert(msg);
+        showToast(msg, "danger");
     }
 }
 
@@ -6034,6 +6063,198 @@ function resetWorkspaceEventForm() {
     showToast('Đã khôi phục thông tin gốc của sự kiện.', 'info');
 }
 
+function closeQuickEventDrawer() {
+    const backdrop = document.getElementById('quickEventDetailBackdrop');
+    const drawer = document.getElementById('quickEventDetailDrawer');
+    if (backdrop) {
+        backdrop.classList.remove('is-open');
+        backdrop.setAttribute('aria-hidden', 'true');
+    }
+    if (drawer) {
+        drawer.classList.remove('is-open');
+        drawer.setAttribute('aria-hidden', 'true');
+    }
+}
+
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        const drawer = document.getElementById('quickEventDetailDrawer');
+        if (drawer && drawer.classList.contains('is-open')) {
+            closeQuickEventDrawer();
+        }
+    }
+});
+
+function openQuickEventDrawer(eventId) {
+    const ws = window.POLYMEE_WORKSPACE_DATA;
+    const backdrop = document.getElementById('quickEventDetailBackdrop');
+    const drawer = document.getElementById('quickEventDetailDrawer');
+    const bodyEl = document.getElementById('qeDrawerBody');
+    const footerActionsEl = document.getElementById('qeDrawerFooterActions');
+    if (!ws || !drawer || !bodyEl) {
+        if (typeof openEventWorkspace === 'function') openEventWorkspace(eventId, 1);
+        return;
+    }
+
+    const ev = (ws.events || []).find(item => Number(item.id) === Number(eventId));
+    if (!ev) return;
+
+    const evSessions = (ws.sessions || []).filter(s => Number(s.event_id) === Number(eventId) && s.status !== 'Cancelled');
+    const evShifts = (ws.shifts || []).filter(s => Number(s.event_id) === Number(eventId));
+    const evAssigns = (ws.assignments || []).filter(a => Number(a.event_id) === Number(eventId));
+
+    const startRaw = String(ev.start_time || '');
+    const endRaw = String(ev.end_time || '');
+    const dateFmt = startRaw ? `${startRaw.slice(8, 10)}/${startRaw.slice(5, 7)}/${startRaw.slice(0, 4)}` : '—';
+    const timeRange = (startRaw && endRaw) ? `${startRaw.slice(11, 16)} – ${endRaw.slice(11, 16)}` : '—';
+
+    const stMap = {
+        Published: { label: 'Đã công bố', bg: '#ECFDF5', fg: '#059669' },
+        Completed: { label: 'Đã hoàn thành', bg: '#F4F4F5', fg: '#18181B' },
+        Draft: { label: 'Bản nháp', bg: '#FEFCE8', fg: '#A16207' },
+        Cancelled: { label: 'Đã hủy', bg: '#FEF2F2', fg: '#DC2626' }
+    };
+    const st = stMap[ev.status] || { label: ev.status || 'Đã công bố', bg: '#ECFDF5', fg: '#059669' };
+    const deptName = ev.department || 'Công nghệ Thông tin';
+    const ownerName = ev.creator_name || ('GV. ' + deptName);
+
+    const shiftsHtml = evShifts.length === 0
+        ? `<div class="p-4 rounded-3 border bg-light text-center text-muted" style="font-size: 12.5px;">Chưa có ca trực nào được phân rã cho sự kiện này.</div>`
+        : evShifts.map(sh => {
+            const shAssigns = evAssigns.filter(a => Number(a.shift_id) === Number(sh.id));
+            const targetQty = Math.max(1, Number(sh.target_qty || 1));
+            const filledQty = Math.max(shAssigns.length, Number(sh.approved_qty || 0));
+            const pct = Math.min(100, Math.round((filledQty / targetQty) * 100));
+            const isFull = filledQty >= targetQty;
+            const isMedia = String(sh.shift_type || '').toUpperCase() === 'MEDIA';
+            const shStart = String(sh.start_time || '');
+            const shEnd = String(sh.end_time || '');
+            const shTime = (shStart && shEnd) ? `${shStart.slice(11, 16)} – ${shEnd.slice(11, 16)}` : timeRange;
+            const shDate = shStart ? `${shStart.slice(8, 10)}/${shStart.slice(5, 7)}/${shStart.slice(0, 4)}` : dateFmt;
+            const payFmt = Number(sh.remuneration_amount || 150000).toLocaleString('vi-VN') + ' đ';
+
+            const statusBadge = isFull
+                ? `<span class="badge rounded-pill" style="background:#ECFDF5; color:#059669; font-size:10.5px;">Đã công bố</span>`
+                : `<span class="badge rounded-pill" style="background:#FFF7ED; color:#EA580C; font-size:10.5px;">Đang tuyển</span>`;
+
+            return `
+                <div class="qe-shift-row">
+                    <div class="d-flex align-items-center gap-2.5" style="min-width: 0; flex: 1 1 0%;">
+                        <div class="d-inline-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width: 34px; height: 34px; background: ${isMedia ? '#ECFDF5' : '#FFF7ED'}; color: ${isMedia ? '#059669' : '#EA580C'}; font-size: 15px;">
+                            <i class="bi ${isMedia ? 'bi-camera-video' : 'bi-people'}"></i>
+                        </div>
+                        <div style="min-width: 0;">
+                            <div class="fw-semibold text-dark text-truncate" style="font-size: 13px;">${escapeHtmlSafe(sh.name)}</div>
+                            <div class="text-muted num-tabular text-truncate" style="font-size: 11.5px;"><i class="bi bi-calendar3 me-1"></i>${shTime} • ${shDate}</div>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-column align-items-center flex-shrink-0" style="min-width: 68px;">
+                        <span class="fw-semibold text-dark num-tabular" style="font-size: 11.5px;">${filledQty}/${targetQty} CTV</span>
+                        <div class="ws-progress-track mt-1" style="width: 58px;">
+                            <div class="ws-progress-fill" style="width:${pct}%; background:${isFull ? '#059669' : '#059669'};"></div>
+                        </div>
+                    </div>
+                    <div class="fw-semibold num-tabular flex-shrink-0" style="font-size: 12.5px; color: #059669;">${payFmt}</div>
+                    <div class="d-flex flex-column align-items-end gap-1 flex-shrink-0">
+                        ${statusBadge}
+                        <button type="button" class="btn btn-sm p-0 border-0 bg-transparent text-dark fw-medium" onclick="closeQuickEventDrawer(); openEventWorkspace(${ev.id}, 2);" style="font-size: 11.5px;">
+                            Xem chi tiết <i class="bi bi-chevron-right" style="font-size: 10px;"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+    bodyEl.innerHTML = `
+        <div>
+            <span class="badge rounded-pill d-inline-flex align-items-center gap-1.5 mb-2.5" style="background: #ECFDF5; color: #059669; font-size: 11.5px; font-weight: 500; padding: 5px 10px;">
+                <i class="bi bi-laptop"></i>${escapeHtmlSafe(deptName)}
+            </span>
+            <div class="d-flex align-items-start gap-3">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width: 44px; height: 44px; background: #FFF7ED; color: #EA580C; font-size: 20px;">
+                    <i class="bi bi-calendar-event"></i>
+                </div>
+                <div style="min-width: 0;">
+                    <h4 class="fw-semibold text-dark mb-1" style="font-size: 17.5px; letter-spacing: -0.02em;">${escapeHtmlSafe(ev.title)}</h4>
+                    <p class="text-muted mb-0" style="font-size: 12.5px; line-height: 1.5;">${escapeHtmlSafe(ev.description || 'Sự kiện chính thức thuộc hệ thống điều phối PolyMee.')}</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="qe-meta-strip">
+            <div style="min-width: 0;">
+                <div class="fw-semibold text-dark num-tabular" style="font-size: 12px;"><i class="bi bi-calendar3 me-1 text-muted"></i>${dateFmt}</div>
+                <div class="text-muted num-tabular" style="font-size: 11px;">${timeRange}</div>
+            </div>
+            <div style="min-width: 0;">
+                <div class="text-dark text-truncate" style="font-size: 12px;" title="${escapeHtmlSafe(ev.location_name || '')}"><i class="bi bi-geo-alt me-1 text-muted"></i>${escapeHtmlSafe(ev.location_name || 'Hội trường')}</div>
+            </div>
+            <div>
+                <span class="badge rounded-pill" style="background:${st.bg}; color:${st.fg}; font-size:11px; font-weight:500;">${escapeHtmlSafe(st.label)}</span>
+            </div>
+            <div style="min-width: 0;">
+                <div class="text-dark text-truncate" style="font-size: 12px;"><i class="bi bi-person me-1 text-muted"></i>${escapeHtmlSafe(ownerName)}</div>
+            </div>
+        </div>
+
+        <div class="qe-bento-grid">
+            <div class="qe-bento-tile">
+                <div class="qe-bento-icon text-primary"><i class="bi bi-geo-alt"></i></div>
+                <div style="min-width: 0;">
+                    <div class="text-muted" style="font-size: 11px;">Địa điểm</div>
+                    <div class="fw-semibold text-dark text-truncate" style="font-size: 12.5px;" title="${escapeHtmlSafe(ev.location_name || '')}">${escapeHtmlSafe(ev.location_name || 'Chưa cập nhật')}</div>
+                </div>
+            </div>
+            <div class="qe-bento-tile">
+                <div class="qe-bento-icon text-dark"><i class="bi bi-people"></i></div>
+                <div style="min-width: 0;">
+                    <div class="text-muted" style="font-size: 11px;">Người phụ trách</div>
+                    <div class="fw-semibold text-dark text-truncate" style="font-size: 12.5px;">${escapeHtmlSafe(ownerName)}</div>
+                </div>
+            </div>
+            <div class="qe-bento-tile">
+                <div class="qe-bento-icon text-dark"><i class="bi bi-layers"></i></div>
+                <div style="min-width: 0;">
+                    <div class="text-muted" style="font-size: 11px;">Tổng số ca</div>
+                    <div class="fw-semibold text-dark num-tabular" style="font-size: 12.5px;">${evShifts.length} ca trực phân rã${evSessions.length > 1 ? ` • ${evSessions.length} buổi` : ''}</div>
+                </div>
+            </div>
+            <div class="qe-bento-tile">
+                <div class="qe-bento-icon text-success"><i class="bi bi-check-circle"></i></div>
+                <div style="min-width: 0;">
+                    <div class="text-muted" style="font-size: 11px;">Trạng thái</div>
+                    <span class="badge rounded-pill mt-0.5" style="background:${st.bg}; color:${st.fg}; font-size:11px; font-weight:500;">${escapeHtmlSafe(st.label)}</span>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-2.5">
+                <i class="bi bi-layers text-muted" style="font-size: 14px;"></i>
+                <h5 class="mb-0 fw-semibold text-dark num-tabular" style="font-size: 14px;">Danh sách ca trực phân rã (${evShifts.length})</h5>
+            </div>
+            <div class="d-flex flex-column gap-2">
+                ${shiftsHtml}
+            </div>
+        </div>
+    `;
+
+    if (footerActionsEl) {
+        const openWsBtn = `<button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="closeQuickEventDrawer(); openEventWorkspace(${ev.id}, 1);">Mở chi tiết</button>`;
+        const primaryAction = ws.canCreateShift
+            ? `<button type="button" class="btn btn-dark btn-sm rounded-pill px-3.5" onclick="closeQuickEventDrawer(); openEventWorkspace(${ev.id}, 2); openInlineAddShiftInWorkspace(0);"><i class="bi bi-plus-lg me-1"></i>Thêm ca mới</button>`
+            : `<button type="button" class="btn btn-dark btn-sm rounded-pill px-3.5" onclick="closeQuickEventDrawer(); openEventWorkspace(${ev.id}, 2);">Xem &amp; Đăng ký ca</button>`;
+        footerActionsEl.innerHTML = openWsBtn + primaryAction;
+    }
+
+    if (backdrop) {
+        backdrop.classList.add('is-open');
+        backdrop.setAttribute('aria-hidden', 'false');
+    }
+    drawer.classList.add('is-open');
+    drawer.setAttribute('aria-hidden', 'false');
+}
+
 function openEventWorkspace(eventId, defaultTab = 2) {
     const ws = window.POLYMEE_WORKSPACE_DATA;
     if (!ws || !Array.isArray(ws.events)) return;
@@ -6067,9 +6288,9 @@ function openEventWorkspace(eventId, defaultTab = 2) {
         statusEl.style.color = st.fg;
     }
     if (metaEl) {
-        const startFmt = (ev.start_time || '').slice(0, 16).replace('T', ' ');
-        const sessCount = (ws.sessions || []).filter(s => Number(s.event_id) === Number(ev.id) && s.status !== 'Cancelled').length || 1;
-        metaEl.innerHTML = `<span class="num-tabular"><i class="bi bi-calendar3 me-1"></i>${startFmt}</span><span>•</span><span><i class="bi bi-geo-alt me-1"></i>${escapeHtmlSafe(ev.location_name || 'Hội trường')}</span><span>•</span><span>Bộ môn: <strong class="text-dark">${escapeHtmlSafe(ev.department || 'Chung')}</strong></span><span>•</span><span class="num-tabular">${sessCount} buổi</span>`;
+        const startFmt = ev.start_time ? `${ev.start_time.slice(8, 10)}/${ev.start_time.slice(5, 7)}/${ev.start_time.slice(0, 4)}, ${ev.start_time.slice(11, 16)}` : '—';
+        const endFmt = ev.end_time ? `${ev.end_time.slice(11, 16)}` : '';
+        metaEl.innerHTML = `<span class="ws-meta-chip num-tabular"><i class="bi bi-calendar3"></i>${escapeHtmlSafe(startFmt)}${endFmt ? ' – ' + escapeHtmlSafe(endFmt) : ''}</span><span class="ws-meta-chip"><i class="bi bi-geo-alt"></i>${escapeHtmlSafe(ev.location_name || 'Hội trường')}</span><span class="ws-meta-chip"><i class="bi bi-layers"></i>${escapeHtmlSafe(ev.department || 'Chung')}</span>`;
     }
 
     const aiBox = document.getElementById('wsAiSummaryBox');
@@ -6183,13 +6404,13 @@ function renderWorkspaceTabsData(eventId) {
         const submittedProofs = evAssigns.filter(a => (a.proof_drive_url || a.proof_image_url || '').trim() !== '').length;
         const totalPay = evAssigns.reduce((sum, a) => sum + Number(a.remuneration_amount || 0), 0);
         kvList.innerHTML = `
-            <div class="ws-kv-row"><span class="ws-kv-label">Thời gian</span><span class="ws-kv-val">${escapeHtmlSafe(startFmt)}${endFmt ? ' – ' + escapeHtmlSafe(endFmt) : ''}</span></div>
-            <div class="ws-kv-row"><span class="ws-kv-label">Địa điểm</span><span class="ws-kv-val">${escapeHtmlSafe(ev.location_name || '—')}</span></div>
-            <div class="ws-kv-row"><span class="ws-kv-label">Bộ môn</span><span class="ws-kv-val">${escapeHtmlSafe(ev.department || '—')}</span></div>
-            <div class="ws-kv-row"><span class="ws-kv-label">Buổi hoạt động</span><span class="ws-kv-val">${evSessions.length || 1}</span></div>
-            <div class="ws-kv-row"><span class="ws-kv-label">Tổng ca trực</span><span class="ws-kv-val">${evShifts.length}</span></div>
-            <div class="ws-kv-row"><span class="ws-kv-label">Minh chứng</span><span class="ws-kv-val">${submittedProofs} / ${evAssigns.length}</span></div>
-            <div class="ws-kv-row"><span class="ws-kv-label">Tổng thù lao</span><span class="ws-kv-val">${totalPay.toLocaleString('vi-VN')} đ</span></div>
+            <div class="ws-kv-row"><span class="ws-kv-label"><i class="bi bi-calendar3"></i>Thời gian</span><span class="ws-kv-val">${escapeHtmlSafe(startFmt)}${endFmt ? ' – ' + escapeHtmlSafe(endFmt) : ''}</span></div>
+            <div class="ws-kv-row"><span class="ws-kv-label"><i class="bi bi-geo-alt"></i>Địa điểm</span><span class="ws-kv-val">${escapeHtmlSafe(ev.location_name || '—')}</span></div>
+            <div class="ws-kv-row"><span class="ws-kv-label"><i class="bi bi-layers"></i>Bộ môn</span><span class="ws-kv-val">${escapeHtmlSafe(ev.department || '—')}</span></div>
+            <div class="ws-kv-row"><span class="ws-kv-label"><i class="bi bi-people"></i>Buổi hoạt động</span><span class="ws-kv-val">${evSessions.length || 1}</span></div>
+            <div class="ws-kv-row"><span class="ws-kv-label"><i class="bi bi-people"></i>Tổng ca trực</span><span class="ws-kv-val">${evShifts.length}</span></div>
+            <div class="ws-kv-row"><span class="ws-kv-label"><i class="bi bi-file-earmark-check"></i>Minh chứng</span><span class="ws-kv-val">${submittedProofs} / ${evAssigns.length}</span></div>
+            <div class="ws-kv-row"><span class="ws-kv-label"><i class="bi bi-cash-stack"></i>Tổng thù lao</span><span class="ws-kv-val">${totalPay.toLocaleString('vi-VN')} đ</span></div>
         `;
     }
 
@@ -6213,6 +6434,11 @@ function renderWorkspaceTabsData(eventId) {
                 hintEl.textContent = 'Nhân sự và hồ sơ sự kiện đã đầy đủ. Kiểm tra đối soát và chi trả ở Tab 3 & Tab 4.';
             }
         }
+    }
+    const aiCtaBtn = document.getElementById('wsTab1AiCtaBtn');
+    if (aiCtaBtn) {
+        const aiCtaLabel = isCtvOnly ? 'Xem & Đăng ký ca trực' : 'AI Gợi ý CTV rảnh';
+        aiCtaBtn.innerHTML = `<i class="bi bi-stars"></i> <span>${aiCtaLabel}</span> <i class="bi bi-chevron-right" style="font-size:11px;"></i>`;
     }
 
     // Tab 2: Buổi hoạt động & Ca trực (Expandable Sessions -> Shifts -> CTV)
@@ -6710,7 +6936,7 @@ async function handleWorkspaceEventUpdate(event) {
 
 async function handleWorkspaceEventDelete() {
     if (!activeWorkspaceEventId) return;
-    if (!confirm('Bạn có chắc muốn xóa sự kiện này và toàn bộ ca trực bên trong?')) return;
+    if (!(await showPolymeeConfirm('Bạn có chắc muốn xóa sự kiện này và toàn bộ ca trực bên trong?', { title: 'Xóa sự kiện', confirmText: 'Xóa sự kiện', variant: 'danger' }))) return;
     const deletedId = Number(activeWorkspaceEventId);
     const fd = new FormData();
     fd.append('event_id', deletedId);
@@ -6843,7 +7069,7 @@ async function saveLocationForm(event) {
 }
 
 async function deleteLocationById(locationId, locationName) {
-    if (!confirm(`Xác nhận xóa phòng "${locationName}" khỏi cơ sở hiện tại?`)) return;
+    if (!(await showPolymeeConfirm(`Xác nhận xóa phòng "${locationName}" khỏi cơ sở hiện tại?`, { title: 'Xóa phòng', confirmText: 'Xóa phòng', variant: 'danger' }))) return;
     const fd = new FormData();
     fd.append('location_id', locationId);
     fd.append('csrf_token', window.POLYMEE_WORKSPACE_DATA?.csrfToken || '');
@@ -6918,7 +7144,7 @@ async function handleWorkspaceSessionSave(event, forceConfirm = false) {
         const res = await fetch(endpoint, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
         const data = await res.json();
         if (res.status === 409 && data.requires_confirmation) {
-            if (confirm(data.message)) {
+            if (await showPolymeeConfirm(data.message, { title: 'Xác nhận cập nhật', confirmText: 'Tiếp tục', variant: 'warning' })) {
                 return handleWorkspaceSessionSave(null, true);
             }
             return;
@@ -6934,7 +7160,7 @@ async function handleWorkspaceSessionSave(event, forceConfirm = false) {
 }
 
 async function deleteWorkspaceSession(sessionId, forceConfirm = false) {
-    if (!forceConfirm && !confirm('Xác nhận hủy buổi hoạt động này?')) return;
+    if (!forceConfirm && !(await showPolymeeConfirm('Xác nhận hủy buổi hoạt động này?', { title: 'Hủy buổi hoạt động', confirmText: 'Hủy buổi', variant: 'danger' }))) return;
     const fd = new FormData();
     fd.append('session_id', sessionId);
     if (forceConfirm) fd.append('confirm_cancel', '1');
@@ -6943,7 +7169,7 @@ async function deleteWorkspaceSession(sessionId, forceConfirm = false) {
         const res = await fetch('/dashboard/deleteSession', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
         const data = await res.json();
         if (res.status === 409 && data.requires_confirmation) {
-            if (confirm(data.message)) {
+            if (await showPolymeeConfirm(data.message, { title: 'Xác nhận cập nhật', confirmText: 'Tiếp tục', variant: 'warning' })) {
                 return deleteWorkspaceSession(sessionId, true);
             }
             return;
@@ -7020,7 +7246,7 @@ async function handleWorkspaceShiftSave(event) {
 }
 
 async function deleteWorkspaceShift(shiftId) {
-    if (!confirm('Xóa ca trực này?')) return;
+    if (!(await showPolymeeConfirm('Xóa ca trực này?', { title: 'Xóa ca trực', confirmText: 'Xóa ca', variant: 'danger' }))) return;
     const fd = new FormData();
     fd.append('shift_id', shiftId);
     fd.append('csrf_token', window.POLYMEE_WORKSPACE_DATA?.csrfToken || '');
@@ -8073,7 +8299,7 @@ async function handleCalendarInlineNoteSubmit(event) {
 }
 
 async function deleteEventFromCalendar(eventId) {
-    if (!confirm('Xóa sự kiện này khỏi lịch và toàn bộ ca trực liên quan?')) return;
+    if (!(await showPolymeeConfirm('Xóa sự kiện này khỏi lịch và toàn bộ ca trực liên quan?', { title: 'Xóa sự kiện', confirmText: 'Xóa sự kiện', variant: 'danger' }))) return;
     const fd = new FormData();
     fd.append('event_id', eventId);
     fd.append('csrf_token', window.POLYMEE_WORKSPACE_DATA?.csrfToken || '');
@@ -8195,7 +8421,7 @@ async function saveLocationForm(event) {
 }
 
 async function deleteLocationById(locationId, locationName) {
-    if (!confirm(`Xác nhận xóa phòng "${locationName}" khỏi cơ sở hiện tại?`)) return;
+    if (!(await showPolymeeConfirm(`Xác nhận xóa phòng "${locationName}" khỏi cơ sở hiện tại?`, { title: 'Xóa phòng', confirmText: 'Xóa phòng', variant: 'danger' }))) return;
     const fd = new FormData();
     fd.append('location_id', locationId);
     fd.append('csrf_token', window.POLYMEE_WORKSPACE_DATA?.csrfToken || '');
@@ -8355,6 +8581,82 @@ async function syncCalendarRealtime(force = false) {
     });
 })();
 
+
+function showPolymeeConfirm(message, options = {}) {
+    const modalEl = document.getElementById('polymeeConfirmModal');
+    if (!modalEl || typeof bootstrap === 'undefined') {
+        return Promise.resolve(true);
+    }
+
+    const title = options.title || 'Xác nhận thao tác';
+    const confirmText = options.confirmText || 'Xác nhận';
+    const cancelText = options.cancelText || 'Hủy';
+    const variant = options.variant || 'danger';
+
+    const iconWrap = document.getElementById('polymeeConfirmIconWrap');
+    const iconEl = document.getElementById('polymeeConfirmIcon');
+    const titleEl = document.getElementById('polymeeConfirmTitle');
+    const msgEl = document.getElementById('polymeeConfirmMessage');
+    const okBtn = document.getElementById('polymeeConfirmOkBtn');
+    const cancelBtn = document.getElementById('polymeeConfirmCancelBtn');
+
+    if (titleEl) titleEl.textContent = title;
+    if (msgEl) msgEl.textContent = message;
+    if (okBtn) okBtn.textContent = confirmText;
+    if (cancelBtn) cancelBtn.textContent = cancelText;
+
+    if (iconWrap && iconEl && okBtn) {
+        if (variant === 'primary') {
+            iconWrap.style.background = '#EDE9FE';
+            iconWrap.style.color = '#6D28D9';
+            iconEl.className = 'bi bi-check-circle';
+            okBtn.className = 'btn btn-sm text-white flex-1 fw-semibold';
+            okBtn.style.background = '#6D28D9';
+            okBtn.style.borderColor = '#6D28D9';
+        } else if (variant === 'warning') {
+            iconWrap.style.background = '#FEF3C7';
+            iconWrap.style.color = '#D97706';
+            iconEl.className = 'bi bi-exclamation-circle';
+            okBtn.className = 'btn btn-sm btn-warning text-dark flex-1 fw-semibold';
+            okBtn.style.background = '';
+            okBtn.style.borderColor = '';
+        } else {
+            iconWrap.style.background = '#FEE2E2';
+            iconWrap.style.color = '#DC2626';
+            iconEl.className = 'bi bi-trash3';
+            okBtn.className = 'btn btn-sm btn-danger flex-1 fw-semibold';
+            okBtn.style.background = '';
+            okBtn.style.borderColor = '';
+        }
+    }
+
+    return new Promise((resolve) => {
+        let settled = false;
+        const modalInst = bootstrap.Modal.getOrCreateInstance(modalEl);
+
+        const cleanup = () => {
+            okBtn?.removeEventListener('click', onConfirm);
+            modalEl.removeEventListener('hidden.bs.modal', onHidden);
+        };
+        const onConfirm = () => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            modalInst.hide();
+            resolve(true);
+        };
+        const onHidden = () => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            resolve(false);
+        };
+
+        okBtn?.addEventListener('click', onConfirm);
+        modalEl.addEventListener('hidden.bs.modal', onHidden);
+        modalInst.show();
+    });
+}
 
 // =========================================================================
 // NGHIỆM THU MINH CHỨNG (MASTER-DETAIL INSPECTOR WORKSPACE)

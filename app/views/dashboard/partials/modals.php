@@ -1337,3 +1337,47 @@
         </div>
     </div>
 </div>
+
+
+<!-- Universal In-App Confirmation Dialog (Thay thế hoàn toàn window.confirm) -->
+<div class="modal fade" id="polymeeConfirmModal" tabindex="-1" aria-hidden="true" style="z-index: 1085;">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 410px;">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 18px; overflow: hidden;">
+            <div class="modal-body p-4 text-center">
+                <div id="polymeeConfirmIconWrap" class="mx-auto mb-3 rounded-circle d-grid place-items-center" style="width: 48px; height: 48px; background: #FEE2E2; color: #DC2626; font-size: 20px;">
+                    <i class="bi bi-exclamation-triangle" id="polymeeConfirmIcon"></i>
+                </div>
+                <h5 class="fw-bold text-dark mb-1.5" id="polymeeConfirmTitle" style="font-size: 16px;">Xác nhận thao tác</h5>
+                <p class="text-muted mb-0" id="polymeeConfirmMessage" style="font-size: 13px; line-height: 1.5;">Bạn có chắc chắn muốn thực hiện thao tác này?</p>
+            </div>
+            <div class="modal-footer border-top-0 px-4 pb-4 pt-0 d-flex gap-2 justify-content-center">
+                <button type="button" class="btn btn-sm btn-light border flex-1 fw-semibold" id="polymeeConfirmCancelBtn" data-bs-dismiss="modal" style="border-radius: 10px; height: 36px; font-size: 13px;">Hủy</button>
+                <button type="button" class="btn btn-sm btn-danger flex-1 fw-semibold" id="polymeeConfirmOkBtn" style="border-radius: 10px; height: 36px; font-size: 13px;">Xác nhận</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Event Detail Slide-Over Drawer (Mở nhanh từ Lịch Hoạt Động) -->
+<div class="qe-drawer-backdrop" id="quickEventDetailBackdrop" onclick="closeQuickEventDrawer()" aria-hidden="true"></div>
+<aside class="qe-drawer-panel" id="quickEventDetailDrawer" role="dialog" aria-modal="true" aria-labelledby="qeDrawerHeaderTitle" aria-hidden="true">
+    <div class="qe-drawer-header">
+        <div>
+            <h3 class="mb-0 fw-semibold text-dark" id="qeDrawerHeaderTitle" style="font-size: 18px; letter-spacing: -0.02em;">Chi tiết sự kiện</h3>
+            <p class="mb-0 text-muted mt-0.5" style="font-size: 12px;">Xem nhanh thông tin và các ca trực thuộc sự kiện</p>
+        </div>
+        <button type="button" class="btn btn-sm btn-light border rounded-3 d-inline-flex align-items-center justify-content-center" onclick="closeQuickEventDrawer()" aria-label="Đóng" style="width: 32px; height: 32px;">
+            <i class="bi bi-x-lg" style="font-size: 13px;"></i>
+        </button>
+    </div>
+
+    <div class="qe-drawer-body" id="qeDrawerBody">
+        <!-- Populated dynamically by openQuickEventDrawer(eventId) -->
+    </div>
+
+    <div class="qe-drawer-footer" id="qeDrawerFooter">
+        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3.5" onclick="closeQuickEventDrawer()">Đóng</button>
+        <div class="d-flex align-items-center gap-2 ms-auto" id="qeDrawerFooterActions"></div>
+    </div>
+</aside>
+

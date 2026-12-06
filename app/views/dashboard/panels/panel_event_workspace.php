@@ -37,50 +37,50 @@ $wsPayload = [
     </script>
 
     <!-- Header cố định gọn của Event Workspace -->
-    <div class="ws-surface-card ws-compact-header flex-shrink-0">
-        <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap flex-md-nowrap">
+    <div class="ws-surface-card ws-compact-header flex-shrink-0" style="padding-bottom: 0 !important;">
+        <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap flex-md-nowrap pb-2">
             <div class="d-flex align-items-center gap-2.5" style="min-width: 0; flex: 1 1 0%;">
-                <div class="ws-header-icon d-none d-sm-inline-flex" style="width: 36px; height: 36px; font-size: 16px;">
+                <div class="ws-header-icon d-none d-sm-inline-flex" style="width: 40px; height: 40px; font-size: 17px; background: #FFF7ED; color: #EA580C; border: 1px solid rgba(234,88,12,0.14);">
                     <i class="bi bi-calendar2-week"></i>
                 </div>
                 <div style="min-width: 0; flex: 1 1 0%;">
                     <div class="d-flex align-items-center gap-1.5 flex-wrap">
-                        <button type="button" class="btn btn-sm btn-light border rounded-pill px-2 py-0" onclick="navigateToPage('events')" style="font-size: 11.5px; line-height: 1.5;">
-                            <i class="bi bi-arrow-left me-1"></i>Sự kiện
+                        <button type="button" class="btn btn-sm btn-light border rounded-pill px-2.5 py-0" onclick="navigateToPage('events')" style="font-size: 11.5px; line-height: 1.55;">
+                            <i class="bi bi-arrow-left me-1"></i>Quay lại
                         </button>
                         <span class="text-muted font-monospace" id="wsEventCodeBadge" style="font-size: 11px;">#EV-01</span>
                         <span class="badge rounded-pill" id="wsEventStatusBadge" style="background: #ECFDF5; color: #059669; font-size: 10.5px; font-weight: 500; padding: 3px 8px;">Đang mở</span>
                     </div>
-                    <h2 class="fw-semibold text-dark mb-0 text-truncate mt-0.5" id="wsEventTitle" style="font-size: 16.5px; letter-spacing: -0.02em;">Chi tiết sự kiện</h2>
-                    <div class="d-flex flex-wrap align-items-center gap-1.5 text-muted text-truncate" id="wsEventMeta" style="font-size: 11.5px;"></div>
+                    <h2 class="fw-semibold text-dark mb-1 text-truncate mt-1" id="wsEventTitle" style="font-size: 17px; letter-spacing: -0.02em;">Chi tiết sự kiện</h2>
+                    <div class="d-flex flex-wrap align-items-center gap-1.5 text-muted" id="wsEventMeta" style="font-size: 11.5px;"></div>
                 </div>
             </div>
             <div class="d-flex align-items-center gap-1.5 flex-shrink-0">
                 <?php if (!empty($perms['canCreateEvent']) || !empty($perms['canCreateShift'])): ?>
-                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2.5 py-1 text-nowrap" onclick="openInlineAddSessionInWorkspace()" style="font-size: 12px;">
-                    <i class="bi bi-calendar-plus me-1"></i>Thêm buổi
+                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1.5 text-nowrap" onclick="openInlineAddSessionInWorkspace()" style="font-size: 12px;">
+                    <i class="bi bi-plus-lg me-1"></i>Thêm buổi
                 </button>
                 <?php endif; ?>
                 <?php if (!empty($perms['canCreateShift'])): ?>
-                <button type="button" class="btn btn-dark btn-sm rounded-pill px-2.5 py-1 text-nowrap" onclick="openInlineAddShiftInWorkspace()" style="font-size: 12px;">
+                <button type="button" class="btn btn-sm rounded-pill px-3 py-1.5 text-white fw-medium text-nowrap" onclick="openInlineAddShiftInWorkspace()" style="font-size: 12px; background: #EA580C; border-color: #EA580C;">
                     <i class="bi bi-plus-lg me-1"></i>Thêm ca trực
                 </button>
                 <?php endif; ?>
             </div>
         </div>
 
-        <!-- 4 Tabs theo đúng trình tự nghiệp vụ -->
-        <div class="d-flex flex-wrap gap-1.5 ws-compact-tabs" role="tablist">
-            <button type="button" class="ws-tab-pill ws-tab-btn" data-ws-tab="1" onclick="switchWorkspaceTab(1)">
+        <!-- 4 Tabs dạng underline tinh tế -->
+        <div class="d-flex flex-wrap gap-3 ws-compact-tabs ws-underline-tabs" role="tablist">
+            <button type="button" class="ws-tab-underline ws-tab-btn" data-ws-tab="1" onclick="switchWorkspaceTab(1)">
                 <i class="bi bi-info-circle"></i> 1. Thông tin &amp; Địa điểm
             </button>
-            <button type="button" class="ws-tab-pill ws-tab-btn" data-ws-tab="2" onclick="switchWorkspaceTab(2)">
+            <button type="button" class="ws-tab-underline ws-tab-btn" data-ws-tab="2" onclick="switchWorkspaceTab(2)">
                 <i class="bi bi-people"></i> 2. Ca trực &amp; CTV <span class="ws-tab-count" id="wsTabCountShifts">0</span>
             </button>
-            <button type="button" class="ws-tab-pill ws-tab-btn" data-ws-tab="3" onclick="switchWorkspaceTab(3)">
+            <button type="button" class="ws-tab-underline ws-tab-btn" data-ws-tab="3" onclick="switchWorkspaceTab(3)">
                 <i class="bi bi-file-earmark-check"></i> 3. Minh chứng &amp; Nghiệm thu <span class="ws-tab-count" id="wsTabCountProofs">0</span>
             </button>
-            <button type="button" class="ws-tab-pill ws-tab-btn" data-ws-tab="4" onclick="switchWorkspaceTab(4)">
+            <button type="button" class="ws-tab-underline ws-tab-btn" data-ws-tab="4" onclick="switchWorkspaceTab(4)">
                 <i class="bi bi-receipt"></i> 4. Hợp đồng &amp; Thù lao <span class="ws-tab-count" id="wsTabCountContracts">0</span>
             </button>
         </div>
@@ -205,13 +205,14 @@ $wsPayload = [
                     </div>
 
                     <div class="ws-ai-hint-card" id="wsTab1AiHintCard">
-                        <div class="d-flex align-items-center justify-content-between mb-1">
-                            <span class="fw-semibold text-dark" style="font-size: 12.5px;"><i class="bi bi-stars me-1" style="color: #EA580C;"></i>Gợi ý từ AI</span>
-                            <button type="button" class="btn btn-sm p-0 text-muted border-0 bg-transparent" onclick="switchWorkspaceTab(2)" title="Mở Ca trực & CTV">
-                                <i class="bi bi-chevron-right"></i>
-                            </button>
+                        <div class="d-flex align-items-center justify-content-between mb-1.5">
+                            <span class="fw-semibold text-dark" style="font-size: 13px;"><i class="bi bi-stars me-1" style="color: #EA580C;"></i>Gợi ý từ AI</span>
+                            <span class="badge rounded-pill" style="background: rgba(234,88,12,0.1); color: #EA580C; font-size: 10px; font-weight: 600;">AI</span>
                         </div>
-                        <p class="mb-0 text-muted" id="wsTab1AiHintText" style="font-size: 12px; line-height: 1.45;"></p>
+                        <p class="mb-2.5 text-muted" id="wsTab1AiHintText" style="font-size: 12px; line-height: 1.45;"></p>
+                        <button type="button" class="btn btn-sm w-100 rounded-pill fw-medium" id="wsTab1AiCtaBtn" onclick="switchWorkspaceTab(2)" style="background: #FFFFFF; border: 1px solid rgba(234,88,12,0.35); color: #EA580C; font-size: 12px;">
+                            <i class="bi bi-stars me-1"></i>AI Gợi ý CTV rảnh <i class="bi bi-chevron-right ms-1" style="font-size: 10px;"></i>
+                        </button>
                     </div>
                 </div>
             </div>
