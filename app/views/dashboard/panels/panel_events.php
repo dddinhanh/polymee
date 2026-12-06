@@ -50,11 +50,6 @@
                                         <option value="Kinh tế & Quản trị">Kinh tế &amp; Quản trị</option>
                                         <option value="Du lịch - Nhà hàng">Du lịch &amp; Nhà hàng</option>
                                     </select>
-                                    <?php if (!empty($perms['canCreateEvent'])): ?>
-                                    <button type="button" class="btn btn-primary btn-sm px-3 fw-semibold d-inline-flex align-items-center gap-1" onclick="toggleInlineCreateEvent()" style="background: #2563EB; border-color: #2563EB; border-radius: 8px; white-space: nowrap;">
-                                        <i class="bi bi-plus-lg"></i> Tạo sự kiện
-                                    </button>
-                                    <?php endif; ?>
                                 </div>
                             </div>
 
