@@ -30,12 +30,41 @@ class UserModel extends BaseModel
         $sql = "SELECT {$this->oneRowSelectPrefix()}u.*, r.name as role_name 
                 FROM users u 
                 LEFT JOIN roles r ON u.role_id = r.id 
-                WHERE u.email = :email{$this->oneRowSelectSuffix()}";
+                WHERE LOWER(u.email) = LOWER(:email){$this->oneRowSelectSuffix()}";
         $stmt = $this->db->prepare($sql);
-        $stmt->bindValue(':email', $email, PDO::PARAM_STR);
+        $stmt->bindValue(':email', trim($email), PDO::PARAM_STR);
         $stmt->execute();
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return $row ?: null;
+    }
+
+    public function findByGoogleSub(string $sub): ?array
+    {
+        $sql = "SELECT {$this->oneRowSelectPrefix()}u.*, r.name as role_name 
+                FROM users u 
+                LEFT JOIN roles r ON u.role_id = r.id 
+                WHERE u.google_sub = :google_sub{$this->oneRowSelectSuffix()}";
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindValue(':google_sub', trim($sub), PDO::PARAM_STR);
+        $stmt->execute();
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
+    public function linkGoogleSub(int $userId, string $sub, ?string $avatarUrl = null): bool
+    {
+        $sql = "UPDATE users
+                SET google_sub = :google_sub,
+                    auth_provider = CASE WHEN password_hash IS NOT NULL AND password_hash != '' THEN 'both' ELSE 'google' END,
+                    google_linked_at = CURRENT_TIMESTAMP,
+                    avatar_url = COALESCE(NULLIF(:avatar_url, ''), avatar_url)
+                WHERE id = :id";
+        $stmt = $this->db->prepare($sql);
+        return $stmt->execute([
+            ':google_sub' => trim($sub),
+            ':avatar_url' => trim((string)$avatarUrl),
+            ':id' => $userId,
+        ]);
     }
 
     public function findByStudentCode(string $code): ?array
@@ -66,7 +95,7 @@ class UserModel extends BaseModel
         $stmt->execute();
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        if ($user && password_verify($password, $user['password_hash'])) {
+        if ($user && (int)($user['is_active'] ?? 1) === 1 && password_verify($password, $user['password_hash'])) {
             unset($user['password_hash']);
             return $user;
         }

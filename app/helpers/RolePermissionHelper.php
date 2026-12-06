@@ -63,6 +63,7 @@ class RolePermissionHelper
                 'canSubmitSchoolSigning' => false,
                 'canApproveAccounting' => false,
                 'canManageRoles' => false,
+                'canManageRooms' => false,
                 'canDeleteAnyEvent' => false,
                 'canDeleteOwnEvent' => false,
                 'canManageCtvProfiles' => false,
@@ -138,8 +139,8 @@ class RolePermissionHelper
             // Đặt lịch ca / Tạo sự kiện: Giảng viên/BTC, Cán bộ Hành chính, Admin
             'canCreateShift' => in_array($role, ['LECTURER', 'STAFF', 'ADMIN'], true),
             'canCreateEvent' => in_array($role, ['LECTURER', 'STAFF', 'ADMIN'], true),
-            // Đăng ký ca trực: Chỉ sinh viên CTV và Media (và Admin demo)
-            'canRegisterShift' => in_array($role, ['CTV', 'MEDIA', 'ADMIN'], true),
+            // Đăng ký ca trực: Chỉ sinh viên CTV và Media
+            'canRegisterShift' => in_array($role, ['CTV', 'MEDIA'], true),
             // Nộp ảnh check-in hiện trường & link Drive: CTV, Media
             'canSubmitProof' => in_array($role, ['CTV', 'MEDIA'], true),
             // Giảng viên nghiệm thu ca trực (Work Confirmation): Giảng viên/BTC, Hành chính, Admin
@@ -159,8 +160,9 @@ class RolePermissionHelper
             'canDeleteOwnEvent' => in_array($role, ['LECTURER', 'STAFF', 'ADMIN'], true),
             // Thêm/Xóa Ghi chú lịch hẹn: Cán bộ Hành chính, Giảng viên, Admin (CTV KHÔNG có quyền)
             'canCreateNote' => in_array($role, ['LECTURER', 'STAFF', 'ADMIN'], true),
-            // Quản lý, thay đổi vai trò (cấp quyền): CHỈ Admin
+            // Quản lý, thay đổi vai trò (cấp quyền) & Quản lý loại phòng cơ sở: CHỈ Admin
             'canManageRoles' => ($role === 'ADMIN'),
+            'canManageRooms' => ($role === 'ADMIN'),
         ];
     }
 

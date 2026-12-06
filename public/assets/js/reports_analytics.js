@@ -408,7 +408,7 @@
                         <div class="fw-semibold text-dark" style="font-size: 13px;">${escapeHtml(s.name)}</div>
                         <div class="text-muted num-tabular" style="font-size: 11.5px;">${(s.start_time || '').substring(11, 16)}–${(s.end_time || '').substring(11, 16)} • ${Number(s.quota_assigned ?? 0)}/${Number(s.quota ?? s.target_qty ?? 0)} CTV</div>
                     </div>
-                    <span class="num-tabular fw-semibold text-dark" style="font-size: 12.5px;">${fmtMoney(s.remuneration_amount)}</span>
+                    <span class="num-tabular fw-semibold text-dark" style="font-size: 12.5px;">${/cuộc thi|giải|challenge|hackathon|vô địch|chung kết|thi đấu/i.test(row.title) ? 'Báo cáo điểm' : fmtMoney(s.remuneration_amount)}</span>
                 </div>
             `).join('');
 

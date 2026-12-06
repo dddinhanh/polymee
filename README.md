@@ -724,26 +724,31 @@ polymee/
 │   │   ├── ShiftModel.php          # Quản lý ca trực, khóa giao dịch PDO
 │   │   └── DriveSubmissionModel.php # Nghiệm thu link Google Drive
 │   ├── services/               # Tầng Dịch Vụ Nghiệp Vụ
-│   │   └── CollisionService.php    # Thuật toán Interval Collision
+│   │   ├── CollisionService.php    # Thuật toán Interval Collision (theo buổi & ca)
+│   │   └── GoogleAuthService.php   # Xác minh Google ID Token (RS256 JWKS / Google\Client)
 │   ├── helpers/                # Tiện Ích Trợ Giúp
 │   │   ├── RolePermissionHelper.php # Chuẩn hóa 5 Roles & Phân quyền ma trận
-│   │   └── SessionHelper.php       # Quản lý phiên, CSRF Token
-│   └── views/                  # Tầng Giao Diện (Bento Grid & Apple Design)
-│       ├── dashboard/index.php     # Single Page Central Hub hoàn chỉnh
+│   │   └── SessionHelper.php       # Quản lý phiên, CSRF Token, Session Fixation guard
+│   └── views/                  # Tầng Giao Diện (Apple-style Light Mode & Unslop/Taste)
+│       ├── dashboard/
+│       │   ├── index.php           # Single Page Central Hub
+│       │   ├── panels/             # Các panel SPA (Event Workspace 4 tab, Calendar, My Shifts...)
+│       │   └── partials/           # Topbar, Sidebar + BeeSidebarAnimation, Modals
 │       ├── auth/
-│       │   ├── login.php           # Đăng nhập chuẩn giao diện
+│       │   ├── login.php           # Đăng nhập 2 cột + Google Sign-In + Hand Motion + 3D Hover
 │       │   └── register.php        # Đăng ký tài khoản sinh viên FPoly
 │       ├── layouts/                # Header & Footer dùng chung
 │       └── admin/qr_projector.php  # Thông báo chuyển đổi quy trình nghiệm thu minh chứng
 ├── config/                     # Cấu hình tập trung
-│   ├── config.php                  # Hằng số hệ thống, Secret Key, Timezone VN
+│   ├── config.php                  # Hằng số hệ thống, Google OAuth env loader, Timezone VN
 │   └── database.php                # Kết nối SQLite & MySQL linh hoạt
 ├── core/                       # Nhân ứng dụng MVC
 │   ├── App.php                     # Bộ định tuyến Router Clean URL
 │   ├── Controller.php              # Lớp Controller cơ sở
 │   └── Database.php                # Kết nối PDO Singleton an toàn
 ├── database/                   # Cơ sở dữ liệu
-│   ├── schema_mysql.sql            # DDL 9 bảng quan hệ MySQL & Seed Data nộp LMS
+│   ├── seed_data.php               # DDL SQLite & MySQL (bao gồm event_sessions, google_sub)
+│   ├── schema_mysql.sql            # DDL quan hệ MySQL & Seed Data
 │   ├── schema_sqlserver.sql        # DDL T-SQL bổ trợ
 │   └── polymee.sqlite              # CSDL SQLite chạy trực tiếp tức thì
 ├── public/                     # Thư mục Web Root công khai
@@ -751,9 +756,16 @@ polymee/
 │   ├── .htaccess                   # Rewrite URL Clean
 │   └── assets/
 │       ├── css/style.css           # Machined Button Tokens & Glass Materials
-│       └── js/app.js               # Ajax, SPA navigation, date formatting
+│       ├── css/studio_theme.css    # PolyMee Studio, Event Workspace & BeeSidebarAnimation
+│       └── js/dashboard.js         # Ajax, SPA navigation, AI Planner, Multi-Session Workspace
 ├── tests/
-│   └── test_flow.php               # Kịch bản kiểm thử tự động 29 ca test toàn diện (100% PASS)
+│   ├── test_flow.php               # 36 ca kiểm thử luồng nghiệp vụ & bảo mật (36/36 PASS)
+│   ├── test_multi_session.php      # 15 ca kiểm thử sự kiện nhiều buổi (15/15 PASS)
+│   ├── test_google_auth.php        # 11 ca kiểm thử Google Sign-In & RS256 JWKS (11/11 PASS)
+│   ├── test_header_audit.php       # 37 ca kiểm thử Topbar & phân quyền 5 role (37/37 PASS)
+│   ├── test_mockup_panels.php      # Kiểm thử render 9 panel giao diện chính (PASS)
+│   └── test_viewport_compact.php   # Kiểm thử Responsive & Fit-to-Viewport (PASS)
+├── .gitignore                  # Chặn commit .env, google_oauth.local.php, vendor/
 ├── docker-compose.yml          # Cấu hình Docker Web + MySQL
 ├── Dockerfile                  # Môi trường chạy PHP 8.2 Apache
 └── README.md                   # Báo cáo và hướng dẫn bảo vệ đề tài
@@ -764,10 +776,37 @@ polymee/
 ### 9.2. Tiêu Chuẩn Bảo Mật Đã Triển Khai Thực Tế
 
 1. **Phòng chống SQL Injection (100%):** Tuyệt đối không nối chuỗi câu lệnh SQL. Mọi truy vấn đều sử dụng `PDO::prepare()` và ràng buộc tham số qua `bindValue()`.
-2. **Phòng chống Cross-Site Scripting (XSS):** Toàn bộ dữ liệu hiển thị do người dùng nhập đều được xử lý qua hàm `htmlspecialchars(..., ENT_QUOTES, 'UTF-8')`.
-3. **Phòng chống CSRF:** Token ngẫu nhiên được kiểm tra ở mọi form gửi dữ liệu nhạy cảm.
-4. **Chống Gian Lận Nghiệm Thu (Zero Fraud):** Kiểm soát 2 lớp qua ảnh hiện trường tác nghiệp và link Google Drive RAW/Recap; tự động lập Hợp đồng điện tử `HDNT-2026-FPLY-xxx` có đóng dấu đối soát và chữ ký đại diện nhà trường.
-5. **Chống Bỏ Ca & Trùng Lịch:** Thuật toán toán học `Interval Collision Detection` chặn ngay ở tầng Controller.
+2. **Phòng chống Cross-Site Scripting (XSS):** Toàn bộ dữ liệu hiển thị do người dùng nhập đều được xử lý qua hàm `htmlspecialchars(..., ENT_QUOTES, 'UTF-8')` và `escapeHtmlSafe()` phía JS.
+3. **Phòng chống CSRF & Session Fixation:** Token ngẫu nhiên được kiểm tra ở mọi form/API nhạy cảm; `session_regenerate_id(true)` được gọi khi đăng nhập và đăng xuất; bật `cookie_httponly`, `cookie_samesite = Lax`, tự bật `cookie_secure` trên HTTPS.
+4. **Google Identity Services (ID Token Verification):** Xác minh chữ ký RS256 qua Google JWKS (hoặc `Google\Client`), kiểm tra `iss`, `aud`, `exp`, `iat`, `sub`, `email_verified`; liên kết tài khoản có sẵn qua xác minh mật khẩu 1 lần; không tự cấp quyền Admin/Organizer từ email Google.
+5. **Chống Gian Lận Nghiệm Thu (Zero Fraud):** Kiểm soát theo loại công việc (Media: link Google Drive > 50 ảnh có logo; Hậu cần: ảnh minh chứng hiện trường); tự động lập Hợp đồng điện tử `HDNT-2026-FPLY-xxx` và khóa chống chi trả trùng lặp.
+6. **Chống Bỏ Ca & Trùng Lịch:** Thuật toán `Interval Collision Detection` kiểm tra trùng phòng theo từng `event_sessions` và trùng ca của CTV ở tầng Service/Controller.
+
+---
+
+### 9.3. Cập Nhật Kiến Trúc & Tính Năng Mới Nhất
+
+1. **Quản lý Sự kiện Nhiều Buổi (`1 Event → N Sessions → M Shifts → K Assignments`):**
+   - Bổ sung bảng `event_sessions` và khóa `shifts.session_id`, hỗ trợ sự kiện 1 buổi lẫn sự kiện nhiều buổi không liên tiếp (Workshop, Thi duyệt, Tổng duyệt, Chung kết), hiển thị từng buổi đúng ngày trên **Lịch hoạt động** và tổng hợp `distinct_ctv_count` không đếm trùng.
+2. **Event Workspace 4 Tab (Unslop & Taste Design):**
+   - Giao diện tối giản chuẩn Light Mode (`#F3F2EE` / `#FFFFFF` / `#111111` / `#EA580C`), tách rõ quyền xem/đăng ký ca của **CTV** (ẩn form chỉnh sửa/xóa, chỉ xem minh chứng & hợp đồng của chính mình) với quyền quản trị của **Giảng viên/Admin/Hành chính**.
+3. **AI-Native Multi-Session Planner:**
+   - Tự động phân rã prompt nhiều buổi, đối chiếu phòng trống và CTV không trùng lịch từ dữ liệu thực tế; chỉ ghi vào CSDL khi Ban Tổ Chức bấm xác nhận.
+4. **Google Sign-In & Trang Đăng Nhập 3D Hover:**
+   - Nút **Tiếp tục với Google** chuẩn Google Branding dưới nút đăng nhập thường; cấu hình `GOOGLE_CLIENT_ID` qua biến môi trường hoặc `config/google_oauth.local.php` (không lưu secret lên Git).
+   - Cột trái trang đăng nhập giữ nền `#f0f0ee` cùng video hand motion và tiêu đề hover 3D nhẹ.
+5. **Animated Bee Sidebar (`BeeSidebarAnimation`):**
+   - Micro-animation chú ong vector 2D bay hình số 8 mượt mà bằng CSS `transform` ở khoảng trống Sidebar, tự ẩn khi thu gọn/viewport thấp/mobile và tôn trọng `prefers-reduced-motion`.
+
+#### Lệnh chạy toàn bộ kiểm thử tự động:
+```bash
+php tests/test_multi_session.php
+php tests/test_google_auth.php
+php tests/test_flow.php
+php tests/test_header_audit.php
+php tests/test_mockup_panels.php
+php tests/test_viewport_compact.php
+```
 
 ---
 

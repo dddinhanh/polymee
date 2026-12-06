@@ -19,9 +19,16 @@ class EventModel extends BaseModel
     {
         $sql = "SELECT e.*, l.name as location_name, l.address as location_address, l.capacity,
                        u.full_name as organizer_name,
+                       (SELECT COUNT(*) FROM event_sessions es WHERE es.event_id = e.id AND es.status != 'Cancelled') as total_sessions,
+                       (SELECT COUNT(*) FROM event_sessions es WHERE es.event_id = e.id AND es.status != 'Cancelled' AND es.end_time < datetime('now', 'localtime')) as completed_sessions,
                        (SELECT COUNT(*) FROM shifts s WHERE s.event_id = e.id) as total_shifts,
                        (SELECT COALESCE(SUM(s.target_qty), 0) FROM shifts s WHERE s.event_id = e.id) as total_ctv_target,
-                       (SELECT COALESCE(SUM(s.approved_qty), 0) FROM shifts s WHERE s.event_id = e.id) as total_ctv_approved
+                       (SELECT COALESCE(SUM(s.approved_qty), 0) FROM shifts s WHERE s.event_id = e.id) as total_ctv_approved,
+                       (SELECT COUNT(DISTINCT sa.user_id) FROM shift_assignments sa INNER JOIN shifts s ON sa.shift_id = s.id WHERE s.event_id = e.id AND sa.status = 'Approved') as distinct_ctv_count,
+                       (SELECT COUNT(*) FROM shift_assignments sa INNER JOIN shifts s ON sa.shift_id = s.id WHERE s.event_id = e.id AND sa.lecturer_verified = 1) as verified_assignments,
+                       (SELECT COUNT(*) FROM shift_assignments sa INNER JOIN shifts s ON sa.shift_id = s.id WHERE s.event_id = e.id AND sa.status = 'Approved') as total_assignments,
+                       (SELECT COALESCE(SUM(s.target_qty * COALESCE(s.remuneration_amount, 150000)), 0) FROM shifts s WHERE s.event_id = e.id) as estimated_budget,
+                       (SELECT COALESCE(SUM(COALESCE(s.remuneration_amount, 150000)), 0) FROM shift_assignments sa INNER JOIN shifts s ON sa.shift_id = s.id WHERE s.event_id = e.id AND sa.accounting_status = 'Paid') as paid_budget
                 FROM events e
                 LEFT JOIN locations l ON e.location_id = l.id
                 LEFT JOIN users u ON e.created_by = u.id
@@ -112,9 +119,42 @@ class EventModel extends BaseModel
         return $result;
     }
 
+    public function getAllSessionsWithDetails(?int $eventId = null): array
+    {
+        $sql = "SELECT es.*,
+                       l.name as location_name,
+                       l.address as location_address,
+                       l.capacity as location_capacity,
+                       e.title as event_title,
+                       e.department as event_department,
+                       e.created_by as event_created_by,
+                       (SELECT COUNT(*) FROM shifts s WHERE s.session_id = es.id) as shift_count,
+                       (SELECT COALESCE(SUM(s.target_qty), 0) FROM shifts s WHERE s.session_id = es.id) as target_qty,
+                       (SELECT COALESCE(SUM(s.approved_qty), 0) FROM shifts s WHERE s.session_id = es.id) as approved_qty,
+                       (SELECT COUNT(DISTINCT sa.user_id) FROM shift_assignments sa INNER JOIN shifts s ON sa.shift_id = s.id WHERE s.session_id = es.id AND sa.status = 'Approved') as distinct_ctv_count,
+                       (SELECT COUNT(*) FROM shift_assignments sa INNER JOIN shifts s ON sa.shift_id = s.id WHERE s.session_id = es.id AND sa.lecturer_verified = 1) as verified_count
+                FROM event_sessions es
+                INNER JOIN events e ON es.event_id = e.id
+                LEFT JOIN locations l ON es.location_id = l.id
+                WHERE 1=1";
+        $params = [];
+        if ($eventId !== null && $eventId > 0) {
+            $sql .= " AND es.event_id = :eid";
+            $params[':eid'] = $eventId;
+        }
+        $sql .= " ORDER BY es.start_time ASC, es.sort_order ASC, es.id ASC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
     public function getAllLocations(): array
     {
-        $sql = "SELECT * FROM locations ORDER BY name ASC";
+        $sql = "SELECT l.*,
+                       (SELECT COUNT(*) FROM events e WHERE e.location_id = l.id) as event_count
+                FROM locations l
+                ORDER BY l.name ASC";
         return $this->db->query($sql)->fetchAll(PDO::FETCH_ASSOC);
     }
 

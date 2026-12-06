@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/BaseController.php';
+require_once dirname(__DIR__) . '/services/GoogleAuthService.php';
 
 class AuthController extends BaseController
 {
@@ -68,9 +69,176 @@ class AuthController extends BaseController
         }
 
         // Render màn hình đăng nhập
+        $pendingLink = $_SESSION['pending_google_link'] ?? null;
+        if (is_array($pendingLink) && (int)($pendingLink['expires_at'] ?? 0) < time()) {
+            unset($_SESSION['pending_google_link']);
+            $pendingLink = null;
+        }
         $this->renderAuthView('auth/login', [
             'pageTitle' => 'Đăng Nhập PolyMee - FPT Polytechnic',
-            'oldAccount' => ''
+            'oldAccount' => '',
+            'googleClientId' => defined('GOOGLE_CLIENT_ID') ? GOOGLE_CLIENT_ID : '',
+            'pendingGoogleLink' => $pendingLink
+        ]);
+    }
+
+    /**
+     * Endpoint xác thực Google Sign-In (POST /auth/googleCallback)
+     * Nhận Google ID Token từ Google Identity Services, xác minh chữ ký & claims
+     */
+    public function googleCallback(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->jsonResponse(['success' => false, 'message' => 'Phương thức không hợp lệ.'], 405);
+            return;
+        }
+
+        $rawBody = file_get_contents('php://input');
+        $jsonBody = json_decode($rawBody ?: '', true);
+        $csrfToken = $_POST['csrf_token'] ?? ($jsonBody['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
+        if (!SessionHelper::verifyCsrfToken((string)$csrfToken)) {
+            $this->jsonResponse(['success' => false, 'message' => 'Phiên làm việc hết hạn hoặc CSRF Token không hợp lệ.'], 403);
+            return;
+        }
+
+        $credential = trim((string)($_POST['credential'] ?? ($jsonBody['credential'] ?? '')));
+        try {
+            $googleService = new GoogleAuthService();
+            $claims = $googleService->verifyIdToken($credential);
+            $result = $this->processVerifiedGoogleLogin($claims);
+            $status = (int)($result['status'] ?? ($result['success'] ? 200 : 403));
+            unset($result['status']);
+            $this->jsonResponse($result, $status);
+        } catch (InvalidArgumentException $e) {
+            $this->jsonResponse(['success' => false, 'message' => $e->getMessage()], 401);
+        } catch (Throwable $e) {
+            $this->jsonResponse(['success' => false, 'message' => 'Không thể xác minh Google Sign-In: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Xử lý nghiệp vụ đăng nhập / liên kết an toàn sau khi Google ID Token đã được xác minh
+     * Tách riêng để dễ kiểm thử đơn vị và tái sử dụng nhất quán
+     */
+    public function processVerifiedGoogleLogin(array $claims): array
+    {
+        $sub = trim((string)($claims['sub'] ?? ''));
+        $email = strtolower(trim((string)($claims['email'] ?? '')));
+        $picture = trim((string)($claims['picture'] ?? ''));
+
+        if ($sub === '' || $email === '' || empty($claims['email_verified'])) {
+            return ['success' => false, 'status' => 401, 'message' => 'Dữ liệu định danh Google không hợp lệ.'];
+        }
+
+        // 1. Ưu tiên tra cứu theo Google sub ổn định
+        $userBySub = $this->userModel->findByGoogleSub($sub);
+        if ($userBySub) {
+            if ((int)($userBySub['is_active'] ?? 1) !== 1) {
+                return ['success' => false, 'status' => 403, 'message' => 'Tài khoản PolyMee của bạn đã bị vô hiệu hóa.'];
+            }
+            SessionHelper::setCurrentUser($userBySub);
+            SessionHelper::setFlash('success', 'Đăng nhập Google thành công! Chào mừng ' . $userBySub['full_name']);
+            return [
+                'success' => true,
+                'status' => 200,
+                'redirect' => '/dashboard',
+                'message' => 'Đăng nhập Google thành công!',
+                'role' => $userBySub['role_name'] ?? ''
+            ];
+        }
+
+        // 2. Nếu chưa liên kết sub, kiểm tra user hiện có theo email -> yêu cầu xác minh mật khẩu PolyMee 1 lần
+        $userByEmail = $this->userModel->findByEmail($email);
+        if ($userByEmail) {
+            if ((int)($userByEmail['is_active'] ?? 1) !== 1) {
+                return ['success' => false, 'status' => 403, 'message' => 'Tài khoản PolyMee của bạn đã bị vô hiệu hóa.'];
+            }
+            $existingSub = trim((string)($userByEmail['google_sub'] ?? ''));
+            if ($existingSub !== '' && !hash_equals($existingSub, $sub)) {
+                return ['success' => false, 'status' => 403, 'message' => 'Tài khoản PolyMee này đã liên kết với một tài khoản Google khác.'];
+            }
+
+            $_SESSION['pending_google_link'] = [
+                'user_id' => (int)$userByEmail['id'],
+                'sub' => $sub,
+                'email' => $email,
+                'name' => (string)($claims['name'] ?? $userByEmail['full_name']),
+                'picture' => $picture,
+                'expires_at' => time() + 300,
+            ];
+
+            return [
+                'success' => false,
+                'status' => 200,
+                'requires_link' => true,
+                'email' => $email,
+                'full_name' => $userByEmail['full_name'],
+                'message' => 'Tìm thấy tài khoản PolyMee khớp email. Vui lòng nhập mật khẩu hiện tại để liên kết tài khoản Google an toàn.'
+            ];
+        }
+
+        // 3. Không tự tạo tài khoản Organizer/Admin/Staff hoặc cấp quyền đặc quyền qua email Google
+        return [
+            'success' => false,
+            'status' => 403,
+            'message' => 'Tài khoản Google (' . $email . ') chưa được cấp quyền truy cập PolyMee. Vui lòng đăng ký tài khoản CTV hoặc liên hệ Quản trị viên.'
+        ];
+    }
+
+    /**
+     * Hoàn tất liên kết tài khoản Google với user PolyMee hiện có sau khi xác minh mật khẩu (POST /auth/linkGoogle)
+     */
+    public function linkGoogle(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->jsonResponse(['success' => false, 'message' => 'Phương thức không hợp lệ.'], 405);
+            return;
+        }
+
+        $rawBody = file_get_contents('php://input');
+        $jsonBody = json_decode($rawBody ?: '', true);
+        $csrfToken = $_POST['csrf_token'] ?? ($jsonBody['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
+        if (!SessionHelper::verifyCsrfToken((string)$csrfToken)) {
+            $this->jsonResponse(['success' => false, 'message' => 'CSRF Token không hợp lệ.'], 403);
+            return;
+        }
+
+        $pending = $_SESSION['pending_google_link'] ?? null;
+        if (!is_array($pending) || (int)($pending['expires_at'] ?? 0) < time()) {
+            unset($_SESSION['pending_google_link']);
+            $this->jsonResponse(['success' => false, 'message' => 'Phiên liên kết Google đã hết hạn. Vui lòng bấm Tiếp tục với Google lại.'], 400);
+            return;
+        }
+
+        $password = (string)($_POST['password'] ?? ($jsonBody['password'] ?? ''));
+        if ($password === '') {
+            $this->jsonResponse(['success' => false, 'message' => 'Vui lòng nhập mật khẩu PolyMee để xác nhận liên kết.'], 422);
+            return;
+        }
+
+        $user = $this->userModel->findById((int)$pending['user_id']);
+        if (!$user || (int)($user['is_active'] ?? 1) !== 1) {
+            unset($_SESSION['pending_google_link']);
+            $this->jsonResponse(['success' => false, 'message' => 'Tài khoản không tồn tại hoặc đã bị vô hiệu hóa.'], 403);
+            return;
+        }
+
+        if (!password_verify($password, (string)($user['password_hash'] ?? ''))) {
+            $this->jsonResponse(['success' => false, 'message' => 'Mật khẩu PolyMee không chính xác.'], 401);
+            return;
+        }
+
+        $this->userModel->linkGoogleSub((int)$user['id'], (string)$pending['sub'], (string)($pending['picture'] ?? ''));
+        unset($_SESSION['pending_google_link']);
+
+        $freshUser = $this->userModel->findById((int)$user['id']);
+        SessionHelper::setCurrentUser($freshUser);
+        SessionHelper::setFlash('success', 'Đã liên kết Google và đăng nhập thành công! Chào mừng ' . $freshUser['full_name']);
+
+        $this->jsonResponse([
+            'success' => true,
+            'redirect' => '/dashboard',
+            'message' => 'Đã liên kết tài khoản Google thành công!'
         ]);
     }
 

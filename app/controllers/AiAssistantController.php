@@ -826,7 +826,7 @@ class AiAssistantController extends BaseController
         $defaultHtml .= '<p class="text-secondary mb-3" style="font-size: 13px; line-height: 1.5;">Trợ lý AI PolyMee sẵn sàng phục vụ theo đúng phân quyền của bạn. Bạn có thể chọn nhanh nghiệp vụ bên dưới:</p>';
         $defaultHtml .= '<div class="d-flex flex-column gap-3 mt-2">';
 
-        if (in_array($role, ['HEAD_ADMIN', 'ADMIN'], true)) {
+        if (in_array($role, ['STAFF', 'ADMIN'], true)) {
             $defaultHtml .= '
             <div class="ai-option-card" onclick="quickAskAi(\'Phòng nào đang trống?\')">
                 <div class="ai-option-icon" style="background: #ECFDF5; color: #059669;">
@@ -1226,6 +1226,90 @@ class AiAssistantController extends BaseController
     }
 
     /**
+     * POST /aiAssistant/extractDocumentAndDraft
+     * Nhận file (.docx, .txt, .md, .pdf) hoặc văn bản Biên bản họp / Kế hoạch bộ môn để bóc tách thành Sự kiện & Ca trực
+     */
+    public function extractDocumentAndDraft(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Yêu cầu phương thức POST'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canCreateEvent'])) {
+            $this->json(['success' => false, 'message' => 'Chỉ Giảng viên, Hành chính hoặc Admin mới có quyền sử dụng công cụ này.'], 403);
+            return;
+        }
+
+        $pastedText = trim((string)($_POST['document_text'] ?? ''));
+        $extractedText = '';
+        $sourceName = 'Văn bản dán trực tiếp';
+
+        if (!empty($_FILES['document_file']['tmp_name']) && (int)($_FILES['document_file']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+            $tmpPath = $_FILES['document_file']['tmp_name'];
+            $origName = (string)($_FILES['document_file']['name'] ?? 'document');
+            $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+            $sourceName = $origName;
+
+            if (in_array($ext, ['txt', 'md', 'csv'], true)) {
+                $extractedText = trim((string)file_get_contents($tmpPath));
+            } elseif ($ext === 'docx') {
+                if (class_exists('ZipArchive')) {
+                    $zip = new ZipArchive();
+                    if ($zip->open($tmpPath) === true) {
+                        $xml = $zip->getFromName('word/document.xml');
+                        $zip->close();
+                        if ($xml !== false) {
+                            $xml = str_replace(['</w:p>', '</w:tr>', '<w:br/>'], ["\n", "\n", "\n"], $xml);
+                            $extractedText = trim(html_entity_decode(strip_tags($xml), ENT_QUOTES | ENT_XML1, 'UTF-8'));
+                            $extractedText = preg_replace("/\n{3,}/", "\n\n", $extractedText);
+                        }
+                    }
+                }
+                if ($extractedText === '') {
+                    $this->json(['success' => false, 'message' => 'Không đọc được nội dung file .docx. Bạn hãy copy-paste nội dung vào ô văn bản bên dưới nhé.'], 422);
+                    return;
+                }
+            } elseif ($ext === 'pdf') {
+                $rawPdf = (string)file_get_contents($tmpPath);
+                if (preg_match_all('/\(([^\)]{3,200})\)/', $rawPdf, $mPdf)) {
+                    $candidate = trim(implode(' ', $mPdf[1]));
+                    if (mb_strlen($candidate, 'UTF-8') >= 20) {
+                        $extractedText = $candidate;
+                    }
+                }
+                if ($extractedText === '') {
+                    $this->json(['success' => false, 'message' => 'File PDF này ở dạng ảnh scan hoặc nén phông chữ. Vui lòng copy nội dung biên bản dán vào ô văn bản bên dưới.'], 422);
+                    return;
+                }
+            } else {
+                $this->json(['success' => false, 'message' => 'Định dạng chưa hỗ trợ. Vui lòng dùng .docx, .txt, .md hoặc dán nội dung trực tiếp.'], 422);
+                return;
+            }
+        }
+
+        $combinedText = trim($extractedText . "\n" . $pastedText);
+        if ($combinedText === '') {
+            $this->json(['success' => false, 'message' => 'Vui lòng tải lên file kế hoạch / biên bản họp hoặc dán nội dung vào ô văn bản.'], 422);
+            return;
+        }
+
+        $draft = $this->buildStructuredEventDraft($combinedText, $this->currentUser);
+        $this->json([
+            'success' => true,
+            'message' => 'Đã bóc tách tài liệu thành bản nháp Sự kiện & Ca trực. Vui lòng rà soát trước khi lưu.',
+            'source_name' => $sourceName,
+            'extracted_chars' => mb_strlen($combinedText, 'UTF-8'),
+            'extracted_preview' => mb_substr($combinedText, 0, 300, 'UTF-8'),
+            'draft' => $draft
+        ]);
+    }
+
+    /**
      * PHA 2 (AI-NATIVE): Dựng bản nháp Sự kiện + Ca trực + CTV đề xuất từ mô tả tự nhiên (Human-in-the-loop)
      * POST /aiAssistant/draftEventFromPrompt
      */
@@ -1370,15 +1454,55 @@ class AiAssistantController extends BaseController
         }
         $roomConflict = empty($selectedLocation['is_free']) ? ['title' => $selectedLocation['conflict_title'] ?? 'Sự kiện khác'] : null;
 
-        // 4. Suy luận tiêu đề gọn sạch
-        $title = trim(preg_replace('/^(tạo|tổ chức|lên lịch|đặt giúp|đặt lịch)\s+/iu', '', $prompt));
-        $title = preg_split('/\s+(?:vào|ngày|tại|ở|cần)\s+/iu', $title)[0] ?? $title;
+        // 4. Suy luận tiêu đề gọn sạch (ưu tiên nhãn trong Biên bản họp / Tờ trình)
+        $title = '';
+        if (preg_match('/(?:tên sự kiện|chủ đề|tên chương trình|chương trình)\s*[:\-]\s*([^\r\n]+)/iu', $prompt, $mTitleLabel)) {
+            $title = trim($mTitleLabel[1]);
+        } else {
+            $lines = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $prompt)), fn($l) => $l !== ''));
+            foreach ($lines as $ln) {
+                $lnLower = mb_strtolower($ln, 'UTF-8');
+                if (preg_match('/^(biên bản|cộng hòa|độc lập|kính gửi|thời gian|địa điểm|thành phần|nội dung)/iu', $lnLower)) {
+                    continue;
+                }
+                $title = $ln;
+                break;
+            }
+            if ($title === '') {
+                $title = trim(preg_replace('/^(tạo|tổ chức|lên lịch|đặt giúp|đặt lịch)\s+/iu', '', $prompt));
+                $title = preg_split('/\s+(?:vào|ngày|tại|ở|cần)\s+/iu', $title)[0] ?? $title;
+            }
+        }
         $title = mb_strtoupper(mb_substr($title, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($title, 1, null, 'UTF-8');
         if (mb_strlen($title, 'UTF-8') < 6) {
             $title = 'Sự kiện FPoly: ' . $prompt;
         }
 
-        // 5. Phân rã ca trực theo số lượng Media / Hậu cần trong prompt
+        // 5. Phân rã nhiều buổi (Multi-Session) hoặc 1 buổi đơn
+        $requestedMonth = 0;
+        if (preg_match('/tháng\s*(\d{1,2})/iu', $prompt, $mMo)) {
+            $requestedMonth = max(1, min(12, (int)$mMo[1]));
+        }
+
+        $wsCount = 0;
+        if (preg_match('/(\d+)\s*(?:buổi\s*)?workshop/iu', $prompt, $mWs)) $wsCount = min(6, (int)$mWs[1]);
+        elseif (str_contains($lower, 'workshop')) $wsCount = 1;
+
+        $reviewCount = 0;
+        if (preg_match('/(\d+)\s*(?:buổi\s*)?(?:thi duyệt|sơ khảo|vòng loại)/iu', $prompt, $mRev)) $reviewCount = min(3, (int)$mRev[1]);
+        elseif (str_contains($lower, 'thi duyệt') || str_contains($lower, 'sơ khảo')) $reviewCount = 1;
+
+        $rehearsalCount = 0;
+        if (preg_match('/(\d+)\s*(?:buổi\s*)?tổng duyệt/iu', $prompt, $mReh)) $rehearsalCount = min(2, (int)$mReh[1]);
+        elseif (str_contains($lower, 'tổng duyệt')) $rehearsalCount = 1;
+
+        $finalCount = 0;
+        if (preg_match('/(\d+)\s*(?:buổi\s*)?(?:chung kết|trao giải|bế mạc)/iu', $prompt, $mFin)) $finalCount = min(2, (int)$mFin[1]);
+        elseif (str_contains($lower, 'chung kết') || str_contains($lower, 'trao giải')) $finalCount = 1;
+
+        $totalDetectedSessions = $wsCount + $reviewCount + $rehearsalCount + $finalCount;
+        $isMultiSession = ($totalDetectedSessions >= 2);
+
         $mediaQty = 2;
         if (preg_match('/(\d+)\s*(?:ctv\s*)?media/iu', $prompt, $mMed)) {
             $mediaQty = max(1, min(10, (int)$mMed[1]));
@@ -1388,104 +1512,213 @@ class AiAssistantController extends BaseController
             $opsQty = max(1, min(15, (int)$mOps[1]));
         }
 
-        $shifts = [
-            [
-                'name' => 'Ca 1: Hậu cần, Lễ tân & Setup',
-                'shift_type' => 'FACILITY',
-                'start_time' => $startTime,
-                'end_time' => $endTime,
-                'target_qty' => $opsQty,
-                'remuneration_amount' => 150000,
-                'points' => 15,
-                'skill_required' => 'Hậu cần, Lễ tân, Kỹ thuật',
-                'recommended_ctvs' => []
-            ],
-            [
-                'name' => 'Ca 2: Media Phóng sự Ảnh & Recap',
-                'shift_type' => 'MEDIA',
-                'start_time' => $startTime,
-                'end_time' => $endTime,
-                'target_qty' => $mediaQty,
-                'remuneration_amount' => 200000,
-                'points' => 20,
-                'skill_required' => 'Media, Chụp ảnh, Quay recap',
-                'recommended_ctvs' => []
-            ]
-        ];
+        $workshopOnlyMedia = (bool)preg_match('/workshop[^.;]*chỉ\s*(?:cần|tuyển)\s*media/iu', $prompt);
+        $rehearsalNoCtv = (bool)preg_match('/tổng duyệt[^.;]*(?:không\s*cần|miễn)\s*ctv/iu', $prompt);
 
-        // 6. Đề xuất CTV rảnh không trùng lịch & đủ hồ sơ CCCD/STK cho từng ca
+        $sessionBlueprints = [];
+        if ($isMultiSession) {
+            $baseYear = $requestedMonth > 0 ? ((int)date('n') > $requestedMonth ? (int)date('Y') + 1 : (int)date('Y')) : (int)substr($targetDate, 0, 4);
+            $baseMonth = $requestedMonth > 0 ? $requestedMonth : (int)substr($targetDate, 5, 2);
+            $cursorDay = $hasExplicitDate ? (int)substr($targetDate, 8, 2) : 10;
+
+            for ($w = 1; $w <= $wsCount; $w++) {
+                $sessionBlueprints[] = [
+                    'title' => "Workshop {$w}: Chuyên đề & Thực hành",
+                    'session_type' => 'workshop',
+                    'date' => sprintf('%04d-%02d-%02d', $baseYear, $baseMonth, min(28, $cursorDay)),
+                    'start_clock' => '08:00',
+                    'end_clock' => '11:00',
+                    'need_media' => true,
+                    'need_facility' => !$workshopOnlyMedia,
+                    'prefer_large' => false,
+                ];
+                $cursorDay += 4;
+            }
+            for ($r = 1; $r <= $reviewCount; $r++) {
+                $sessionBlueprints[] = [
+                    'title' => $reviewCount > 1 ? "Buổi thi duyệt {$r}" : 'Buổi thi duyệt / Sơ khảo',
+                    'session_type' => 'preliminary',
+                    'date' => sprintf('%04d-%02d-%02d', $baseYear, $baseMonth, min(28, $cursorDay)),
+                    'start_clock' => '13:30',
+                    'end_clock' => '17:00',
+                    'need_media' => true,
+                    'need_facility' => true,
+                    'prefer_large' => false,
+                ];
+                $cursorDay += 4;
+            }
+            for ($rh = 1; $rh <= $rehearsalCount; $rh++) {
+                $sessionBlueprints[] = [
+                    'title' => 'Tổng duyệt sân khấu & kỹ thuật',
+                    'session_type' => 'rehearsal',
+                    'date' => sprintf('%04d-%02d-%02d', $baseYear, $baseMonth, min(28, $cursorDay)),
+                    'start_clock' => '13:00',
+                    'end_clock' => '16:30',
+                    'need_media' => !$rehearsalNoCtv,
+                    'need_facility' => !$rehearsalNoCtv,
+                    'prefer_large' => true,
+                ];
+                $cursorDay += 3;
+            }
+            for ($f = 1; $f <= $finalCount; $f++) {
+                $sessionBlueprints[] = [
+                    'title' => 'Chung kết & Trao giải',
+                    'session_type' => 'finale',
+                    'date' => sprintf('%04d-%02d-%02d', $baseYear, $baseMonth, min(28, $cursorDay)),
+                    'start_clock' => '08:00',
+                    'end_clock' => '12:00',
+                    'need_media' => true,
+                    'need_facility' => true,
+                    'prefer_large' => true,
+                ];
+                $cursorDay += 3;
+            }
+        } else {
+            $sessionBlueprints[] = [
+                'title' => $title,
+                'session_type' => 'main',
+                'date' => $targetDate,
+                'start_clock' => $startClock,
+                'end_clock' => $endClock,
+                'need_media' => true,
+                'need_facility' => true,
+                'prefer_large' => $requestedCapacity >= 200,
+            ];
+        }
+
         $stmtCtvs = $db->query("SELECT u.*, r.name as role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.role_id IN (4, 6) AND u.is_active = 1 ORDER BY u.id ASC");
         $allCtvs = $stmtCtvs->fetchAll(PDO::FETCH_ASSOC) ?: [];
         $collision = new CollisionService();
 
-        $usedUserIds = [];
-        foreach ($shifts as &$sh) {
-            $picked = [];
-            foreach ($allCtvs as $ctv) {
-                $uid = (int)$ctv['id'];
-                if (in_array($uid, $usedUserIds, true)) {
-                    continue;
-                }
-                $gate = RolePermissionHelper::evaluateProfileCompleteness($ctv);
-                if (!empty($gate['gateBlocksShift'])) {
-                    continue;
-                }
-                $conflict = $collision->checkStudentShiftConflict($uid, $sh['start_time'], $sh['end_time']);
-                if (!empty($conflict['has_conflict'])) {
-                    continue;
-                }
+        $sessionsDraft = [];
+        $flatShifts = [];
 
-                $isMediaCtv = ((int)$ctv['role_id'] === 6) || str_contains(mb_strtolower((string)($ctv['skills'] ?? ''), 'UTF-8'), 'media');
-                if ($sh['shift_type'] === 'MEDIA' && !$isMediaCtv) {
-                    continue;
-                }
-                if ($sh['shift_type'] === 'FACILITY' && $isMediaCtv) {
-                    continue;
-                }
+        foreach ($sessionBlueprints as $sIdx => $bp) {
+            $sSt = "{$bp['date']} {$bp['start_clock']}:00";
+            $sEt = "{$bp['date']} {$bp['end_clock']}:00";
 
-                $picked[] = [
-                    'id' => $uid,
-                    'student_code' => $ctv['student_code'],
-                    'full_name' => $ctv['full_name'],
-                    'skills' => $ctv['skills'] ?? ''
-                ];
-                $usedUserIds[] = $uid;
-                if (count($picked) >= (int)$sh['target_qty']) {
+            // Chọn phòng phù hợp & trống lịch cho buổi này
+            $pickedLoc = $selectedLocation;
+            foreach ($locations as $loc) {
+                $cRes = $collision->checkLocationConflict((int)$loc['id'], $sSt, $sEt);
+                if (!empty($cRes['has_conflict'])) continue;
+                if ($bp['prefer_large'] && (int)$loc['capacity'] >= 300) {
+                    $pickedLoc = ['id' => (int)$loc['id'], 'name' => $loc['name'], 'capacity' => (int)$loc['capacity'], 'is_free' => true, 'conflict_title' => null];
+                    break;
+                }
+                if (!$bp['prefer_large'] && (int)$loc['capacity'] >= max(40, $requestedCapacity)) {
+                    $pickedLoc = ['id' => (int)$loc['id'], 'name' => $loc['name'], 'capacity' => (int)$loc['capacity'], 'is_free' => true, 'conflict_title' => null];
                     break;
                 }
             }
-            $sh['recommended_ctvs'] = $picked;
-            if (count($picked) < (int)$sh['target_qty']) {
-                $missingInfo[] = "{$sh['name']} cần {$sh['target_qty']} CTV, hiện tìm thấy " . count($picked) . " CTV rảnh đủ hồ sơ";
+
+            $sessShifts = [];
+            if ($bp['need_facility']) {
+                $sessShifts[] = [
+                    'name' => $isMultiSession ? "{$bp['title']} — Ca Hậu cần & Kỹ thuật" : 'Ca 1: Hậu cần, Lễ tân & Setup',
+                    'shift_type' => 'FACILITY',
+                    'start_time' => $sSt,
+                    'end_time' => $sEt,
+                    'target_qty' => $opsQty,
+                    'remuneration_amount' => 150000,
+                    'points' => 15,
+                    'skill_required' => 'Hậu cần, Lễ tân, Kỹ thuật',
+                    'recommended_ctvs' => []
+                ];
             }
+            if ($bp['need_media']) {
+                $sessShifts[] = [
+                    'name' => $isMultiSession ? "{$bp['title']} — Ca Media & Truyền thông" : 'Ca 2: Media Phóng sự Ảnh & Recap',
+                    'shift_type' => 'MEDIA',
+                    'start_time' => $sSt,
+                    'end_time' => $sEt,
+                    'target_qty' => $mediaQty,
+                    'remuneration_amount' => 200000,
+                    'points' => 20,
+                    'skill_required' => 'Media, Chụp ảnh, Quay recap',
+                    'recommended_ctvs' => []
+                ];
+            }
+
+            // Gợi ý CTV rảnh không trùng giờ trong chính buổi này
+            $usedInSession = [];
+            foreach ($sessShifts as &$sh) {
+                $picked = [];
+                foreach ($allCtvs as $ctv) {
+                    $uid = (int)$ctv['id'];
+                    if (in_array($uid, $usedInSession, true)) continue;
+                    $gate = RolePermissionHelper::evaluateProfileCompleteness($ctv);
+                    if (!empty($gate['gateBlocksShift'])) continue;
+                    $conflict = $collision->checkStudentShiftConflict($uid, $sh['start_time'], $sh['end_time']);
+                    if (!empty($conflict['has_conflict'])) continue;
+
+                    $isMediaCtv = ((int)$ctv['role_id'] === 6) || str_contains(mb_strtolower((string)($ctv['skills'] ?? ''), 'UTF-8'), 'media');
+                    if ($sh['shift_type'] === 'MEDIA' && !$isMediaCtv) continue;
+                    if ($sh['shift_type'] === 'FACILITY' && $isMediaCtv) continue;
+
+                    $picked[] = [
+                        'id' => $uid,
+                        'student_code' => $ctv['student_code'],
+                        'full_name' => $ctv['full_name'],
+                        'skills' => $ctv['skills'] ?? ''
+                    ];
+                    $usedInSession[] = $uid;
+                    if (count($picked) >= (int)$sh['target_qty']) break;
+                }
+                $sh['recommended_ctvs'] = $picked;
+                if (count($picked) < (int)$sh['target_qty']) {
+                    $missingInfo[] = "{$sh['name']} cần {$sh['target_qty']} CTV, hiện tìm thấy " . count($picked) . " CTV rảnh đủ hồ sơ";
+                }
+                $flatShifts[] = $sh;
+            }
+            unset($sh);
+
+            $sessionsDraft[] = [
+                'title' => $bp['title'],
+                'session_type' => $bp['session_type'],
+                'location_id' => (int)$pickedLoc['id'],
+                'location_name' => $pickedLoc['name'],
+                'location_capacity' => (int)($pickedLoc['capacity'] ?? 0),
+                'is_free' => $pickedLoc['is_free'] ?? true,
+                'is_suggested_date' => !$hasExplicitDate,
+                'start_time' => $sSt,
+                'end_time' => $sEt,
+                'requires_ctv' => count($sessShifts) > 0 ? 1 : 0,
+                'shifts' => $sessShifts
+            ];
         }
-        unset($sh);
+
+        $overallStart = $sessionsDraft[0]['start_time'] ?? $startTime;
+        $overallEnd = $sessionsDraft[count($sessionsDraft) - 1]['end_time'] ?? $endTime;
 
         return [
+            'is_multi_session' => $isMultiSession,
             'parsed_summary' => [
                 'requested_capacity' => $requestedCapacity,
                 'has_explicit_date' => $hasExplicitDate,
                 'has_explicit_time' => $hasExplicitTime,
                 'media_qty' => $mediaQty,
-                'ops_qty' => $opsQty
+                'ops_qty' => $opsQty,
+                'session_count' => count($sessionsDraft)
             ],
-            'missing_info' => $missingInfo,
+            'missing_info' => array_values(array_unique($missingInfo)),
             'available_locations' => $availableLocations,
             'event' => [
                 'title' => $title,
                 'description' => "Khởi tạo từ mô tả AI-Native: {$prompt}",
-                'location_id' => (int)$selectedLocation['id'],
-                'location_name' => $selectedLocation['name'],
-                'location_capacity' => (int)($selectedLocation['capacity'] ?? 0),
+                'location_id' => (int)($sessionsDraft[0]['location_id'] ?? $selectedLocation['id']),
+                'location_name' => $sessionsDraft[0]['location_name'] ?? $selectedLocation['name'],
+                'location_capacity' => (int)($sessionsDraft[0]['location_capacity'] ?? $selectedLocation['capacity'] ?? 0),
                 'department' => $user['department'] ?? 'Công nghệ Thông tin',
-                'start_time' => $startTime,
-                'end_time' => $endTime
+                'start_time' => $overallStart,
+                'end_time' => $overallEnd
             ],
             'location_conflict' => $roomConflict ? [
                 'has_conflict' => true,
                 'message' => "Cảnh báo: {$selectedLocation['name']} đang trùng lịch với [{$roomConflict['title']}]."
             ] : ['has_conflict' => false, 'message' => 'Phòng trống, sẵn sàng đặt lịch.'],
-            'shifts' => $shifts
+            'sessions' => $sessionsDraft,
+            'shifts' => $flatShifts
         ];
     }
 

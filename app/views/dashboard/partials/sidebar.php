@@ -43,6 +43,18 @@
                             <span>Sự Kiện</span>
                         </button>
                     </li>
+                    <li>
+                        <button class="u040-it" type="button" data-page="ai-planner" onclick="navigateToPage('ai-planner')" title="Lập kế hoạch sự kiện với AI Event Planner">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z"/></svg>
+                            <span>AI Event Planner</span>
+                        </button>
+                    </li>
+                    <li>
+                        <button class="u040-it" type="button" data-page="rooms-booking" onclick="navigateToPage('rooms-booking')" title="Quản lý loại phòng & cơ sở vật chất hiện tại">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01"/></svg>
+                            <span>Phòng &amp; Cơ Sở</span>
+                        </button>
+                    </li>
 
                     <li class="u040-section-label"><span>Nhân sự &amp; Hệ thống</span></li>
                     <li>
@@ -77,6 +89,12 @@
                         <button class="u040-it" type="button" data-page="events" onclick="navigateToPage('events')" title="Quản lý & CRUD Sự kiện (Event Workspace)">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>
                             <span>Sự Kiện</span>
+                        </button>
+                    </li>
+                    <li>
+                        <button class="u040-it" type="button" data-page="ai-planner" onclick="navigateToPage('ai-planner')" title="Lập kế hoạch sự kiện với AI Event Planner">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z"/></svg>
+                            <span>AI Event Planner</span>
                         </button>
                     </li>
 
@@ -168,20 +186,14 @@
                     <?php endif; ?>
                 </ul>
 
-                <!-- Profile Footer With Side Account Flyout (Never Covers Navigation) -->
+                <!-- Profile Footer With Nature Illustration & Side Account Flyout -->
                 <?php
                 $isLoggedIn = !empty($currentUser['id']) && (int)$currentUser['id'] > 0 && ($currentUser['role_name'] ?? '') !== 'Guest';
                 ?>
-                <div class="u040-user-menu-wrapper w-100 position-relative" style="margin-top: auto; z-index: 1080;">
+                <div class="u040-user-menu-wrapper snp-card-shell w-100 position-relative" style="margin-top: auto; z-index: 1080;">
+                    <?php include __DIR__ . '/sidebar_nature_profile_card.php'; ?>
+
                     <?php if ($isLoggedIn): ?>
-                    <button class="u040-me w-100 border-0 text-start d-flex align-items-center" type="button" id="sidebarUserMenuBtn" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" title="Tài khoản cá nhân & Đăng xuất">
-                        <i aria-hidden="true"><?= mb_substr($currentUser['full_name'] ?? 'U', 0, 1) ?></i>
-                        <span class="flex-grow-1 overflow-hidden text-truncate">
-                            <?= htmlspecialchars($currentUser['full_name'] ?? 'User') ?>
-                            <small><?= htmlspecialchars($currentUser['role_name'] ?? 'Sinh viên') ?> • <?= htmlspecialchars($currentUser['student_code'] ?? 'CTV') ?></small>
-                        </span>
-                        <svg class="u040-chevron flex-shrink-0 ms-auto me-1" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.45; transition: transform 0.2s;"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                    </button>
 
                     <div class="dropdown-menu sidebar-account-flyout p-0 border-0" id="sidebarUserFlyoutMenu" aria-labelledby="sidebarUserMenuBtn">
                         <!-- Current User Header Card -->
@@ -231,15 +243,6 @@
                         </div>
                     </div>
                     <?php else: ?>
-                    <button class="u040-me w-100 border-0 text-start d-flex align-items-center" type="button" id="sidebarUserMenuBtn" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" title="Đăng nhập / Đăng ký">
-                        <i aria-hidden="true" style="background:#E5E5EA; color:#48484A;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></i>
-                        <span class="flex-grow-1 overflow-hidden text-truncate">
-                            Khách Vãng Lai
-                            <small>Chưa đăng nhập • Nhấp để vào</small>
-                        </span>
-                        <svg class="u040-chevron flex-shrink-0 ms-auto me-1" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.45; transition: transform 0.2s;"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                    </button>
-
                     <div class="dropdown-menu sidebar-account-flyout p-0 border-0" id="sidebarUserFlyoutMenu" aria-labelledby="sidebarUserMenuBtn">
                         <!-- Guest Header Card -->
                         <div class="p-3 border-bottom" style="background: #FAFAFC; border-color: rgba(0,0,0,0.06) !important; border-top-left-radius: 20px; border-top-right-radius: 20px;">

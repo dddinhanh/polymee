@@ -6,7 +6,7 @@
 require_once APP_ROOT . '/app/helpers/RolePermissionHelper.php';
 $perms = $permissions ?? RolePermissionHelper::getPermissions($currentUser ?? null);
 $userRole = $perms['role'];
-$ctvRoster = array_values(array_filter($allUsers ?? [], fn($u) => in_array((int)($u['role_id'] ?? 0), [4, 6], true) || in_array($u['role_name'] ?? '', ['Student', 'Media'], true)));
+$ctvRoster = array_values(array_filter($allUsers ?? [], fn($u) => (int)($u['is_active'] ?? 1) === 1 && (in_array((int)($u['role_id'] ?? 0), [4, 6], true) || in_array($u['role_name'] ?? '', ['Student', 'Media'], true))));
 ?>
 <!-- Lucian UX/UI Prompt #040 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#040 -->
 <!DOCTYPE html>
@@ -65,6 +65,7 @@ $ctvRoster = array_values(array_filter($allUsers ?? [], fn($u) => in_array((int)
             <?php require __DIR__ . '/panels/panel_student_payroll_profile.php'; ?>
             <?php require __DIR__ . '/panels/panel_my_shifts.php'; ?>
             <?php require __DIR__ . '/panels/panel_events.php'; ?>
+            <?php require __DIR__ . '/panels/panel_ai_planner.php'; ?>
             <?php require __DIR__ . '/panels/panel_submissions.php'; ?>
             <?php require __DIR__ . '/panels/panel_proof_detail.php'; ?>
             <?php require __DIR__ . '/panels/panel_contract_dossier.php'; ?>
@@ -92,11 +93,12 @@ $ctvRoster = array_values(array_filter($allUsers ?? [], fn($u) => in_array((int)
 <script>
     window.POLYMEE_CSRF_TOKEN = <?= json_encode($csrfToken ?? '', JSON_UNESCAPED_UNICODE) ?>;
     window.POLYMEE_CAN_MANAGE_SHIFTS = <?= !empty($perms['canCreateShift']) ? 'true' : 'false' ?>;
-    const rawShifts = <?= json_encode($shifts, JSON_UNESCAPED_UNICODE) ?>;
-    const rawEvents = <?= json_encode($events, JSON_UNESCAPED_UNICODE) ?>;
+    let rawShifts = <?= json_encode($shifts, JSON_UNESCAPED_UNICODE) ?>;
+    let rawEvents = <?= json_encode($events, JSON_UNESCAPED_UNICODE) ?>;
+    let rawSessions = <?= json_encode($sessions ?? [], JSON_UNESCAPED_UNICODE) ?>;
     const rawAccountingList = <?= json_encode($accountingList, JSON_UNESCAPED_UNICODE) ?>;
     window.ctvRosterData = <?= json_encode(array_values($ctvRoster ?? []), JSON_UNESCAPED_UNICODE) ?>;
-    const rawCalendarNotes = <?= json_encode($calendarNotes ?? [], JSON_UNESCAPED_UNICODE) ?>;
+    let rawCalendarNotes = <?= json_encode($calendarNotes ?? [], JSON_UNESCAPED_UNICODE) ?>;
     const rawAllUsers = <?= json_encode($allUsers ?? [], JSON_UNESCAPED_UNICODE) ?>;
     const rawRoles = <?= json_encode($roles ?? [], JSON_UNESCAPED_UNICODE) ?>;
     const rawActivityLogs = <?= json_encode($activityLogs ?? [], JSON_UNESCAPED_UNICODE) ?>;

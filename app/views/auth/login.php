@@ -91,11 +91,11 @@
         overflow: hidden;
     }
 
-    /* Left Column: Nền trắng kem ấm áp với Ambient Motion */
+    /* Left Column: Nền màu be trơn (#f0f0ee) với video motion */
     .auth-hero-pane {
         flex: 1.1;
-        background: #FAF8F5 !important;
-        border-right: 1px solid rgba(0, 0, 0, 0.07);
+        background: #f0f0ee !important;
+        border-right: 1px solid rgba(17, 17, 17, 0.08);
         padding: 28px 40px;
         display: flex;
         flex-direction: column;
@@ -115,6 +115,27 @@
     .auth-hero-content {
         position: relative;
         z-index: 2;
+    }
+
+    .hero-title-3d {
+        display: inline-block;
+        cursor: default;
+        transform: perspective(700px) translate3d(0, 0, 0) rotateX(0deg);
+        transition: transform 320ms cubic-bezier(0.23, 1, 0.32, 1), text-shadow 320ms ease;
+    }
+
+    .hero-title-3d:hover {
+        transform: perspective(700px) translate3d(0, -3px, 18px) rotateX(4deg);
+        text-shadow: 0 12px 28px rgba(17, 17, 17, 0.16);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .hero-title-3d {
+            transition: none;
+        }
+        .hero-title-3d:hover {
+            transform: none;
+        }
     }
 
     /* =========================================================
@@ -663,16 +684,18 @@
 
         <!-- Left Column: Hero Identity Showcase -->
         <div class="auth-hero-pane" id="authHeroPane">
-            <!-- Background Ambient Motion Layer -->
-            <div class="ambient-stage" aria-hidden="true">
-                <div class="ambient-gradient-wash"></div>
-                <div class="ambient-parallax-layer" id="ambientParallaxLayer">
-                    <div class="ambient-ribbon ambient-ribbon-1"></div>
-                    <div class="ambient-ribbon ambient-ribbon-2"></div>
-                    <div class="ambient-shape ambient-shape-1"></div>
-                    <div class="ambient-shape ambient-shape-2"></div>
-                </div>
-            </div>
+            <!-- Hand Motion Background Video (Full pane like original) -->
+            <video
+                autoplay
+                muted
+                loop
+                playsinline
+                preload="auto"
+                aria-hidden="true"
+                style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; pointer-events: none;"
+            >
+                <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260508_215831_c6a8989c-d716-4d8d-8745-e972a2eec711.mp4" type="video/mp4">
+            </video>
 
             <div class="auth-hero-content">
                 <!-- School Brand & Identity -->
@@ -684,105 +707,15 @@
                         <div class="vr" style="height: 26px; opacity: 0.3; background-color: var(--ux-line-2);"></div>
                         <span class="fw-bold fs-4 tracking-tight" style="color: var(--ux-ink);">Poly<strong style="color: var(--ux-accent);">Mee</strong></span>
                     </div>
-                    <span class="badge rounded-pill" style="background: rgba(15, 23, 42, 0.05); color: var(--ux-ink-2); border: 1px solid rgba(15, 23, 42, 0.08); font-size: 11px; font-weight: 500; padding: 6px 12px;">
+                    <span class="badge rounded-pill" style="background: rgba(17, 17, 17, 0.05); color: var(--ux-ink-2); border: 1px solid rgba(17, 17, 17, 0.08); font-size: 11px; font-weight: 500; padding: 6px 12px;">
                         FPT Polytechnic • Đồng Nai
                     </span>
                 </div>
 
-                <!-- Hero Headline -->
-                <h1 class="display-6 fw-bold mb-3" style="letter-spacing: -0.025em; line-height: 1.2;">
-                    Nền Tảng Điều Phối Sự Kiện & <span style="color: var(--ux-accent);">Nghiệm Thu Thù Lao CTV</span>
+                <!-- Hero Headline with 3D Hover -->
+                <h1 class="hero-title-3d mb-0" style="font-size: clamp(1.75rem, 2.5vw, 2.25rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; max-width: 540px; color: #111111;">
+                    Nền Tảng Điều Phối Sự Kiện &amp; <span style="color: #EA580C;">Nghiệm Thu Thù Lao CTV</span>
                 </h1>
-                <p class="mb-4" style="color: var(--ux-ink-3); font-size: 15px; max-width: 520px; line-height: 1.6;">
-                    PolyMee đồng bộ hóa toàn bộ quy trình từ đăng ký ca trực, kiểm tra xung đột thời gian thực, chụp ảnh minh chứng tại chỗ, ký hợp đồng điện tử và quyết toán tài chính FPT Polytechnic.
-                </p>
-
-                <!-- 4 Core Engine Showcases (3 Màu Chuẩn Logo FPT: Cam, Xanh Lá, Xanh Dương) -->
-                <div class="d-flex flex-column gap-2.5 mb-4" style="max-width: 540px;">
-                    <div class="feature-pill" style="border-left: 3.5px solid #EA580C !important;">
-                        <div class="feature-icon-box" style="color: #EA580C; background: rgba(234, 88, 12, 0.12);">
-                            <i class="bi bi-shield-check"></i>
-                        </div>
-                        <div>
-                            <strong style="color: var(--ux-ink); font-size: 13.5px;">Interval Collision Engine</strong>
-                            <div style="font-size: 12px; color: var(--ux-ink-3);">Tự động phát hiện và chặn trùng ca trực tức thời theo mốc thời gian giao thoa.</div>
-                        </div>
-                    </div>
-
-                    <div class="feature-pill" style="border-left: 3.5px solid #16A34A !important;">
-                        <div class="feature-icon-box" style="color: #16A34A; background: rgba(22, 163, 74, 0.12);">
-                            <i class="bi bi-camera-fill"></i>
-                        </div>
-                        <div>
-                            <strong style="color: var(--ux-ink); font-size: 13.5px;">Minh Chứng Hiện Trường (Zero Fraud)</strong>
-                            <div style="font-size: 12px; color: var(--ux-ink-3);">CTV chụp ảnh có mặt thực tế, Giảng viên nghiệm thu và tự động sinh hợp đồng chuẩn A4.</div>
-                        </div>
-                    </div>
-
-                    <div class="feature-pill" style="border-left: 3.5px solid #0054A6 !important;">
-                        <div class="feature-icon-box" style="color: #0054A6; background: rgba(0, 84, 166, 0.12);">
-                            <i class="bi bi-robot"></i>
-                        </div>
-                        <div>
-                            <strong style="color: var(--ux-ink); font-size: 13.5px;">Trợ Lý AI Function Calling 4.0</strong>
-                            <div style="font-size: 12px; color: var(--ux-ink-3);">Admin/BTC có thể hỏi tự nhiên: tra cứu phòng trống, lọc CTV rảnh, gửi email và đặt lịch tự động.</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Animated Event Timeline -->
-                <div class="event-timeline-box" aria-label="Tiến trình điều phối sự kiện">
-                    <div class="timeline-header-row">
-                        <span>Luồng điều phối sự kiện trực tiếp</span>
-                        <span class="num-tabular font-monospace" style="font-size: 10.5px; color: #EA580C;">5 chặng vận hành</span>
-                    </div>
-                    <div class="timeline-track-wrap">
-                        <div class="timeline-track-bg"></div>
-                        <div class="timeline-track-progress"></div>
-                        <div class="timeline-steps-grid">
-                            <div class="timeline-step-item" style="--stagger: 120ms;" tabindex="0">
-                                <div class="timeline-dot"></div>
-                                <div class="timeline-card" style="--float-dur: 7.2s; --float-delay: 0s;">
-                                    <div class="timeline-card-title">Workshop</div>
-                                    <div class="timeline-card-time">08:00</div>
-                                </div>
-                                <div class="timeline-tooltip"><strong>Workshop</strong><br>Đón tiếp diễn giả &amp; check-in sinh viên tại sảnh.</div>
-                            </div>
-                            <div class="timeline-step-item" style="--stagger: 240ms;" tabindex="0">
-                                <div class="timeline-dot"></div>
-                                <div class="timeline-card" style="--float-dur: 8.4s; --float-delay: 0.6s;">
-                                    <div class="timeline-card-title">Hậu cần</div>
-                                    <div class="timeline-card-time">09:30</div>
-                                </div>
-                                <div class="timeline-tooltip"><strong>Hậu cần</strong><br>Setup âm thanh, micro &amp; điều phối khu vực sự kiện.</div>
-                            </div>
-                            <div class="timeline-step-item" style="--stagger: 360ms;" tabindex="0">
-                                <div class="timeline-dot"></div>
-                                <div class="timeline-card" style="--float-dur: 7.8s; --float-delay: 1.2s;">
-                                    <div class="timeline-card-title">Tổng duyệt</div>
-                                    <div class="timeline-card-time">13:00</div>
-                                </div>
-                                <div class="timeline-tooltip"><strong>Tổng duyệt</strong><br>Chạy thử kịch bản ánh sáng, slide &amp; kiểm tra xung đột ca.</div>
-                            </div>
-                            <div class="timeline-step-item" style="--stagger: 480ms;" tabindex="0">
-                                <div class="timeline-dot"></div>
-                                <div class="timeline-card" style="--float-dur: 8.8s; --float-delay: 0.3s;">
-                                    <div class="timeline-card-title">Media</div>
-                                    <div class="timeline-card-time">15:00</div>
-                                </div>
-                                <div class="timeline-tooltip"><strong>Media</strong><br>Ghi hình, chụp ảnh hiện trường &amp; bàn giao link Drive.</div>
-                            </div>
-                            <div class="timeline-step-item" style="--stagger: 600ms;" tabindex="0">
-                                <div class="timeline-dot"></div>
-                                <div class="timeline-card" style="--float-dur: 6.8s; --float-delay: 0.9s;">
-                                    <div class="timeline-card-title">Chung kết</div>
-                                    <div class="timeline-card-time">18:30</div>
-                                </div>
-                                <div class="timeline-tooltip"><strong>Chung kết</strong><br>Vận hành cao điểm, nghiệm thu &amp; xuất hợp đồng điện tử.</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
             </div>
 
             <!-- Footer Ticker -->
@@ -889,6 +822,46 @@
                         <i class="bi bi-box-arrow-in-right me-1.5"></i> Đăng Nhập Vào Hệ Thống
                     </button>
                 </form>
+
+                <!-- Ngăn cách "hoặc" + Tiếp tục với Google (Apple-style tối giản, chuẩn Google Branding) -->
+                <div class="d-flex align-items-center gap-2.5 my-3" aria-hidden="true">
+                    <div class="flex-grow-1" style="height: 1px; background: var(--ux-line);"></div>
+                    <span style="font-size: 12px; color: var(--ux-ink-3); font-weight: 500;">hoặc</span>
+                    <div class="flex-grow-1" style="height: 1px; background: var(--ux-line);"></div>
+                </div>
+
+                <div id="googleAuthStatusAlert" class="alert alert-danger py-2 px-3 small mb-2.5 d-none" role="alert" style="font-size: 12.5px; border-radius: 10px;"></div>
+
+                <div id="googleSignInWrapper" class="mb-3">
+                    <?php if (!empty($googleClientId)): ?>
+                        <div id="googleGisButtonContainer" class="d-flex justify-content-center w-100" style="min-height: 42px;"></div>
+                    <?php else: ?>
+                        <button type="button" id="googleFallbackBtn" onclick="showGoogleConfigNotice()" class="w-100 d-flex align-items-center justify-content-center gap-2.5 bg-white" style="height: 42px; border: 1px solid #DADCE0; border-radius: 8px; color: #3C4043; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease;">
+                            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+                                <path fill="#4285F4" d="M17.64 9.2045c0-.6381-.0573-1.2518-.1636-1.8409H9v3.4814h4.8436c-.2086 1.125-.8427 2.0782-1.7959 2.7164v2.2581h2.9087c1.7018-1.5668 2.6836-3.874 2.6836-6.615z"/>
+                                <path fill="#34A853" d="M9 18c2.43 0 4.4673-.806 5.9564-2.1805l-2.9087-2.2581c-.8059.54-1.8368.859-3.0477.859-2.344 0-4.3282-1.5831-5.036-3.7104H.9574v2.3318C2.4382 15.9832 5.4818 18 9 18z"/>
+                                <path fill="#FBBC05" d="M3.964 10.71c-.18-.54-.2822-1.1168-.2822-1.71s.1023-1.17.2823-1.71V4.9582H.9573A8.9965 8.9965 0 0 0 0 9c0 1.4523.3477 2.8268.9573 4.0418L3.964 10.71z"/>
+                                <path fill="#EA4335" d="M9 3.5795c1.3214 0 2.5077.4541 3.4405 1.346l2.5813-2.5814C13.4632.8918 11.4259 0 9 0 5.4818 0 2.4382 2.0168.9573 4.9582L3.964 7.29C4.6718 5.1627 6.6559 3.5795 9 3.5795z"/>
+                            </svg>
+                            <span>Tiếp tục với Google</span>
+                        </button>
+                    <?php endif; ?>
+                </div>
+
+                <!-- Xác minh liên kết tài khoản Google với tài khoản PolyMee có sẵn -->
+                <div id="googleLinkBox" class="p-3 rounded-3 border bg-light mb-3 <?= !empty($pendingGoogleLink) ? '' : 'd-none' ?>" style="border-color: var(--ux-line) !important;">
+                    <div class="fw-semibold text-dark mb-1" style="font-size: 13px;">Xác minh liên kết tài khoản Google</div>
+                    <div class="text-muted mb-2.5" id="googleLinkHint" style="font-size: 12px; line-height: 1.45;">
+                        <?= !empty($pendingGoogleLink) ? ('Nhập mật khẩu PolyMee của tài khoản <strong>' . htmlspecialchars((string)($pendingGoogleLink['email'] ?? '')) . '</strong> để hoàn tất liên kết an toàn.') : '' ?>
+                    </div>
+                    <form id="googleLinkForm" onsubmit="submitGoogleLinkForm(event)" class="d-flex flex-column gap-2">
+                        <input type="password" id="googleLinkPassword" class="form-control form-control-sm" placeholder="Nhập mật khẩu PolyMee hiện tại..." required>
+                        <div class="d-flex gap-2">
+                            <button type="submit" id="googleLinkSubmitBtn" class="btn btn-dark btn-sm rounded-pill px-3 flex-grow-1">Xác minh &amp; Liên kết</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="document.getElementById('googleLinkBox').classList.add('d-none')">Hủy</button>
+                        </div>
+                    </form>
+                </div>
 
                 <div class="text-center pb-2.5 border-bottom mb-3" style="font-size: 12.5px; border-color: var(--ux-line) !important;">
                     <span style="color: var(--ux-ink-3);">Chưa có tài khoản CTV?</span>
@@ -1047,7 +1020,115 @@
             btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Đang xác thực...';
         });
     })();
+
+    const POLYMEE_AUTH_CSRF = <?= json_encode($csrfToken ?? '', JSON_UNESCAPED_UNICODE) ?>;
+    const POLYMEE_GOOGLE_CLIENT_ID = <?= json_encode($googleClientId ?? '', JSON_UNESCAPED_UNICODE) ?>;
+
+    function showGoogleAuthAlert(message, isWarning) {
+        const alertEl = document.getElementById('googleAuthStatusAlert');
+        if (!alertEl) return;
+        alertEl.className = 'alert py-2 px-3 small mb-2.5 ' + (isWarning ? 'alert-warning' : 'alert-danger');
+        alertEl.textContent = message;
+        alertEl.classList.remove('d-none');
+    }
+
+    function showGoogleConfigNotice() {
+        showGoogleAuthAlert('Chưa cấu hình GOOGLE_CLIENT_ID. Vui lòng thiết lập biến môi trường GOOGLE_CLIENT_ID hoặc file config/google_oauth.local.php.', true);
+    }
+
+    async function handleGoogleCredentialResponse(response) {
+        const alertEl = document.getElementById('googleAuthStatusAlert');
+        if (alertEl) alertEl.classList.add('d-none');
+        if (!response || !response.credential) {
+            showGoogleAuthAlert('Không nhận được mã xác thực từ Google.', false);
+            return;
+        }
+        try {
+            const res = await fetch('/auth/googleCallback', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                body: JSON.stringify({
+                    credential: response.credential,
+                    csrf_token: POLYMEE_AUTH_CSRF
+                })
+            });
+            const data = await res.json();
+            if (data.success && data.redirect) {
+                window.location.href = data.redirect;
+                return;
+            }
+            if (data.requires_link) {
+                const linkBox = document.getElementById('googleLinkBox');
+                const hintEl = document.getElementById('googleLinkHint');
+                if (hintEl) {
+                    hintEl.textContent = `Tìm thấy tài khoản ${data.full_name || ''} (${data.email || ''}). Nhập mật khẩu PolyMee hiện tại để xác minh và liên kết Google an toàn.`;
+                }
+                if (linkBox) linkBox.classList.remove('d-none');
+                return;
+            }
+            showGoogleAuthAlert(data.message || 'Đăng nhập Google không thành công.', false);
+        } catch (e) {
+            showGoogleAuthAlert('Lỗi kết nối khi xác thực Google Sign-In.', false);
+        }
+    }
+
+    async function submitGoogleLinkForm(event) {
+        event.preventDefault();
+        const pwdInput = document.getElementById('googleLinkPassword');
+        const btn = document.getElementById('googleLinkSubmitBtn');
+        const password = pwdInput ? pwdInput.value : '';
+        if (!password) return;
+        if (btn) btn.disabled = true;
+        try {
+            const res = await fetch('/auth/linkGoogle', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                body: JSON.stringify({
+                    password: password,
+                    csrf_token: POLYMEE_AUTH_CSRF
+                })
+            });
+            const data = await res.json();
+            if (data.success && data.redirect) {
+                window.location.href = data.redirect;
+                return;
+            }
+            showGoogleAuthAlert(data.message || 'Không thể liên kết tài khoản Google.', false);
+        } catch (e) {
+            showGoogleAuthAlert('Lỗi kết nối khi liên kết tài khoản Google.', false);
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    function initPolymeeGoogleSignIn() {
+        if (!POLYMEE_GOOGLE_CLIENT_ID || typeof google === 'undefined' || !google.accounts || !google.accounts.id) return;
+        const container = document.getElementById('googleGisButtonContainer');
+        if (!container) return;
+        google.accounts.id.initialize({
+            client_id: POLYMEE_GOOGLE_CLIENT_ID,
+            callback: handleGoogleCredentialResponse,
+            auto_select: false,
+            cancel_on_tap_outside: true
+        });
+        const targetWidth = Math.min(400, Math.max(240, container.parentElement ? container.parentElement.clientWidth : 360));
+        google.accounts.id.renderButton(container, {
+            theme: 'outline',
+            size: 'large',
+            type: 'standard',
+            shape: 'rectangular',
+            text: 'continue_with',
+            logo_alignment: 'left',
+            locale: 'vi',
+            width: targetWidth
+        });
+    }
+
+    window.addEventListener('load', initPolymeeGoogleSignIn);
     </script>
+    <?php if (!empty($googleClientId)): ?>
+    <script src="https://accounts.google.com/gsi/client" async defer onload="initPolymeeGoogleSignIn()"></script>
+    <?php endif; ?>
 
 </body>
 </html>
