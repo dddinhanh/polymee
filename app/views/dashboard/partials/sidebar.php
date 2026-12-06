@@ -174,22 +174,14 @@
                     <?php endif; ?>
                 </ul>
 
-                <?php include __DIR__ . '/bee_sidebar_animation.php'; ?>
-
-                <!-- Profile Footer With Side Account Flyout (Never Covers Navigation) -->
+                <!-- Profile Footer With Nature Illustration & Side Account Flyout -->
                 <?php
                 $isLoggedIn = !empty($currentUser['id']) && (int)$currentUser['id'] > 0 && ($currentUser['role_name'] ?? '') !== 'Guest';
                 ?>
-                <div class="u040-user-menu-wrapper w-100 position-relative" style="margin-top: auto; z-index: 1080;">
+                <div class="u040-user-menu-wrapper snp-card-shell w-100 position-relative" style="margin-top: auto; z-index: 1080;">
+                    <?php include __DIR__ . '/sidebar_nature_profile_card.php'; ?>
+
                     <?php if ($isLoggedIn): ?>
-                    <button class="u040-me w-100 border-0 text-start d-flex align-items-center" type="button" id="sidebarUserMenuBtn" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" title="Tài khoản cá nhân & Đăng xuất">
-                        <i aria-hidden="true"><?= mb_substr($currentUser['full_name'] ?? 'U', 0, 1) ?></i>
-                        <span class="flex-grow-1 overflow-hidden text-truncate">
-                            <?= htmlspecialchars($currentUser['full_name'] ?? 'User') ?>
-                            <small><?= htmlspecialchars($currentUser['role_name'] ?? 'Sinh viên') ?> • <?= htmlspecialchars($currentUser['student_code'] ?? 'CTV') ?></small>
-                        </span>
-                        <svg class="u040-chevron flex-shrink-0 ms-auto me-1" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.45; transition: transform 0.2s;"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                    </button>
 
                     <div class="dropdown-menu sidebar-account-flyout p-0 border-0" id="sidebarUserFlyoutMenu" aria-labelledby="sidebarUserMenuBtn">
                         <!-- Current User Header Card -->
@@ -239,15 +231,6 @@
                         </div>
                     </div>
                     <?php else: ?>
-                    <button class="u040-me w-100 border-0 text-start d-flex align-items-center" type="button" id="sidebarUserMenuBtn" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" title="Đăng nhập / Đăng ký">
-                        <i aria-hidden="true" style="background:#E5E5EA; color:#48484A;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></i>
-                        <span class="flex-grow-1 overflow-hidden text-truncate">
-                            Khách Vãng Lai
-                            <small>Chưa đăng nhập • Nhấp để vào</small>
-                        </span>
-                        <svg class="u040-chevron flex-shrink-0 ms-auto me-1" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.45; transition: transform 0.2s;"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                    </button>
-
                     <div class="dropdown-menu sidebar-account-flyout p-0 border-0" id="sidebarUserFlyoutMenu" aria-labelledby="sidebarUserMenuBtn">
                         <!-- Guest Header Card -->
                         <div class="p-3 border-bottom" style="background: #FAFAFC; border-color: rgba(0,0,0,0.06) !important; border-top-left-radius: 20px; border-top-right-radius: 20px;">

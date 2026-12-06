@@ -849,164 +849,334 @@ Anh
 }
 
 /* =========================================================
-   POLYMEE — ANIMATED BEE SIDEBAR (Apple-style Micro-Motion)
-   GPU-composited transform/opacity only, zero layout shift
+   POLYMEE — SIDEBAR NATURE PROFILE CARD (3D Clay + Apple Style)
+   3 Layers: Organic Nature Bg -> Flora & Bee Motion -> Dynamic Profile
    ========================================================= */
-.bee-sidebar-stage {
-    flex: 1 1 0%;
-    min-height: 0;
-    width: 100%;
+.snp-card-shell {
     position: relative;
-    overflow: hidden;
+    width: 100%;
+    height: 118px;
     display: flex;
-    align-items: center;
-    justify-content: center;
-    pointer-events: none;
-    user-select: none;
-    z-index: 1;
-    color: rgba(113, 113, 122, 0.42);
+    align-items: flex-end;
+    margin-top: 4px;
 }
 
-[data-bs-theme="dark"] .bee-sidebar-stage {
-    color: rgba(255, 255, 255, 0.24);
-}
-
-.bee-flight-trail {
-    width: 172px;
-    height: 84px;
-    max-width: 92%;
-    max-height: 88%;
-    opacity: 0.75;
-}
-
-.bee-trail-path {
-    animation: beeTrailFlow 10s linear infinite;
-}
-
-.bee-flight-mover {
+.snp-scene-backdrop {
     position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 34px;
-    height: 28px;
-    margin-left: -17px;
-    margin-top: -14px;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    overflow: visible;
+}
+
+.snp-bg-svg {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 92px;
+    filter: drop-shadow(0 6px 14px rgba(17, 17, 17, 0.08));
+    transition: transform 220ms var(--studio-ease), filter 220ms ease;
+}
+
+.snp-card-shell:hover .snp-bg-svg {
+    transform: translate3d(0, -1.5px, 0);
+    filter: drop-shadow(0 10px 20px rgba(17, 17, 17, 0.12));
+}
+
+.snp-flora-svg {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -2px;
+    width: 100%;
+    height: 118px;
+    overflow: visible;
+    transition: transform 220ms var(--studio-ease);
+}
+
+.snp-card-shell:hover .snp-flora-svg {
+    transform: translate3d(0, -1.5px, 0);
+}
+
+/* Branch & Blossom Sway (anchored at left root) */
+.snp-branch-group {
+    transform-origin: 4px 62px;
+    animation: snpBranchSway 7.6s ease-in-out infinite;
+}
+
+.snp-leaf-1 {
+    transform-origin: 24px 44px;
+    animation: snpLeafSway 4.8s ease-in-out infinite;
+}
+
+.snp-leaf-2 {
+    transform-origin: 52px 30px;
+    animation: snpLeafSway 5.4s ease-in-out 0.6s infinite;
+}
+
+.snp-leaf-3 {
+    transform-origin: 76px 22px;
+    animation: snpLeafSway 5.1s ease-in-out 1.1s infinite;
+}
+
+.snp-grass-tuft {
+    transform-origin: 24px 94px;
+    animation: snpGrassSway 5.2s ease-in-out infinite;
+}
+
+.snp-grass-right {
+    transform-origin: 170px 96px;
+    animation-delay: 0.9s;
+}
+
+/* Bee Trail */
+.snp-bee-trail {
+    animation: snpTrailFlow 7.6s linear infinite;
+}
+
+/* 3D Clay Bee Flight (7.6s organic loop with hover near blossom) */
+.snp-bee-mover {
+    position: absolute;
+    top: -6px;
+    right: 12px;
+    width: 42px;
+    height: 34px;
     will-change: transform;
-    animation: beeFigureEight 10s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+    animation: snpBeeFlight 7.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
 }
 
-.bee-actor {
-    width: 34px;
-    height: 28px;
+.snp-bee-svg {
+    width: 42px;
+    height: 34px;
     display: block;
+    filter: drop-shadow(0 3px 5px rgba(180, 83, 9, 0.16));
 }
 
-.bee-wing-front {
+.snp-wing-front {
     transform-box: fill-box;
     transform-origin: 50% 90%;
-    animation: beeWingFlutterFront 0.24s ease-in-out infinite alternate;
+    animation: snpWingFront 0.08s ease-in-out infinite alternate;
 }
 
-.bee-wing-back {
+.snp-wing-back {
     transform-box: fill-box;
     transform-origin: 50% 90%;
-    animation: beeWingFlutterBack 0.24s ease-in-out infinite alternate;
+    animation: snpWingBack 0.08s ease-in-out infinite alternate;
 }
 
-.bee-collapsed-static {
-    display: none;
-    align-items: center;
+/* Layer C: Profile Button inside Organic Cream Mound */
+.snp-profile-btn.u040-me {
+    position: relative;
+    z-index: 4;
+    background: transparent !important;
+    border: none !important;
+    height: 76px !important;
+    margin-top: 0 !important;
+    padding: 0 12px 15px 14px !important;
+    gap: 10px !important;
+    border-radius: 18px;
+    transition: transform 220ms var(--studio-ease);
+}
+
+.snp-profile-btn.u040-me:hover {
+    background: transparent !important;
+}
+
+.snp-card-shell:hover .snp-profile-btn.u040-me {
+    transform: translate3d(0, -1.5px, 0);
+}
+
+.snp-avatar-3d {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, #FB923C 0%, #EA580C 74%, #C2410C 100%);
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 3px 8px rgba(234, 88, 12, 0.28), inset 0 1px 2px rgba(255, 255, 255, 0.35);
+    color: #FFFFFF !important;
+    font-size: 14px;
+    font-weight: 700;
+    display: grid !important;
+    place-items: center;
+    flex-shrink: 0;
+}
+
+.snp-name {
+    font-size: 13px;
+    font-weight: 650;
+    color: #18181B;
+    line-height: 1.25;
+}
+
+.snp-meta {
+    font-size: 11px;
+    font-weight: 500;
+    color: #71717A;
+    line-height: 1.25;
+    margin-top: 1px;
+}
+
+.snp-profile-btn .u040-chevron {
+    color: #71717A;
+    opacity: 0.7;
+    transition: transform 200ms var(--studio-ease), opacity 200ms ease;
+}
+
+.snp-card-shell:hover .snp-profile-btn .u040-chevron {
+    transform: translateX(2px);
+    opacity: 1;
+}
+
+/* Collapsed Sidebar: Compact Avatar + Subtle Nature Dot */
+.u040:not(.is-wide) .snp-card-shell {
+    height: 44px;
     justify-content: center;
-    opacity: 0.85;
+    margin-top: 0;
 }
 
-/* Sidebar thu gọn: ẩn đường bay, giữ ong tĩnh nhỏ gọn */
-.u040:not(.is-wide) .bee-flight-trail,
-.u040:not(.is-wide) .bee-flight-mover {
-    display: none;
+.u040:not(.is-wide) .snp-scene-backdrop,
+.u040:not(.is-wide) .snp-profile-text,
+.u040:not(.is-wide) .u040-chevron {
+    display: none !important;
 }
 
-.u040:not(.is-wide) .bee-collapsed-static {
-    display: flex;
+.u040:not(.is-wide) .snp-profile-btn.u040-me {
+    width: 40px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    justify-content: center;
+    margin: 0 auto;
 }
 
-@keyframes beeFigureEight {
+.u040:not(.is-wide) .snp-avatar-3d::after {
+    content: "";
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #84CC16;
+    border: 2px solid #FFFFFF;
+}
+
+@keyframes snpBeeFlight {
     0% {
-        transform: translate3d(-48px, 4px, 0) rotate(-4deg);
+        transform: translate3d(-2px, 4px, 0) rotate(-3deg);
     }
-    12.5% {
-        transform: translate3d(-26px, -16px, 0) rotate(5deg);
+    18% {
+        transform: translate3d(-32px, -7px, 0) rotate(-7deg);
     }
-    25% {
-        transform: translate3d(0px, -4px, 0) rotate(6deg);
+    36% {
+        transform: translate3d(-72px, 1px, 0) rotate(-5deg);
     }
-    37.5% {
-        transform: translate3d(28px, 14px, 0) rotate(3deg);
+    45% {
+        transform: translate3d(-75px, -3px, 0) rotate(-2deg);
+    }
+    54% {
+        transform: translate3d(-70px, 2px, 0) rotate(3deg);
+    }
+    72% {
+        transform: translate3d(-36px, -10px, 0) rotate(7deg) scaleX(-1);
+    }
+    88% {
+        transform: translate3d(-6px, -1px, 0) rotate(4deg) scaleX(-1);
+    }
+    100% {
+        transform: translate3d(-2px, 4px, 0) rotate(-3deg);
+    }
+}
+
+@keyframes snpBranchSway {
+    0%, 100% {
+        transform: rotate(0deg);
+    }
+    42% {
+        transform: rotate(1.6deg);
+    }
+    48% {
+        transform: rotate(2.4deg);
+    }
+    56% {
+        transform: rotate(1.2deg);
+    }
+}
+
+@keyframes snpLeafSway {
+    0%, 100% {
+        transform: rotate(0deg);
     }
     50% {
-        transform: translate3d(48px, -4px, 0) rotate(-5deg) scaleX(-1);
-    }
-    62.5% {
-        transform: translate3d(26px, -16px, 0) rotate(-4deg) scaleX(-1);
-    }
-    75% {
-        transform: translate3d(0px, 2px, 0) rotate(-6deg) scaleX(-1);
-    }
-    87.5% {
-        transform: translate3d(-28px, 14px, 0) rotate(-2deg) scaleX(-1);
-    }
-    100% {
-        transform: translate3d(-48px, 4px, 0) rotate(-4deg);
+        transform: rotate(3deg);
     }
 }
 
-@keyframes beeWingFlutterFront {
+@keyframes snpGrassSway {
+    0%, 100% {
+        transform: rotate(0deg);
+    }
+    50% {
+        transform: rotate(2.5deg);
+    }
+}
+
+@keyframes snpWingFront {
     0% {
-        transform: rotate(14deg) scaleY(1);
+        transform: rotate(10deg) scaleY(1);
     }
     100% {
-        transform: rotate(-10deg) scaleY(0.76);
+        transform: rotate(-16deg) scaleY(0.76);
     }
 }
 
-@keyframes beeWingFlutterBack {
+@keyframes snpWingBack {
     0% {
-        transform: rotate(-18deg) scaleY(1);
+        transform: rotate(24deg) scaleY(1);
     }
     100% {
-        transform: rotate(6deg) scaleY(0.78);
+        transform: rotate(0deg) scaleY(0.78);
     }
 }
 
-@keyframes beeTrailFlow {
-    from {
+@keyframes snpTrailFlow {
+    0%, 100% {
         stroke-dashoffset: 0;
+        opacity: 0.48;
     }
-    to {
-        stroke-dashoffset: -64;
-    }
-}
-
-/* Ưu tiên menu và profile khi viewport thấp hoặc trên mobile */
-@media (max-height: 700px), (max-width: 767.98px) {
-    .bee-sidebar-stage {
-        display: none !important;
+    50% {
+        stroke-dashoffset: -28;
+        opacity: 0.72;
     }
 }
 
-/* Tôn trọng người dùng bật giảm chuyển động */
+/* Small Viewport: keep profile always visible without overflow */
+@media (max-height: 700px) {
+    .snp-card-shell {
+        height: 86px;
+    }
+    .snp-bee-mover,
+    .snp-bee-trail {
+        display: none;
+    }
+}
+
+/* Reduced Motion: crisp static 3D clay garden scene */
 @media (prefers-reduced-motion: reduce) {
-    .bee-flight-mover,
-    .bee-wing-front,
-    .bee-wing-back,
-    .bee-trail-path {
+    .snp-bee-mover,
+    .snp-wing-front,
+    .snp-wing-back,
+    .snp-branch-group,
+    .snp-leaf-1,
+    .snp-leaf-2,
+    .snp-leaf-3,
+    .snp-grass-tuft,
+    .snp-bee-trail {
         animation: none !important;
     }
-    .bee-flight-trail {
-        opacity: 0.35;
-    }
-    .bee-flight-mover {
-        transform: translate3d(0, 0, 0) !important;
+    .snp-bee-mover {
+        transform: translate3d(-16px, -2px, 0) !important;
     }
 }
-
