@@ -317,16 +317,85 @@ Anh
 .ws-tab-pill {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 14px;
+    gap: 5px;
+    padding: 5px 12px;
     border-radius: 999px;
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 500;
     border: 1px solid rgba(17, 17, 17, 0.08);
     background: #FFFFFF;
     color: #52525B;
     cursor: pointer;
     transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+/* Fit-to-Viewport Workspace Shell (100dvh calculation without zoom/scale) */
+.ws-workspace-panel {
+    height: calc(100dvh - 96px);
+    max-height: calc(100dvh - 96px);
+    min-height: 0;
+    overflow: hidden;
+}
+
+.ws-compact-header {
+    padding: 12px 16px;
+    margin-bottom: 10px;
+}
+
+.ws-compact-tabs {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(17, 17, 17, 0.06);
+}
+
+.ws-body-scroll {
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.ws-tab1-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.72fr) minmax(260px, 1fr);
+    gap: 12px;
+    align-items: start;
+}
+
+.ws-form-card {
+    padding: 14px 16px;
+}
+
+.ws-overview-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.ws-overview-card {
+    padding: 12px 16px;
+}
+
+.ws-compact-textarea {
+    min-height: 54px;
+    max-height: 116px;
+    resize: vertical;
+    line-height: 1.45;
+}
+
+@media (max-width: 991.98px), (max-height: 680px) {
+    .ws-workspace-panel {
+        height: auto;
+        max-height: none;
+        overflow: visible;
+    }
+    .ws-body-scroll {
+        overflow: visible;
+    }
+    .ws-tab1-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .ws-tab-pill:hover {
@@ -397,9 +466,9 @@ Anh
     align-items: baseline;
     justify-content: space-between;
     gap: 12px;
-    padding: 10px 0;
+    padding: 7px 0;
     border-bottom: 1px solid rgba(17, 17, 17, 0.06);
-    font-size: 12.5px;
+    font-size: 12px;
 }
 
 .ws-kv-row:last-child {
@@ -423,7 +492,7 @@ Anh
     background: #FAF9F6;
     border: 1px solid #E7E5E4;
     border-radius: 12px;
-    padding: 16px;
+    padding: 12px 14px;
 }
 
 .ws-shift-card {
@@ -598,16 +667,85 @@ Anh
 .ws-tab-pill {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 14px;
+    gap: 5px;
+    padding: 5px 12px;
     border-radius: 999px;
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 500;
     border: 1px solid rgba(17, 17, 17, 0.08);
     background: #FFFFFF;
     color: #52525B;
     cursor: pointer;
     transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+/* Fit-to-Viewport Workspace Shell (100dvh calculation without zoom/scale) */
+.ws-workspace-panel {
+    height: calc(100dvh - 96px);
+    max-height: calc(100dvh - 96px);
+    min-height: 0;
+    overflow: hidden;
+}
+
+.ws-compact-header {
+    padding: 12px 16px;
+    margin-bottom: 10px;
+}
+
+.ws-compact-tabs {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(17, 17, 17, 0.06);
+}
+
+.ws-body-scroll {
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.ws-tab1-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.72fr) minmax(260px, 1fr);
+    gap: 12px;
+    align-items: start;
+}
+
+.ws-form-card {
+    padding: 14px 16px;
+}
+
+.ws-overview-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.ws-overview-card {
+    padding: 12px 16px;
+}
+
+.ws-compact-textarea {
+    min-height: 54px;
+    max-height: 116px;
+    resize: vertical;
+    line-height: 1.45;
+}
+
+@media (max-width: 991.98px), (max-height: 680px) {
+    .ws-workspace-panel {
+        height: auto;
+        max-height: none;
+        overflow: visible;
+    }
+    .ws-body-scroll {
+        overflow: visible;
+    }
+    .ws-tab1-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .ws-tab-pill:hover {
@@ -678,9 +816,9 @@ Anh
     align-items: baseline;
     justify-content: space-between;
     gap: 12px;
-    padding: 10px 0;
+    padding: 7px 0;
     border-bottom: 1px solid rgba(17, 17, 17, 0.06);
-    font-size: 12.5px;
+    font-size: 12px;
 }
 
 .ws-kv-row:last-child {
@@ -704,7 +842,7 @@ Anh
     background: #FAF9F6;
     border: 1px solid #E7E5E4;
     border-radius: 12px;
-    padding: 16px;
+    padding: 12px 14px;
 }
 
 .ws-shift-card {

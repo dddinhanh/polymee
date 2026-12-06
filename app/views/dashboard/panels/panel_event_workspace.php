@@ -31,46 +31,46 @@ $wsPayload = [
     'csrfToken' => $csrfToken ?? ''
 ];
 ?>
-<section class="spa-panel fade-in-up" id="panelEventWorkspace" style="display:none !important; flex-direction: column;">
+<section class="spa-panel fade-in-up ws-workspace-panel" id="panelEventWorkspace" style="display:none !important; flex-direction: column;">
     <script>
         window.POLYMEE_WORKSPACE_DATA = <?= json_encode($wsPayload, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     </script>
 
-    <!-- Header cố định của Event Workspace -->
-    <div class="ws-surface-card p-3 p-md-4 mb-3 flex-shrink-0">
-        <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
-            <div class="d-flex align-items-start gap-3" style="min-width: 0;">
-                <div class="ws-header-icon d-none d-sm-inline-flex">
+    <!-- Header cố định gọn của Event Workspace -->
+    <div class="ws-surface-card ws-compact-header flex-shrink-0">
+        <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap flex-md-nowrap">
+            <div class="d-flex align-items-center gap-2.5" style="min-width: 0; flex: 1 1 0%;">
+                <div class="ws-header-icon d-none d-sm-inline-flex" style="width: 36px; height: 36px; font-size: 16px;">
                     <i class="bi bi-calendar2-week"></i>
                 </div>
-                <div style="min-width: 0;">
-                    <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                        <button type="button" class="btn btn-sm btn-light border rounded-pill px-2.5 py-0.5" onclick="navigateToPage('events')" style="font-size: 12px;">
-                            <i class="bi bi-arrow-left me-1"></i> Sự kiện
+                <div style="min-width: 0; flex: 1 1 0%;">
+                    <div class="d-flex align-items-center gap-1.5 flex-wrap">
+                        <button type="button" class="btn btn-sm btn-light border rounded-pill px-2 py-0" onclick="navigateToPage('events')" style="font-size: 11.5px; line-height: 1.5;">
+                            <i class="bi bi-arrow-left me-1"></i>Sự kiện
                         </button>
-                        <span class="text-muted font-monospace" id="wsEventCodeBadge" style="font-size: 11.5px;">#EV-01</span>
-                        <span class="badge rounded-pill" id="wsEventStatusBadge" style="background: #ECFDF5; color: #059669; font-size: 11px; font-weight: 500;">Đang mở</span>
+                        <span class="text-muted font-monospace" id="wsEventCodeBadge" style="font-size: 11px;">#EV-01</span>
+                        <span class="badge rounded-pill" id="wsEventStatusBadge" style="background: #ECFDF5; color: #059669; font-size: 10.5px; font-weight: 500; padding: 3px 8px;">Đang mở</span>
                     </div>
-                    <h2 class="fw-semibold text-dark mb-1 text-truncate" id="wsEventTitle" style="font-size: 20px; letter-spacing: -0.02em;">Chi tiết sự kiện</h2>
-                    <div class="d-flex flex-wrap align-items-center gap-2 text-muted" id="wsEventMeta" style="font-size: 12.5px;"></div>
+                    <h2 class="fw-semibold text-dark mb-0 text-truncate mt-0.5" id="wsEventTitle" style="font-size: 16.5px; letter-spacing: -0.02em;">Chi tiết sự kiện</h2>
+                    <div class="d-flex flex-wrap align-items-center gap-1.5 text-muted text-truncate" id="wsEventMeta" style="font-size: 11.5px;"></div>
                 </div>
             </div>
-            <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+            <div class="d-flex align-items-center gap-1.5 flex-shrink-0">
                 <?php if (!empty($perms['canCreateEvent']) || !empty($perms['canCreateShift'])): ?>
-                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="openInlineAddSessionInWorkspace()" style="font-size: 12.5px;">
-                    <i class="bi bi-calendar-plus me-1"></i> Thêm buổi
+                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2.5 py-1 text-nowrap" onclick="openInlineAddSessionInWorkspace()" style="font-size: 12px;">
+                    <i class="bi bi-calendar-plus me-1"></i>Thêm buổi
                 </button>
                 <?php endif; ?>
                 <?php if (!empty($perms['canCreateShift'])): ?>
-                <button type="button" class="btn btn-dark btn-sm rounded-pill px-3" onclick="openInlineAddShiftInWorkspace()" style="font-size: 12.5px;">
-                    <i class="bi bi-plus-lg me-1"></i> Thêm ca trực
+                <button type="button" class="btn btn-dark btn-sm rounded-pill px-2.5 py-1 text-nowrap" onclick="openInlineAddShiftInWorkspace()" style="font-size: 12px;">
+                    <i class="bi bi-plus-lg me-1"></i>Thêm ca trực
                 </button>
                 <?php endif; ?>
             </div>
         </div>
 
         <!-- 4 Tabs theo đúng trình tự nghiệp vụ -->
-        <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top" style="border-color: rgba(17,17,17,0.06) !important;" role="tablist">
+        <div class="d-flex flex-wrap gap-1.5 ws-compact-tabs" role="tablist">
             <button type="button" class="ws-tab-pill ws-tab-btn" data-ws-tab="1" onclick="switchWorkspaceTab(1)">
                 <i class="bi bi-info-circle"></i> 1. Thông tin &amp; Địa điểm
             </button>
@@ -86,132 +86,132 @@ $wsPayload = [
         </div>
     </div>
 
-    <!-- Nội dung cuộn gọn theo từng Tab -->
-    <div class="flex-1 overflow-y-auto" style="min-height: 0;">
-        <!-- TAB 1: THÔNG TIN & ĐỊA ĐIỂM (2 CỘT: FORM 8 COLS + TỔNG QUAN & AI 4 COLS) -->
+    <!-- Nội dung Fit-to-Viewport theo từng Tab -->
+    <div class="ws-body-scroll flex-1" style="min-height: 0;">
+        <!-- TAB 1: THÔNG TIN & ĐỊA ĐIỂM (CSS Grid 2 CỘT: FORM + TỔNG QUAN & AI) -->
         <div id="wsTabPane1" class="ws-tab-pane d-none">
-            <div class="row g-3 align-items-start">
-                <div class="col-12 col-xl-8">
-                    <div class="ws-surface-card p-3 p-md-4">
-                        <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom" style="border-color: rgba(17,17,17,0.06) !important;">
-                            <i class="bi bi-info-circle text-muted"></i>
-                            <h3 class="mb-0 fw-semibold text-dark" style="font-size: 15px;">Thông tin sự kiện</h3>
-                        </div>
-                        <!-- Chế độ chỉ xem cho CTV / người không có quyền sửa -->
-                        <div id="wsReadOnlyEventCard" class="d-none">
-                            <div class="row g-3 mb-3">
-                                <div class="col-12 col-md-8">
-                                    <div class="text-muted" style="font-size: 12px;">Tên sự kiện</div>
-                                    <div class="fw-semibold text-dark mt-0.5" id="wsRoTitle" style="font-size: 15px;">—</div>
-                                </div>
-                                <div class="col-12 col-md-4">
-                                    <div class="text-muted" style="font-size: 12px;">Trạng thái</div>
-                                    <div class="fw-medium text-dark mt-0.5" id="wsRoStatus" style="font-size: 13.5px;">—</div>
-                                </div>
-                                <div class="col-12 col-md-4">
-                                    <div class="text-muted" style="font-size: 12px;">Phòng / Hội trường</div>
-                                    <div class="fw-medium text-dark mt-0.5" id="wsRoLocation" style="font-size: 13.5px;">—</div>
-                                </div>
-                                <div class="col-12 col-md-4">
-                                    <div class="text-muted" style="font-size: 12px;">Bộ môn phụ trách</div>
-                                    <div class="fw-medium text-dark mt-0.5" id="wsRoDepartment" style="font-size: 13.5px;">—</div>
-                                </div>
-                                <div class="col-12 col-md-4">
-                                    <div class="text-muted" style="font-size: 12px;">Thời gian tổ chức</div>
-                                    <div class="fw-medium text-dark mt-0.5 num-tabular" id="wsRoTime" style="font-size: 13.5px;">—</div>
-                                </div>
-                                <div class="col-12">
-                                    <div class="text-muted mb-1" style="font-size: 12px;">Mô tả sự kiện</div>
-                                    <div class="p-3 rounded-3 bg-light border text-dark" id="wsRoDescription" style="font-size: 13px; line-height: 1.55;">—</div>
-                                </div>
-                            </div>
-                            <div class="d-flex justify-content-end pt-3 border-top" style="border-color: rgba(17,17,17,0.06) !important;">
-                                <button type="button" class="btn btn-dark btn-sm rounded-pill px-4" onclick="switchWorkspaceTab(2)">
-                                    Xem &amp; Đăng ký ca trực <i class="bi bi-arrow-right ms-1"></i>
-                                </button>
-                            </div>
-                        </div>
-
-                        <form id="wsEventEditForm" onsubmit="handleWorkspaceEventUpdate(event)">
-                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken ?? '') ?>">
-                            <input type="hidden" name="event_id" id="wsEditEventId" value="">
-                            <div class="row g-3">
-                                <div class="col-12 col-md-8">
-                                    <label class="form-label fw-medium text-dark" style="font-size: 12.5px;">Tên sự kiện <span class="text-danger">*</span></label>
-                                    <input type="text" name="title" id="wsEditTitle" class="form-control" required>
-                                </div>
-                                <div class="col-12 col-md-4">
-                                    <label class="form-label fw-medium text-dark" style="font-size: 12.5px;">Trạng thái</label>
-                                    <select name="status" id="wsEditStatus" class="form-select">
-                                        <option value="Published">Đã công bố (Mở tuyển)</option>
-                                        <option value="Completed">Đã hoàn thành</option>
-                                        <option value="Draft">Bản nháp</option>
-                                        <option value="Cancelled">Đã hủy</option>
-                                    </select>
-                                </div>
-                                <div class="col-12 col-md-4">
-                                    <label class="form-label fw-medium text-dark" style="font-size: 12.5px;">Phòng / Hội trường <span class="text-danger">*</span></label>
-                                    <select name="location_id" id="wsEditLocation" class="form-select" onchange="updateWorkspaceLocationCapacityHint()">
-                                        <?php foreach ($wsLocations as $loc): ?>
-                                        <option value="<?= (int)$loc['id'] ?>" data-capacity="<?= (int)$loc['capacity'] ?>"><?= htmlspecialchars($loc['name']) ?> (<?= (int)$loc['capacity'] ?> chỗ)</option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                    <div class="text-muted mt-1 num-tabular" id="wsEditLocationCapacity" style="font-size: 11.5px;">Sức chứa: —</div>
-                                </div>
-                                <div class="col-12 col-md-4">
-                                    <label class="form-label fw-medium text-dark" style="font-size: 12.5px;">Bộ môn phụ trách <span class="text-danger">*</span></label>
-                                    <input type="text" name="department" id="wsEditDepartment" class="form-control">
-                                </div>
-                                <div class="col-6 col-md-2">
-                                    <label class="form-label fw-medium text-dark" style="font-size: 12.5px;">Bắt đầu <span class="text-danger">*</span></label>
-                                    <input type="datetime-local" name="start_time" id="wsEditStart" class="form-control">
-                                </div>
-                                <div class="col-6 col-md-2">
-                                    <label class="form-label fw-medium text-dark" style="font-size: 12.5px;">Kết thúc <span class="text-danger">*</span></label>
-                                    <input type="datetime-local" name="end_time" id="wsEditEnd" class="form-control">
-                                </div>
-                                <div class="col-12">
-                                    <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <label class="form-label fw-medium text-dark mb-0" style="font-size: 12.5px;">Mô tả sự kiện</label>
-                                        <span class="text-muted num-tabular" id="wsEditDescCount" style="font-size: 11.5px;">0 / 1.000</span>
-                                    </div>
-                                    <textarea name="description" id="wsEditDescription" class="form-control" rows="4" maxlength="1000" oninput="updateWorkspaceDescCount()"></textarea>
-                                </div>
-                            </div>
-                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 pt-3 border-top" style="border-color: rgba(17,17,17,0.06) !important;" id="wsEventCrudActions">
-                                <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3" id="wsBtnDeleteEvent" onclick="handleWorkspaceEventDelete()">
-                                    <i class="bi bi-trash3 me-1"></i> Xóa sự kiện
-                                </button>
-                                <div class="d-flex align-items-center gap-2">
-                                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="resetWorkspaceEventForm()">
-                                        <i class="bi bi-arrow-counterclockwise me-1"></i> Khôi phục thay đổi
-                                    </button>
-                                    <button type="submit" class="btn btn-sm rounded-pill px-4 text-white fw-medium" id="wsBtnSaveEvent" style="background: #EA580C; border-color: #EA580C;">
-                                        <i class="bi bi-check2 me-1"></i> Lưu thay đổi
-                                    </button>
-                                </div>
-                            </div>
-                        </form>
+            <div class="ws-tab1-grid">
+                <div class="ws-surface-card ws-form-card">
+                    <div class="d-flex align-items-center gap-2 mb-2 pb-1.5 border-bottom" style="border-color: rgba(17,17,17,0.06) !important;">
+                        <i class="bi bi-info-circle text-muted" style="font-size: 13px;"></i>
+                        <h3 class="mb-0 fw-semibold text-dark" style="font-size: 14px;">Thông tin sự kiện</h3>
                     </div>
+                    <!-- Chế độ chỉ xem cho CTV / người không có quyền sửa -->
+                    <div id="wsReadOnlyEventCard" class="d-none">
+                        <div class="row g-2.5 mb-2.5">
+                            <div class="col-12 col-md-8">
+                                <div class="text-muted" style="font-size: 11.5px;">Tên sự kiện</div>
+                                <div class="fw-semibold text-dark mt-0.5" id="wsRoTitle" style="font-size: 14.5px;">—</div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <div class="text-muted" style="font-size: 11.5px;">Trạng thái</div>
+                                <div class="fw-medium text-dark mt-0.5" id="wsRoStatus" style="font-size: 13px;">—</div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <div class="text-muted" style="font-size: 11.5px;">Phòng / Hội trường</div>
+                                <div class="fw-medium text-dark mt-0.5" id="wsRoLocation" style="font-size: 13px;">—</div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <div class="text-muted" style="font-size: 11.5px;">Bộ môn phụ trách</div>
+                                <div class="fw-medium text-dark mt-0.5" id="wsRoDepartment" style="font-size: 13px;">—</div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <div class="text-muted" style="font-size: 11.5px;">Thời gian tổ chức</div>
+                                <div class="fw-medium text-dark mt-0.5 num-tabular" id="wsRoTime" style="font-size: 13px;">—</div>
+                            </div>
+                            <div class="col-12">
+                                <div class="text-muted mb-1" style="font-size: 11.5px;">Mô tả sự kiện</div>
+                                <div class="p-2.5 rounded-3 bg-light border text-dark" id="wsRoDescription" style="font-size: 12.5px; line-height: 1.45;">—</div>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-end pt-2.5 border-top" style="border-color: rgba(17,17,17,0.06) !important;">
+                            <button type="button" class="btn btn-dark btn-sm rounded-pill px-4" onclick="switchWorkspaceTab(2)">
+                                Xem &amp; Đăng ký ca trực <i class="bi bi-arrow-right ms-1"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <form id="wsEventEditForm" onsubmit="handleWorkspaceEventUpdate(event)">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken ?? '') ?>">
+                        <input type="hidden" name="event_id" id="wsEditEventId" value="">
+                        <div class="row g-2">
+                            <div class="col-12 col-md-8">
+                                <label class="form-label fw-medium text-dark mb-1" style="font-size: 12px;">Tên sự kiện <span class="text-danger">*</span></label>
+                                <input type="text" name="title" id="wsEditTitle" class="form-control form-control-sm" required>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label fw-medium text-dark mb-1" style="font-size: 12px;">Trạng thái</label>
+                                <select name="status" id="wsEditStatus" class="form-select form-select-sm">
+                                    <option value="Published">Đã công bố (Mở tuyển)</option>
+                                    <option value="Completed">Đã hoàn thành</option>
+                                    <option value="Draft">Bản nháp</option>
+                                    <option value="Cancelled">Đã hủy</option>
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <div class="d-flex justify-content-between align-items-center gap-2 mb-1" style="min-width: 0;">
+                                    <label class="form-label fw-medium text-dark mb-0 text-truncate" style="font-size: 12px;">Phòng / Hội trường <span class="text-danger">*</span></label>
+                                    <span class="text-muted num-tabular text-nowrap flex-shrink-0" id="wsEditLocationCapacity" style="font-size: 11px;">—</span>
+                                </div>
+                                <select name="location_id" id="wsEditLocation" class="form-select form-select-sm" onchange="updateWorkspaceLocationCapacityHint()">
+                                    <?php foreach ($wsLocations as $loc): ?>
+                                    <option value="<?= (int)$loc['id'] ?>" data-capacity="<?= (int)$loc['capacity'] ?>"><?= htmlspecialchars($loc['name']) ?> (<?= (int)$loc['capacity'] ?> chỗ)</option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-medium text-dark mb-1" style="font-size: 12px;">Bộ môn phụ trách <span class="text-danger">*</span></label>
+                                <input type="text" name="department" id="wsEditDepartment" class="form-control form-control-sm">
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label fw-medium text-dark mb-1" style="font-size: 12px;">Bắt đầu <span class="text-danger">*</span></label>
+                                <input type="datetime-local" name="start_time" id="wsEditStart" class="form-control form-control-sm">
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label fw-medium text-dark mb-1" style="font-size: 12px;">Kết thúc <span class="text-danger">*</span></label>
+                                <input type="datetime-local" name="end_time" id="wsEditEnd" class="form-control form-control-sm">
+                            </div>
+                            <div class="col-12">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label fw-medium text-dark mb-0" style="font-size: 12px;">Mô tả sự kiện</label>
+                                    <span class="text-muted num-tabular" id="wsEditDescCount" style="font-size: 11px;">0 / 1.000</span>
+                                </div>
+                                <textarea name="description" id="wsEditDescription" class="form-control form-control-sm ws-compact-textarea" rows="2" maxlength="1000" oninput="updateWorkspaceDescCount()"></textarea>
+                            </div>
+                        </div>
+                        <div class="d-flex flex-wrap flex-md-nowrap justify-content-between align-items-center gap-2 mt-2.5 pt-2.5 border-top" style="border-color: rgba(17,17,17,0.06) !important;" id="wsEventCrudActions">
+                            <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-2.5 text-nowrap" id="wsBtnDeleteEvent" onclick="handleWorkspaceEventDelete()">
+                                <i class="bi bi-trash3 me-1"></i> Xóa sự kiện
+                            </button>
+                            <div class="d-flex align-items-center gap-1.5 flex-shrink-0">
+                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2.5 text-nowrap" onclick="resetWorkspaceEventForm()">
+                                    <i class="bi bi-arrow-counterclockwise me-1"></i> Khôi phục thay đổi
+                                </button>
+                                <button type="submit" class="btn btn-sm rounded-pill px-3 text-white fw-medium text-nowrap" id="wsBtnSaveEvent" style="background: #EA580C; border-color: #EA580C;">
+                                    <i class="bi bi-check2 me-1"></i> Lưu thay đổi
+                                </button>
+                            </div>
+                        </div>
+                    </form>
                 </div>
 
-                <div class="col-12 col-xl-4 d-flex flex-column gap-3">
-                    <div class="ws-surface-card p-3 p-md-4">
-                        <div class="d-flex align-items-center gap-2 mb-2 pb-2 border-bottom" style="border-color: rgba(17,17,17,0.06) !important;">
-                            <i class="bi bi-bar-chart text-muted"></i>
-                            <h3 class="mb-0 fw-semibold text-dark" style="font-size: 15px;">Tổng quan sự kiện</h3>
+                <div class="ws-overview-col">
+                    <div class="ws-surface-card ws-overview-card">
+                        <div class="d-flex align-items-center gap-2 mb-1.5 pb-1.5 border-bottom" style="border-color: rgba(17,17,17,0.06) !important;">
+                            <i class="bi bi-bar-chart text-muted" style="font-size: 13px;"></i>
+                            <h3 class="mb-0 fw-semibold text-dark" style="font-size: 14px;">Tổng quan sự kiện</h3>
                         </div>
                         <div id="wsOverviewKvList"></div>
                     </div>
 
                     <div class="ws-ai-hint-card" id="wsTab1AiHintCard">
-                        <div class="d-flex align-items-center justify-content-between mb-1.5">
-                            <span class="fw-semibold text-dark" style="font-size: 13px;"><i class="bi bi-stars me-1" style="color: #EA580C;"></i>Gợi ý từ AI</span>
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                            <span class="fw-semibold text-dark" style="font-size: 12.5px;"><i class="bi bi-stars me-1" style="color: #EA580C;"></i>Gợi ý từ AI</span>
                             <button type="button" class="btn btn-sm p-0 text-muted border-0 bg-transparent" onclick="switchWorkspaceTab(2)" title="Mở Ca trực & CTV">
                                 <i class="bi bi-chevron-right"></i>
                             </button>
                         </div>
-                        <p class="mb-0 text-muted" id="wsTab1AiHintText" style="font-size: 12.5px; line-height: 1.5;"></p>
+                        <p class="mb-0 text-muted" id="wsTab1AiHintText" style="font-size: 12px; line-height: 1.45;"></p>
                     </div>
                 </div>
             </div>

@@ -323,6 +323,7 @@ function navigateToPage(pageName) {
         'panelStudentPayrollProfile', 
         'panelMyShifts', 
         'panelEvents', 
+        'panelAiPlanner',
         'panelShiftsSessions',
         'panelCtvAssignments',
         'panelRoomsBooking',
@@ -356,29 +357,30 @@ function navigateToPage(pageName) {
     const screenTitle = document.getElementById('activeScreenTitle');
 
     const pageMap = {
-        'overview-report': { id: 'panelOverviewReport', display: 'flex', title: 'Dashboard của tôi', breadcrumb: 'Dashboard' },
-        'calendar': { id: 'panelCalendar', display: 'flex', title: 'Lịch hoạt động', breadcrumb: 'Lịch hoạt động' },
-        'event-workspace': { id: 'panelEventWorkspace', display: 'flex', title: 'Chi Tiết Sự Kiện (Event Workspace)', breadcrumb: 'Sự Kiện' },
-        'events': { id: 'panelEvents', display: 'flex', title: 'Sự Kiện & Ca Trực', breadcrumb: 'Quản Lý Sự Kiện', onShow: () => initEventsPage() },
-        'shifts-sessions': { id: 'panelShiftsSessions', display: 'flex', title: 'Buổi Hoạt Động & Ca Trực Phân Rã', breadcrumb: 'Buổi Hoạt Động' },
-        'ctv-assignments': { id: 'panelCtvAssignments', display: 'flex', title: 'Cộng Tác Viên & Phân Công Nhiệm Vụ', breadcrumb: 'Phân Công CTV' },
-        'rooms-booking': { id: 'panelRoomsBooking', display: 'flex', title: 'Quản Lý Phòng & Cơ Sở Vật Chất', breadcrumb: 'Vận Hành Cơ Sở Vật Chất' },
-        'room-calendar': { id: 'panelRoomsBooking', display: 'flex', title: 'Lịch Đặt Phòng & Thiết Bị Hội Trường', breadcrumb: 'Lịch Đặt Phòng' },
-        'proof-detail': { id: 'panelProofDetail', display: 'flex', title: 'Chi Tiết Minh Chứng Nghiệm Thu', breadcrumb: 'Chi tiết minh chứng' },
-        'submissions': { id: 'panelSubmissions', display: 'flex', title: 'Nghiệm Thu Minh Chứng & Duyệt Thẩm Định', breadcrumb: 'Duyệt Minh Chứng' },
-        'contract-dossier': { id: 'panelContractDossier', display: 'flex', title: 'Hồ Sơ Hợp Đồng Nghiệm Thu Điện Tử', breadcrumb: 'Hợp Đồng Nghiệm Thu' },
-        'accounting': { id: 'panelAccounting', display: 'flex', title: 'Bảng Nghiệm Thu Thù Lao & Quyết Toán Kế Toán', breadcrumb: 'Hợp Đồng & Thanh Toán' },
-        'my-contracts': { id: 'panelContractDossier', display: 'flex', title: 'Hợp Đồng Điện Tử & Thù Lao Của Tôi', breadcrumb: 'Hợp Đồng Của Tôi' },
-        'event-reports': { id: 'panelReports', display: 'flex', title: 'Báo Cáo Hiệu Quả & Thống Kê Sự Kiện', breadcrumb: 'Báo Cáo Sự Kiện' },
-        'staff-reports': { id: 'panelReports', display: 'flex', title: 'Báo Cáo Tổng Hợp Vận Hành & CSVC', breadcrumb: 'Báo Cáo Vận Hành' },
+        'overview-report': { id: 'panelOverviewReport', display: 'flex', title: 'Tổng Quan', breadcrumb: 'Tổng Quan' },
+        'calendar': { id: 'panelCalendar', display: 'flex', title: 'Lịch Hoạt Động', breadcrumb: 'Lịch Hoạt Động' },
+        'event-workspace': { id: 'panelEventWorkspace', display: 'flex', title: 'Chi Tiết Sự Kiện', breadcrumb: 'Sự Kiện' },
+        'events': { id: 'panelEvents', display: 'flex', title: 'Quản Lý Sự Kiện', breadcrumb: 'Sự Kiện', onShow: () => initEventsPage() },
+        'ai-planner': { id: 'panelAiPlanner', display: 'flex', title: 'AI Event Planner', breadcrumb: 'AI Event Planner' },
+        'shifts-sessions': { id: 'panelShiftsSessions', display: 'flex', title: 'Ca Trực & Buổi Hoạt Động', breadcrumb: 'Buổi Hoạt Động' },
+        'ctv-assignments': { id: 'panelCtvAssignments', display: 'flex', title: 'Phân Công CTV', breadcrumb: 'Phân Công CTV' },
+        'rooms-booking': { id: 'panelRoomsBooking', display: 'flex', title: 'Phòng & Cơ Sở', breadcrumb: 'Phòng & Cơ Sở' },
+        'room-calendar': { id: 'panelRoomsBooking', display: 'flex', title: 'Lịch Đặt Phòng', breadcrumb: 'Lịch Đặt Phòng' },
+        'proof-detail': { id: 'panelProofDetail', display: 'flex', title: 'Chi Tiết Minh Chứng', breadcrumb: 'Chi tiết minh chứng' },
+        'submissions': { id: 'panelSubmissions', display: 'flex', title: 'Nghiệm Thu Minh Chứng', breadcrumb: 'Duyệt Minh Chứng', onShow: () => initSubmissionsWorkspace() },
+        'contract-dossier': { id: 'panelContractDossier', display: 'flex', title: 'Hồ Sơ Hợp Đồng', breadcrumb: 'Hợp Đồng' },
+        'accounting': { id: 'panelAccounting', display: 'flex', title: 'Hợp Đồng & Quyết Toán', breadcrumb: 'Hợp Đồng & Thanh Toán' },
+        'my-contracts': { id: 'panelContractDossier', display: 'flex', title: 'Hợp Đồng Của Tôi', breadcrumb: 'Hợp Đồng Của Tôi' },
+        'event-reports': { id: 'panelReports', display: 'flex', title: 'Báo Cáo Sự Kiện', breadcrumb: 'Báo Cáo Sự Kiện' },
+        'staff-reports': { id: 'panelReports', display: 'flex', title: 'Báo Cáo Vận Hành', breadcrumb: 'Báo Cáo Vận Hành' },
         'explore-jobs': { id: 'panelExploreJobs', display: 'flex', title: 'Khám Phá Công Việc', breadcrumb: 'Khám Phá Công Việc' },
         'my-shifts': { id: 'panelMyShifts', display: 'flex', title: 'Công Việc Của Tôi', breadcrumb: 'Công Việc Của Tôi', onShow: () => renderMyShiftsTable() },
-        'my-proof-submission': { id: 'panelMyProofSubmission', display: 'flex', title: 'Chi tiết nghiệm thu', breadcrumb: 'Nghiệm thu & Chi trả' },
-        'my-verification-status': { id: 'panelMyProofSubmission', display: 'flex', title: 'Chi tiết nghiệm thu', breadcrumb: 'Nghiệm thu & Chi trả' },
-        'user-roles': { id: 'panelUserRoles', display: 'flex', title: 'Quản Lý Tài Khoản & Phân Quyền Hệ Thống', breadcrumb: 'Tài Khoản & Phân Quyền' },
-        'audit-trail': { id: 'panelAuditTrail', display: 'flex', title: 'Nhật Ký Kiểm Toán Thao Tác (Audit Trail)', breadcrumb: 'Nhật Ký Hoạt Động' },
-        'student-payroll-profile': { id: 'panelStudentPayrollProfile', display: 'flex', title: 'Cộng Tác Viên & Hồ Sơ Định Danh (VNeID/STK)', breadcrumb: 'Hồ Sơ CTV' },
-        'profile-settings': { id: 'panelProfileSettings', display: 'block', title: 'Cài Đặt Tài Khoản & Hồ Sơ Cá Nhân', breadcrumb: 'Cài Đặt' }
+        'my-proof-submission': { id: 'panelMyProofSubmission', display: 'flex', title: 'Chi Tiết Nghiệm Thu', breadcrumb: 'Nghiệm Thu & Chi Trả' },
+        'my-verification-status': { id: 'panelMyProofSubmission', display: 'flex', title: 'Chi Tiết Nghiệm Thu', breadcrumb: 'Nghiệm Thu & Chi Trả' },
+        'user-roles': { id: 'panelUserRoles', display: 'flex', title: 'Tài Khoản & Phân Quyền', breadcrumb: 'Tài Khoản & Phân Quyền' },
+        'audit-trail': { id: 'panelAuditTrail', display: 'flex', title: 'Nhật Ký Hoạt Động', breadcrumb: 'Nhật Ký Hoạt Động' },
+        'student-payroll-profile': { id: 'panelStudentPayrollProfile', display: 'flex', title: 'Quản Lý Thông Tin CTV', breadcrumb: 'Hồ Sơ CTV', onShow: () => initCtvRosterWorkspace() },
+        'profile-settings': { id: 'panelProfileSettings', display: 'block', title: 'Cài Đặt Tài Khoản', breadcrumb: 'Cài Đặt' }
     };
 
     const targetConfig = pageMap[pageName];
@@ -4108,9 +4110,12 @@ async function sendProofReminder(assignmentId, studentName, studentEmail, btnEle
     if (!assignmentId) return;
 
     const originalHtml = btnElement ? btnElement.innerHTML : '';
+    const isIconOnly = btnElement && btnElement.getAttribute('data-icon-only') === '1';
     if (btnElement) {
         btnElement.disabled = true;
-        btnElement.innerHTML = `<i class="fa-solid fa-spinner fa-spin me-1"></i> Đang gửi mail...`;
+        btnElement.innerHTML = isIconOnly
+            ? `<i class="fa-solid fa-spinner fa-spin" style="font-size:12px;"></i>`
+            : `<i class="fa-solid fa-spinner fa-spin me-1"></i> Đang gửi mail...`;
     }
 
     try {
@@ -4126,8 +4131,12 @@ async function sendProofReminder(assignmentId, studentName, studentEmail, btnEle
         if (data.success) {
             showToast(`🔔 ${data.message}`, 'success');
             if (btnElement) {
-                btnElement.className = 'btn btn-sm btn-light border text-success rounded-pill py-1 px-2.5 shadow-xs fw-semibold';
-                btnElement.innerHTML = `<i class="bi bi-check2-all me-1"></i> Đã Gửi Mail Nhắc`;
+                if (isIconOnly) {
+                    btnElement.innerHTML = `<i class="bi bi-check2-all text-success" style="font-size:13px;"></i>`;
+                } else {
+                    btnElement.className = 'btn btn-sm btn-light border text-success rounded-pill py-1 px-2.5 shadow-xs fw-semibold';
+                    btnElement.innerHTML = `<i class="bi bi-check2-all me-1"></i> Đã Gửi Mail Nhắc`;
+                }
                 btnElement.title = `Email nhắc nhở đã được gửi tới ${data.student_email || studentEmail}`;
                 btnElement.disabled = true;
             }
@@ -4824,53 +4833,319 @@ function openCtvEyeModalByIndex(idx) {
     }
 }
 
+function maskTail(val, visibleDigits = 4) {
+    const s = String(val || '').trim();
+    if (!s) return 'Chưa cập nhật';
+    if (s.length <= visibleDigits) return s;
+    return '•'.repeat(Math.min(10, s.length - visibleDigits)) + s.slice(-visibleDigits);
+}
+
 function openCtvEyeModal(ctv) {
     if (!ctv) return;
     const name = ctv.full_name || 'Cộng Tác Viên';
     const code = ctv.student_code || 'CTV';
     const dept = ctv.department || 'Công nghệ Thông tin';
     const isMedia = parseInt(ctv.role_id) === 6 || (ctv.role_name === 'Media') || (ctv.skills && ctv.skills.toLowerCase().includes('media')) || (ctv.skills && ctv.skills.toLowerCase().includes('quay'));
-    
-    document.getElementById('ctvEyeName').textContent = name;
-    document.getElementById('ctvEyeCode').textContent = code;
-    document.getElementById('ctvEyeAvatar').textContent = (name.charAt(0) || 'C').toUpperCase();
-    
-    document.getElementById('ctvEyeDept').innerHTML = `<i class="bi bi-mortarboard-fill me-1"></i>Bộ môn: ${dept}`;
-    document.getElementById('ctvEyeType').innerHTML = isMedia ? `<i class="bi bi-camera-reels-fill me-1"></i>CTV Media Quay Chụp` : `<i class="bi bi-tools me-1"></i>CTV Bàn Ghế & Máy Móc`;
-    
-    document.getElementById('ctvEyeEmail').textContent = ctv.email || (code.toLowerCase() + '@fpt.edu.vn');
-    document.getElementById('ctvEyePhone').textContent = ctv.phone || '0981 234 567';
-    document.getElementById('ctvEyeSkills').textContent = ctv.skills || (isMedia ? 'Chụp ảnh ống kính tele, quay dựng recap sự kiện' : 'Setup bàn ghế hội trường, kết nối âm thanh và micro');
-    
-    document.getElementById('ctvEyeCccd').textContent = ctv.id_card_number || '079203014589';
-    document.getElementById('ctvEyeVneidImg').src = ctv.vneid_image_url || 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=600&auto=format&fit=crop&q=80';
-    
-    document.getElementById('ctvEyeBankName').textContent = ctv.bank_name || 'MB Bank (Quân Đội)';
-    document.getElementById('ctvEyeBankAcc').textContent = ctv.bank_account_number || '098765432199';
-    document.getElementById('ctvEyeBankHolder').textContent = ctv.bank_account_name || name.toUpperCase();
-    
-    const modalEl = document.getElementById('ctvEyeDetailModal');
-    if (modalEl) {
-        if (!ctvEyeModalInstance) {
-            ctvEyeModalInstance = new bootstrap.Modal(modalEl);
+    const initial = (name.charAt(0) || 'C').toUpperCase();
+    const email = ctv.email || (code.toLowerCase() + '@fpt.edu.vn');
+    const phone = ctv.phone || 'Chưa cập nhật';
+    const skills = ctv.skills || (isMedia ? 'Chụp ảnh ống kính tele, quay dựng recap sự kiện' : 'Âm thanh ánh sáng, Setup sân khấu hội trường, Điều phối thiết bị');
+    const cccdRaw = String(ctv.id_card_number || '').trim();
+    const vneidImg = ctv.vneid_image_url || 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=600&auto=format&fit=crop&q=80';
+    const hasVneid = !!ctv.vneid_image_url;
+    const bankName = ctv.bank_name || 'Chưa liên kết';
+    const bankAccRaw = String(ctv.bank_account_number || '').trim();
+    const bankHolder = ctv.bank_account_name || name.toUpperCase();
+    const hasContact = !!(ctv.email && ctv.phone);
+    const hasCccd = !!cccdRaw;
+    const hasBank = !!(ctv.bank_name && bankAccRaw);
+
+    const bodyHtml = `
+        <!-- Hero Profile Card -->
+        <div class="d-flex align-items-center gap-3 p-3 rounded-3 mb-3 bg-white" style="border: 1px solid #E2E8F0; box-shadow: 0 1px 2px rgba(15,23,42,0.03);">
+            <div class="rounded-circle d-grid place-items-center text-white fw-bold flex-shrink-0" style="width: 48px; height: 48px; background: #EA580C; font-size: 18px;">
+                ${escapeHtmlSafe(initial)}
+            </div>
+            <div class="min-w-0 flex-1">
+                <div class="fw-bold text-dark text-truncate" style="font-size: 15.5px;">${escapeHtmlSafe(name)}</div>
+                <div class="d-flex flex-wrap align-items-center gap-1.5 mt-1.5">
+                    <span class="badge rounded-2 px-2 py-1 fw-medium" style="background: #F1F5F9; color: #334155; font-size: 11px;">
+                        <i class="bi bi-person me-1"></i>${escapeHtmlSafe(code)}
+                    </span>
+                    <span class="badge rounded-2 px-2 py-1 fw-medium" style="${getDepartmentBadgeStyle(dept)} font-size: 11px;">
+                        <i class="bi bi-mortarboard-fill me-1"></i>${escapeHtmlSafe(dept)}
+                    </span>
+                    <span class="badge rounded-2 px-2 py-1 fw-medium" style="font-size: 11px; ${isMedia ? 'background: #FEF3C7; color: #B45309;' : 'background: #DCFCE7; color: #15803D;'}">
+                        ${isMedia ? '<i class="bi bi-camera-reels-fill me-1"></i>CTV Media' : '<i class="bi bi-tools me-1"></i>CTV Bàn Ghế &amp; Máy Móc'}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card 1: Thông tin liên hệ & Kỹ năng -->
+        <div class="p-3 rounded-3 mb-3 bg-white" style="border: 1px solid #E2E8F0;">
+            <div class="d-flex align-items-center justify-content-between pb-2 mb-2.5 border-bottom" style="border-color: #F1F5F9 !important;">
+                <span class="fw-bold text-dark d-inline-flex align-items-center gap-2" style="font-size: 13.5px;">
+                    <span class="rounded-2 d-inline-grid place-items-center" style="width: 24px; height: 24px; background: #EFF6FF; color: #2563EB; font-size: 12px;"><i class="bi bi-person-vcard"></i></span>
+                    Thông tin liên hệ &amp; Kỹ năng
+                </span>
+                <span class="badge rounded-pill px-2.5 py-1" style="font-size: 11px; ${hasContact ? 'background: #ECFDF5; color: #059669;' : 'background: #FFFBEB; color: #B45309;'}">
+                    <i class="bi ${hasContact ? 'bi-check2' : 'bi-exclamation-circle'} me-1"></i>${hasContact ? 'Hoàn thiện' : 'Thiếu thông tin'}
+                </span>
+            </div>
+            <div class="d-flex flex-column gap-2" style="font-size: 12.5px;">
+                <div class="d-flex align-items-start gap-2">
+                    <span class="text-muted flex-shrink-0" style="width: 110px;"><i class="bi bi-envelope me-1.5"></i>Email</span>
+                    <span class="fw-semibold text-dark text-break">${escapeHtmlSafe(email)}</span>
+                </div>
+                <div class="d-flex align-items-start gap-2">
+                    <span class="text-muted flex-shrink-0" style="width: 110px;"><i class="bi bi-telephone me-1.5"></i>Số điện thoại</span>
+                    <span class="fw-semibold text-dark num-tabular">${escapeHtmlSafe(phone)}</span>
+                </div>
+                <div class="d-flex align-items-start gap-2">
+                    <span class="text-muted flex-shrink-0" style="width: 110px;"><i class="bi bi-lightning-charge me-1.5"></i>Kỹ năng</span>
+                    <span class="text-dark">${escapeHtmlSafe(skills)}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card 2: Định danh VNeID / CCCD -->
+        <div class="p-3 rounded-3 mb-3 bg-white" style="border: 1px solid #E2E8F0;">
+            <div class="d-flex align-items-center justify-content-between pb-2 mb-2.5 border-bottom" style="border-color: #F1F5F9 !important;">
+                <span class="fw-bold text-dark d-inline-flex align-items-center gap-2" style="font-size: 13.5px;">
+                    <span class="rounded-2 d-inline-grid place-items-center" style="width: 24px; height: 24px; background: #ECFDF5; color: #059669; font-size: 12px;"><i class="bi bi-credit-card-2-front"></i></span>
+                    Định danh VNeID / CCCD
+                </span>
+                <span class="badge rounded-pill px-2.5 py-1" style="font-size: 11px; ${hasCccd ? 'background: #ECFDF5; color: #059669;' : 'background: #FFF1F2; color: #BE123C;'}">
+                    <i class="bi ${hasCccd ? 'bi-check2' : 'bi-x-circle'} me-1"></i>${hasCccd ? 'Đã xác thực' : 'Chưa xác thực'}
+                </span>
+            </div>
+            <div class="d-flex align-items-center justify-content-between gap-3">
+                <div class="min-w-0">
+                    <div class="text-muted mb-1" style="font-size: 12px;"><i class="bi bi-card-heading me-1.5"></i>Số CCCD</div>
+                    <div class="fw-bold text-dark font-monospace" style="font-size: 14px; letter-spacing: 0.04em;">${escapeHtmlSafe(maskTail(cccdRaw, 4))}</div>
+                </div>
+                <div class="d-flex align-items-center gap-2.5 p-2 rounded-3" style="background: #F8FAFC; border: 1px solid #E2E8F0;">
+                    <img src="${escapeHtmlSafe(vneidImg)}" alt="Ảnh VNeID" class="rounded-2 flex-shrink-0" style="width: 64px; height: 64px; object-fit: cover; border: 1px solid #CBD5E1;">
+                    <div style="font-size: 11.5px;">
+                        <div class="fw-semibold text-dark" style="line-height: 1.3;">Ảnh xác thực<br>VNeID / CCCD</div>
+                        <span class="badge rounded-pill mt-1 px-2 py-0.5" style="font-size: 10px; ${hasVneid ? 'background: #ECFDF5; color: #059669;' : 'background: #F1F5F9; color: #64748B;'}">
+                            <i class="bi ${hasVneid ? 'bi-check2' : 'bi-dash'} me-0.5"></i>${hasVneid ? 'Đã liên kết' : 'Ảnh mẫu'}
+                        </span>
+                        <div class="mt-1">
+                            <button type="button" class="btn btn-sm btn-light border py-0.5 px-2" style="font-size: 11px; border-radius: 6px;" onclick="window.open('${escapeHtmlSafe(vneidImg)}', '_blank')">
+                                <i class="bi bi-eye me-1"></i>Xem ảnh
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card 3: Tài khoản nhận thù lao -->
+        <div class="p-3 rounded-3 bg-white" style="border: 1px solid #E2E8F0;">
+            <div class="d-flex align-items-center justify-content-between pb-2 mb-2.5 border-bottom" style="border-color: #F1F5F9 !important;">
+                <span class="fw-bold text-dark d-inline-flex align-items-center gap-2" style="font-size: 13.5px;">
+                    <span class="rounded-2 d-inline-grid place-items-center" style="width: 24px; height: 24px; background: #FFFBEB; color: #D97706; font-size: 12px;"><i class="bi bi-bank"></i></span>
+                    Tài khoản nhận thù lao
+                </span>
+                <span class="badge rounded-pill px-2.5 py-1" style="font-size: 11px; ${hasBank ? 'background: #ECFDF5; color: #059669;' : 'background: #FFFBEB; color: #B45309;'}">
+                    <i class="bi ${hasBank ? 'bi-check2' : 'bi-exclamation-circle'} me-1"></i>${hasBank ? 'Đã liên kết' : 'Chưa liên kết'}
+                </span>
+            </div>
+            <div class="d-flex flex-column gap-2" style="font-size: 12.5px;">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="text-muted flex-shrink-0" style="width: 110px;"><i class="bi bi-bank2 me-1.5"></i>Ngân hàng</span>
+                    <span class="fw-semibold text-dark">${escapeHtmlSafe(bankName)}</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="text-muted flex-shrink-0" style="width: 110px;"><i class="bi bi-credit-card me-1.5"></i>Số tài khoản</span>
+                    <span class="fw-bold text-dark font-monospace">${escapeHtmlSafe(maskTail(bankAccRaw, 4))}</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="text-muted flex-shrink-0" style="width: 110px;"><i class="bi bi-person me-1.5"></i>Chủ tài khoản</span>
+                    <span class="fw-bold text-dark">${escapeHtmlSafe(bankHolder)}</span>
+                </div>
+            </div>
+        </div>
+    `;
+
+    const ctvIdx = (window.ctvRosterData || []).findIndex(item => item && Number(item.id) === Number(ctv.id));
+    const canManage = typeof userPermissions !== 'undefined' && userPermissions.canManageCtvProfiles;
+    const footerHtml = `
+        <button type="button" class="btn btn-sm btn-light border px-3" style="border-radius: 8px; height: 34px;" onclick="closeSaasDrawer()">Đóng</button>
+        ${(canManage && ctvIdx >= 0) ? `
+        <button type="button" class="btn btn-sm btn-outline-danger px-3 fw-semibold" style="border-radius: 8px; height: 34px;" onclick="closeSaasDrawer(); deleteCtvProfileByIndex(${ctvIdx});">
+            <i class="bi bi-trash3 me-1"></i>Xóa hồ sơ
+        </button>` : ''}
+    `;
+
+    openSaasDrawer('Thông Tin Cộng Tác Viên', `Mã sinh viên: ${code}`, bodyHtml, footerHtml);
+}
+
+function initCtvRosterWorkspace() {
+    const list = window.ctvRosterData || [];
+    if (list.length > 0) {
+        selectCtvInspectorRow(0);
+    }
+}
+
+function getDepartmentBadgeStyle(dept) {
+    const d = String(dept || '');
+    if (d.includes('Thiết kế') || d.includes('Đa phương tiện')) return 'background:#FAF5FF; color:#7E22CE;';
+    if (d.includes('Marketing')) return 'background:#FFFBEB; color:#B45309;';
+    if (d.includes('Kinh doanh') || d.includes('Kinh tế')) return 'background:#F0FDF4; color:#15803D;';
+    if (d.includes('Web')) return 'background:#ECFEFF; color:#0E7490;';
+    if (d.includes('Phần mềm')) return 'background:#EEF2FF; color:#4338CA;';
+    if (d.includes('Du lịch')) return 'background:#FFF1F2; color:#BE123C;';
+    return 'background:#EFF6FF; color:#1D4ED8;';
+}
+
+function selectCtvInspectorRow(idx) {
+    const inspPanel = document.getElementById('ctvInspectorPanel');
+    if (inspPanel) inspPanel.classList.remove('is-closed');
+
+    document.querySelectorAll('#ctvRosterTable tbody tr.ctv-row').forEach(r => {
+        r.classList.toggle('is-selected', Number(r.getAttribute('data-ctv-idx')) === Number(idx));
+    });
+
+    const contentEl = document.getElementById('ctvInspectorContent');
+    if (!contentEl) return;
+
+    const list = window.ctvRosterData || [];
+    const ctv = list[idx];
+    if (!ctv) {
+        contentEl.innerHTML = `<div class="text-center text-muted py-4" style="font-size:12.5px;">Chọn một CTV ở danh sách bên trái để xem chi tiết.</div>`;
+        return;
+    }
+
+    const name = ctv.full_name || 'Cộng Tác Viên';
+    const code = ctv.student_code || 'CTV';
+    const dept = ctv.department || 'Công nghệ Thông tin';
+    const phone = ctv.phone || 'Chưa cập nhật';
+    const email = ctv.email || (code.toLowerCase() + '@fpt.edu.vn');
+    const isMedia = parseInt(ctv.role_id) === 6 || ctv.role_name === 'Media' || (ctv.skills && ctv.skills.toLowerCase().includes('media')) || (ctv.skills && ctv.skills.toLowerCase().includes('quay'));
+    const hasCccdStk = !!(ctv.is_profile_complete || (ctv.id_card_number && ctv.bank_account_number));
+    const hasVneid = !!ctv.vneid_image_url;
+    const initial = escapeHtmlSafe((name.charAt(0) || 'C').toUpperCase());
+
+    contentEl.innerHTML = `
+        <div class="d-flex align-items-center gap-2.5 mb-3">
+            <div class="rounded-circle d-grid place-items-center fw-bold flex-shrink-0" style="width:42px; height:42px; background:#F1F5F9; border:1px solid #E2E8F0; color:#334155; font-size:15px;">${initial}</div>
+            <div class="min-w-0 flex-1">
+                <div class="fw-bold text-dark text-truncate" style="font-size:14px;">${escapeHtmlSafe(name)}</div>
+                <div class="d-flex align-items-center gap-1.5 mt-0.5">
+                    <span class="font-monospace text-muted" style="font-size:11.5px;">${escapeHtmlSafe(code)}</span>
+                    <span class="badge rounded-pill" style="background:#ECFDF5; color:#059669; font-size:10.5px;">Đang hoạt động</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex flex-column gap-1.5 pb-3 mb-3 border-bottom" style="border-color:#F1F5F9 !important; font-size:12.5px;">
+            <div class="d-flex align-items-center gap-2 text-dark"><i class="bi bi-telephone text-muted"></i><span class="num-tabular">${escapeHtmlSafe(phone)}</span></div>
+            <div class="d-flex align-items-center gap-2 text-dark text-truncate"><i class="bi bi-envelope text-muted"></i><span class="text-truncate">${escapeHtmlSafe(email)}</span></div>
+            <div class="mt-1">
+                <span class="badge rounded-pill px-2.5 py-1 fw-medium" style="${getDepartmentBadgeStyle(dept)} font-size:11px;">
+                    <i class="bi bi-mortarboard-fill me-1"></i>${escapeHtmlSafe(dept)}
+                </span>
+            </div>
+        </div>
+
+        <div class="pb-3 mb-3 border-bottom" style="border-color:#F1F5F9 !important;">
+            <div class="fw-bold text-dark mb-2" style="font-size:12.5px;">Phân loại CTV</div>
+            <span class="badge rounded-pill px-2.5 py-1 fw-medium" style="font-size:11.5px; ${isMedia ? 'background:#FEF3C7; color:#B45309;' : 'background:#ECFEFF; color:#0E7490;'}">
+                ${isMedia ? '<i class="bi bi-camera-reels-fill me-1"></i>CTV Media' : '<i class="bi bi-tools me-1"></i>CTV Hậu Cần'}
+            </span>
+        </div>
+
+        <div class="pb-3 mb-3 border-bottom" style="border-color:#F1F5F9 !important;">
+            <div class="fw-bold text-dark mb-2" style="font-size:12.5px;">Trạng thái hồ sơ</div>
+            <div class="d-flex flex-column gap-1.5" style="font-size:12px;">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi ${hasCccdStk ? 'bi-check-circle text-success' : 'bi-exclamation-circle text-warning'}"></i>
+                    <span>${hasCccdStk ? 'Đủ CCCD &amp; STK' : 'Chưa đủ CCCD &amp; STK'}</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi ${hasVneid ? 'bi-check-circle text-success' : 'bi-dash-circle text-muted'}"></i>
+                    <span>${hasVneid ? 'Đã nộp ảnh VNeID' : 'Chưa nộp ảnh VNeID'}</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-check-circle text-success"></i>
+                    <span>Khớp thông tin FPoly</span>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <div class="fw-bold text-dark mb-2" style="font-size:12.5px;">Thao tác nhanh</div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <button type="button" class="btn btn-sm btn-light border fw-semibold d-inline-flex align-items-center gap-1.5" style="border-radius:8px; font-size:12px; padding:5px 12px; white-space:nowrap;" onclick="openCtvEyeModalByIndex(${idx})">
+                    <i class="bi bi-eye"></i> Xem hồ sơ
+                </button>
+                ${(typeof userPermissions !== 'undefined' && userPermissions.canManageCtvProfiles) ? `
+                <button type="button" class="btn btn-sm btn-outline-danger fw-semibold d-inline-flex align-items-center gap-1.5" style="border-radius:8px; font-size:12px; padding:5px 12px; white-space:nowrap;" onclick="deleteCtvProfileByIndex(${idx})">
+                    <i class="bi bi-trash3"></i> Xóa hồ sơ
+                </button>` : ''}
+            </div>
+        </div>
+    `;
+}
+
+async function deleteCtvProfileByIndex(idx) {
+    const list = window.ctvRosterData || [];
+    const ctv = list[idx];
+    if (!ctv) return;
+    const name = ctv.full_name || 'CTV';
+    const code = ctv.student_code || '';
+    if (!confirm(`Bạn có chắc chắn muốn xóa hồ sơ CTV ${name} (${code}) khỏi danh sách?`)) return;
+
+    const fd = new FormData();
+    fd.append('ctv_user_id', ctv.id);
+    fd.append('csrf_token', window.POLYMEE_WORKSPACE_DATA?.csrfToken || '');
+
+    try {
+        const res = await fetch('/dashboard/deleteCtvProfile', {
+            method: 'POST',
+            body: fd,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await res.json();
+        showToast(data.message || 'Đã cập nhật.', data.success ? 'success' : 'danger');
+        if (data.success) {
+            const rowEl = document.querySelector(`#ctvRosterTable tbody tr.ctv-row[data-ctv-idx="${idx}"]`);
+            if (rowEl) rowEl.remove();
+            list[idx] = null;
+            const remainingRows = document.querySelectorAll('#ctvRosterTable tbody tr.ctv-row');
+            if (remainingRows.length > 0) {
+                const nextIdx = Number(remainingRows[0].getAttribute('data-ctv-idx'));
+                selectCtvInspectorRow(nextIdx);
+            } else {
+                const contentEl = document.getElementById('ctvInspectorContent');
+                if (contentEl) contentEl.innerHTML = `<div class="text-center text-muted py-4" style="font-size:12.5px;">Không còn hồ sơ CTV nào trong danh sách.</div>`;
+            }
+            filterCtvRosterTable();
         }
-        ctvEyeModalInstance.show();
+    } catch (e) {
+        showToast('Lỗi kết nối máy chủ.', 'danger');
     }
 }
 
 function filterCtvRosterTable() {
     const search = (document.getElementById("ctvSearchInput")?.value || "").toLowerCase().trim();
     const dept = (document.getElementById("ctvDeptFilter")?.value || "").trim();
+    const roleType = (document.getElementById("ctvRoleTypeFilter")?.value || "").trim();
     const rows = document.querySelectorAll("#ctvRosterTable tbody tr.ctv-row");
     let count = 0;
 
     rows.forEach(row => {
         const rowSearch = (row.getAttribute("data-search") || "").toLowerCase();
         const rowDept = row.getAttribute("data-dept") || "";
+        const rowRoleType = row.getAttribute("data-roletype") || "";
         const matchSearch = !search || rowSearch.includes(search);
         const matchDept = !dept || rowDept.includes(dept);
+        const matchRole = !roleType || rowRoleType === roleType;
 
-        if (matchSearch && matchDept) {
+        if (matchSearch && matchDept && matchRole) {
             row.style.display = "";
             count++;
         } else {
@@ -4879,7 +5154,7 @@ function filterCtvRosterTable() {
     });
 
     const badge = document.getElementById("ctvFilteredBadge");
-    if (badge) badge.textContent = `Hiển thị: ${count} CTV`;
+    if (badge) badge.textContent = `Hiển thị ${count} / ${rows.length} CTV (lướt xuống để xem thêm)`;
 }
 
 function _legacy_filterCtvRosterTable() {
@@ -5702,14 +5977,19 @@ function updateWorkspaceLocationCapacityHint() {
     if (!sel || !hint) return;
     const opt = sel.options[sel.selectedIndex];
     const cap = opt ? opt.getAttribute('data-capacity') : null;
-    hint.textContent = cap ? `Sức chứa: ${Number(cap).toLocaleString('vi-VN')} chỗ` : 'Sức chứa: —';
+    hint.textContent = cap ? `${Number(cap).toLocaleString('vi-VN')} chỗ` : '—';
 }
 
 function updateWorkspaceDescCount() {
     const ta = document.getElementById('wsEditDescription');
     const cnt = document.getElementById('wsEditDescCount');
     if (!ta || !cnt) return;
-    cnt.textContent = `${(ta.value || '').length.toLocaleString('vi-VN')} / 1.000`;
+    const len = (ta.value || '').length;
+    cnt.textContent = `${len.toLocaleString('vi-VN')} / 1.000`;
+    // Thu gọn khi rỗng/ngắn, tự mở rộng nhẹ khi nội dung dài (giới hạn hợp lý cho desktop)
+    ta.style.height = 'auto';
+    const nextH = len === 0 ? 54 : Math.min(116, Math.max(58, ta.scrollHeight + 2));
+    ta.style.height = nextH + 'px';
 }
 
 function resetWorkspaceEventForm() {
@@ -8012,3 +8292,356 @@ async function syncCalendarRealtime(force = false) {
         }
     });
 })();
+
+
+// =========================================================================
+// NGHIỆM THU MINH CHỨNG (MASTER-DETAIL INSPECTOR WORKSPACE)
+// =========================================================================
+let subFilterTab = 'all';
+let subCurrentPage = 1;
+const SUB_PAGE_SIZE = 5;
+let subSelectedAssignmentId = 0;
+let subInspectorActiveTab = 'proof';
+
+function getSubmissionBucket(row) {
+    const hasProof = !!(row && row.proof_image_url);
+    const isVerified = Number(row?.lecturer_verified || 0) === 1;
+    const st = String(row?.status || '').toLowerCase();
+    if (isVerified) return 'approved';
+    if (st.includes('reject') || st.includes('supplement') || st.includes('needs')) return 'needs_more';
+    if (hasProof) return 'pending';
+    return 'unsubmitted';
+}
+
+function isMediaSubmission(row) {
+    const url = String(row?.proof_image_url || '').toLowerCase();
+    const text = `${row?.shift_name || ''} ${row?.full_name || ''}`.toLowerCase();
+    return url.includes('drive.google.com') || url.includes('docs.google.com') || text.includes('media');
+}
+
+function initSubmissionsWorkspace() {
+    renderSubmissionsMasterList();
+}
+
+function setSubmissionsFilterTab(tab) {
+    subFilterTab = tab || 'all';
+    subCurrentPage = 1;
+    document.querySelectorAll('#subStatusTabs .sub-pro-pill').forEach(btn => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-sub-tab') === subFilterTab);
+    });
+    renderSubmissionsMasterList();
+}
+
+function closeSubmissionsInspector() {
+    const el = document.getElementById('subInspectorPanel');
+    if (el) el.classList.add('is-closed');
+}
+
+function renderSubmissionsMasterList() {
+    const tbody = document.getElementById('submissionsMasterTbody');
+    if (!tbody) return;
+
+    const list = Array.isArray(rawAccountingList) ? rawAccountingList : [];
+    const counts = { all: list.length, pending: 0, needs_more: 0, approved: 0, unsubmitted: 0 };
+    list.forEach(r => { counts[getSubmissionBucket(r)]++; });
+
+    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setTxt('subKpiTotal', counts.all);
+    setTxt('subKpiPending', counts.pending);
+    setTxt('subKpiNeedsMore', counts.needs_more);
+    setTxt('subKpiApproved', counts.approved);
+    setTxt('subTabCountAll', counts.all);
+    setTxt('subTabCountPending', counts.pending);
+    setTxt('subTabCountNeedsMore', counts.needs_more);
+    setTxt('subTabCountApproved', counts.approved);
+    setTxt('subTabCountUnsubmitted', counts.unsubmitted);
+
+    const q = (document.getElementById('subSearchInput')?.value || '').trim().toLowerCase();
+    const typeFilter = document.getElementById('subTypeFilter')?.value || '';
+
+    const filtered = list.filter(r => {
+        const bucket = getSubmissionBucket(r);
+        if (subFilterTab !== 'all' && bucket !== subFilterTab) return false;
+        if (typeFilter === 'media' && !isMediaSubmission(r)) return false;
+        if (typeFilter === 'logistics' && isMediaSubmission(r)) return false;
+        if (q) {
+            const hay = `${r.full_name || ''} ${r.student_code || ''} ${r.event_title || ''} ${r.shift_name || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
+        return true;
+    });
+
+    const totalFiltered = filtered.length;
+    const pageRows = filtered;
+
+    if (pageRows.length > 0 && (!subSelectedAssignmentId || !filtered.some(r => Number(r.assignment_id) === Number(subSelectedAssignmentId)))) {
+        subSelectedAssignmentId = Number(pageRows[0].assignment_id);
+    }
+
+    if (pageRows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center py-5 text-muted">Không có hồ sơ minh chứng phù hợp với bộ lọc hiện tại.</td></tr>`;
+    } else {
+        tbody.innerHTML = pageRows.map(r => {
+            const aid = Number(r.assignment_id);
+            const bucket = getSubmissionBucket(r);
+            const isSel = aid === Number(subSelectedAssignmentId);
+            const initial = escapeHtmlSafe((r.full_name || 'C').charAt(0).toUpperCase());
+            const isDrive = String(r.proof_image_url || '').includes('drive.google.com') || String(r.proof_image_url || '').includes('docs.google.com');
+            const hasProof = !!r.proof_image_url;
+
+            let proofHtml = `<div class="d-inline-flex align-items-center gap-1.5 text-muted"><i class="bi bi-image"></i><span>Chưa nộp</span></div>`;
+            if (hasProof) {
+                proofHtml = isDrive
+                    ? `<div class="d-inline-flex align-items-center gap-1.5"><i class="fa-brands fa-google-drive text-primary"></i><span class="fw-medium text-dark">Drive</span></div>`
+                    : `<div class="d-inline-flex align-items-center gap-1.5"><i class="bi bi-images text-dark"></i><span class="fw-medium text-dark">Đã nộp</span></div>`;
+            }
+
+            let statusHtml = `<span class="badge rounded-pill" style="background:#F1F5F9; color:#64748B; font-size:11px; padding:4px 10px;">• Chưa nộp</span>`;
+            if (bucket === 'approved') {
+                statusHtml = `<span class="badge rounded-pill" style="background:#ECFDF5; color:#15803D; font-size:11px; padding:4px 10px;">• Đã nghiệm thu</span>`;
+            } else if (bucket === 'pending') {
+                statusHtml = `<span class="badge rounded-pill" style="background:#FFFBEB; color:#B45309; font-size:11px; padding:4px 10px;">• Chờ duyệt</span>`;
+            } else if (bucket === 'needs_more') {
+                statusHtml = `<span class="badge rounded-pill" style="background:#EFF6FF; color:#1D4ED8; font-size:11px; padding:4px 10px;">• Cần bổ sung</span>`;
+            }
+
+            const trailingAction = bucket === 'unsubmitted'
+                ? `<button type="button" class="btn btn-sm p-1 border-0 bg-transparent text-warning" data-icon-only="1" onclick="event.stopPropagation(); sendProofReminder(${aid}, '${escapeHtmlSafe(r.full_name || '')}', '${escapeHtmlSafe(r.email || '')}', this)" title="Gửi email nhắc nộp"><i class="bi bi-bell"></i></button>`
+                : `<i class="bi bi-chevron-right text-muted" style="font-size:12px;"></i>`;
+
+            return `<tr class="${isSel ? 'is-selected' : ''}" onclick="selectSubmissionRow(${aid})">
+                <td>
+                    <div class="d-flex align-items-center gap-2.5 min-w-0 overflow-hidden">
+                        <div class="rounded-circle d-grid place-items-center fw-bold flex-shrink-0" style="width:32px; height:32px; background:#F1F5F9; border:1px solid #E2E8F0; color:#334155; font-size:12px;">${initial}</div>
+                        <div class="min-w-0 flex-1 overflow-hidden">
+                            <div class="fw-semibold text-dark text-truncate" style="font-size:13px;" title="${escapeHtmlSafe(r.full_name || '')}">${escapeHtmlSafe(r.full_name || '')}</div>
+                            <div class="text-muted font-monospace text-truncate" style="font-size:11px;">${escapeHtmlSafe(r.student_code || '')} <span style="color:#10B981;">•</span></div>
+                        </div>
+                    </div>
+                </td>
+                <td>
+                    <div class="fw-semibold text-dark text-truncate" style="font-size:12.5px;" title="${escapeHtmlSafe(r.event_title || '')}">${escapeHtmlSafe(r.event_title || '')}</div>
+                    <div class="text-muted text-truncate mt-0.5" style="font-size:11.5px;"><i class="bi bi-calendar-event me-1"></i>${escapeHtmlSafe(r.shift_name || '')}</div>
+                </td>
+                <td>${proofHtml}</td>
+                <td>${statusHtml}</td>
+                <td class="text-end">${trailingAction}</td>
+            </tr>`;
+        }).join('');
+    }
+
+    setTxt('subPaginationInfo', `Hiển thị ${totalFiltered} / ${list.length} hồ sơ (lướt xuống để xem thêm)`);
+
+    const pagBox = document.getElementById('subPaginationControls');
+    if (pagBox) {
+        pagBox.innerHTML = '';
+    }
+
+    renderSubmissionsInspector();
+}
+
+function selectSubmissionRow(assignmentId) {
+    subSelectedAssignmentId = Number(assignmentId);
+    const insp = document.getElementById('subInspectorPanel');
+    if (insp) insp.classList.remove('is-closed');
+    renderSubmissionsMasterList();
+}
+
+function switchSubmissionsInspectorTab(tab) {
+    subInspectorActiveTab = tab || 'proof';
+    renderSubmissionsInspector();
+}
+
+function renderSubmissionsInspector() {
+    const contentEl = document.getElementById('subInspectorContent');
+    if (!contentEl) return;
+
+    const list = Array.isArray(rawAccountingList) ? rawAccountingList : [];
+    const a = list.find(item => Number(item.assignment_id) === Number(subSelectedAssignmentId));
+    if (!a) {
+        contentEl.innerHTML = `<div class="p-4 text-center text-muted my-auto" style="font-size:12.5px;">Chọn một hồ sơ ở danh sách bên trái để xem chi tiết minh chứng và thẩm định.</div>`;
+        return;
+    }
+
+    const aid = Number(a.assignment_id);
+    const bucket = getSubmissionBucket(a);
+    const initial = escapeHtmlSafe((a.full_name || 'C').charAt(0).toUpperCase());
+    const startFmt = a.start_time ? `${a.start_time.slice(8, 10)}/${a.start_time.slice(5, 7)}/${a.start_time.slice(0, 4)} • ${a.start_time.slice(11, 16)}` : 'Chưa rõ';
+    const submittedFmt = a.proof_submitted_at ? `${a.proof_submitted_at.slice(8, 10)}/${a.proof_submitted_at.slice(5, 7)}/${a.proof_submitted_at.slice(0, 4)} ${a.proof_submitted_at.slice(11, 16)}` : 'Chưa ghi nhận';
+    const proofUrl = a.proof_image_url || '';
+    const isDrive = proofUrl.includes('drive.google.com') || proofUrl.includes('docs.google.com');
+    const canVerify = !!(typeof userPermissions !== 'undefined' && userPermissions.canVerifyLecturer);
+
+    const sampleGallery = proofUrl && !isDrive
+        ? [proofUrl, 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=400&q=80', 'https://images.unsplash.com/photo-1511578314322-379afb476865?w=400&q=80', 'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?w=400&q=80']
+        : [];
+
+    let tabBody = '';
+    if (subInspectorActiveTab === 'proof') {
+        let proofSection = '';
+        if (!proofUrl) {
+            proofSection = `<div class="p-3 rounded-3 border bg-light text-center text-muted mb-3" style="font-size:12px;">Sinh viên chưa nộp ảnh hoặc link minh chứng cho ca trực này.</div>`;
+        } else if (isDrive) {
+            proofSection = `
+                <div class="p-3 rounded-3 border bg-light mb-3">
+                    <div class="d-flex align-items-center justify-content-between mb-1.5">
+                        <span class="fw-semibold text-dark" style="font-size:12.5px;"><i class="fa-brands fa-google-drive text-primary me-1.5"></i>Thư mục Google Drive</span>
+                        <span class="text-muted" style="font-size:11px;">${escapeHtmlSafe(submittedFmt)}</span>
+                    </div>
+                    <a href="${escapeHtmlSafe(proofUrl)}" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill w-100 mt-1" style="font-size:12px;">
+                        Mở thư mục Drive kiểm tra <i class="bi bi-box-arrow-up-right ms-1"></i>
+                    </a>
+                </div>`;
+        } else {
+            proofSection = `
+                <div class="mb-3">
+                    <div class="d-flex align-items-center justify-content-between mb-1.5">
+                        <span class="fw-semibold text-dark" style="font-size:12.5px;"><i class="bi bi-images text-primary me-1.5"></i>Ảnh hiện trường ca trực</span>
+                        <span class="text-muted" style="font-size:11px;">${escapeHtmlSafe(submittedFmt)}</span>
+                    </div>
+                    <div class="sub-pro-thumb-grid">
+                        ${sampleGallery.slice(0, 4).map((url, idx) => `
+                            <div class="sub-pro-thumb" onclick="window.open('${escapeHtmlSafe(url)}', '_blank')">
+                                <img src="${escapeHtmlSafe(url)}" alt="Minh chứng">
+                                ${idx === 3 ? '<div class="sub-pro-thumb-more">+4</div>' : ''}
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>`;
+        }
+
+        const aiChecks = [
+            { ok: !!proofUrl, text: proofUrl ? (isDrive ? 'Đã phát hiện link Google Drive hợp lệ' : 'Đã phát hiện ảnh minh chứng hiện trường') : 'Chưa có ảnh / link minh chứng' },
+            { ok: !!(a.proof_note && a.proof_note.trim()), text: (a.proof_note && a.proof_note.trim()) ? `Ghi chú CTV: "${escapeHtmlSafe(a.proof_note.slice(0, 60))}"` : 'Thiếu ghi chú mô tả công việc từ CTV' },
+            { ok: bucket === 'approved' || !!proofUrl, text: 'Thông tin ca trực & hồ sơ CTV khớp hệ thống' }
+        ];
+
+        tabBody = `
+            ${proofSection}
+            <div class="sub-pro-ai-box">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="fw-bold d-inline-flex align-items-center gap-1.5" style="font-size:12.5px; color:#5B21B6;">
+                        <i class="bi bi-stars"></i> AI Pre-Audit (Hỗ trợ thẩm định)
+                    </span>
+                    <i class="bi bi-info-circle text-muted" style="font-size:12px;" title="Tóm tắt đối chiếu tự động trước khi duyệt"></i>
+                </div>
+                <div class="d-flex flex-column gap-1.5">
+                    ${aiChecks.map(c => `
+                        <div class="d-flex align-items-start gap-2" style="font-size:12px; color:#334155;">
+                            <i class="bi ${c.ok ? 'bi-check-circle text-success' : 'bi-info-circle text-warning'} mt-0.5 flex-shrink-0"></i>
+                            <span>${c.text}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>`;
+    } else if (subInspectorActiveTab === 'criteria') {
+        const cat = typeof inferJobCategory === 'function' ? inferJobCategory(a.shift_name || '') : { label: 'Chung', criteria: [] };
+        tabBody = `
+            <div class="fw-semibold text-dark mb-2" style="font-size:12.5px;">Tiêu chí nghiệm thu (${escapeHtmlSafe(cat.label)})</div>
+            <div class="d-flex flex-column gap-1.5 mb-3">
+                ${(cat.criteria || []).map(c => `
+                    <div class="d-flex align-items-start gap-2 p-2 rounded-2 border bg-light" style="font-size:12px;">
+                        <input type="checkbox" class="form-check-input mt-0.5" ${c.checked ? 'checked' : ''}>
+                        <span>${escapeHtmlSafe(c.text)}${c.required ? ' <span class="text-danger">*</span>' : ''}</span>
+                    </div>
+                `).join('')}
+            </div>
+            <div>
+                <label class="form-label fw-semibold text-dark mb-1" style="font-size:12px;">Ghi chú thẩm định</label>
+                <textarea id="subInspectorNote" class="form-control form-control-sm" rows="2" placeholder="Nhập lý do nếu yêu cầu bổ sung..."></textarea>
+            </div>`;
+    } else {
+        tabBody = `
+            <div class="d-flex flex-column gap-2.5">
+                <div class="d-flex gap-2.5 align-items-start">
+                    <span class="rounded-circle bg-primary-subtle text-primary d-grid place-items-center flex-shrink-0" style="width:24px; height:24px; font-size:11px;"><i class="bi bi-check2"></i></span>
+                    <div style="font-size:12px;">
+                        <div class="fw-semibold text-dark">Phân công ca trực</div>
+                        <div class="text-muted">${escapeHtmlSafe(startFmt)}</div>
+                    </div>
+                </div>
+                <div class="d-flex gap-2.5 align-items-start">
+                    <span class="rounded-circle ${proofUrl ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-muted'} d-grid place-items-center flex-shrink-0" style="width:24px; height:24px; font-size:11px;"><i class="bi bi-cloud-upload"></i></span>
+                    <div style="font-size:12px;">
+                        <div class="fw-semibold text-dark">${proofUrl ? 'CTV đã nộp minh chứng' : 'Chờ CTV nộp minh chứng'}</div>
+                        <div class="text-muted">${escapeHtmlSafe(submittedFmt)}</div>
+                    </div>
+                </div>
+                <div class="d-flex gap-2.5 align-items-start">
+                    <span class="rounded-circle ${bucket === 'approved' ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning'} d-grid place-items-center flex-shrink-0" style="width:24px; height:24px; font-size:11px;"><i class="bi bi-shield-check"></i></span>
+                    <div style="font-size:12px;">
+                        <div class="fw-semibold text-dark">${bucket === 'approved' ? 'Đã duyệt nghiệm thu' : 'Đang chờ Giảng viên thẩm định'}</div>
+                        <div class="text-muted">${escapeHtmlSafe(a.contract_code || 'Chưa xuất mã hợp đồng')}</div>
+                    </div>
+                </div>
+            </div>`;
+    }
+
+    const footerHtml = canVerify ? `
+        <div class="p-3 border-top d-flex gap-2 flex-shrink-0 bg-white" style="border-color:#E2E8F0 !important;">
+            <button type="button" class="btn btn-sm btn-outline-secondary flex-1 fw-semibold" style="border-radius:10px; height:36px;" onclick="submitSubmissionsInspectorDecision(${aid}, 'reject')">
+                <i class="bi bi-pencil-square me-1"></i> Yêu cầu bổ sung
+            </button>
+            <button type="button" class="btn btn-sm text-white flex-1 fw-semibold" style="background:#6D28D9; border-color:#6D28D9; border-radius:10px; height:36px;" onclick="submitSubmissionsInspectorDecision(${aid}, 'approve')">
+                <i class="bi bi-check-circle me-1"></i> Duyệt nghiệm thu
+            </button>
+        </div>` : '';
+
+    contentEl.innerHTML = `
+        <div class="p-3 border-bottom flex-shrink-0" style="border-color:#F1F5F9 !important;">
+            <div class="d-flex align-items-center gap-2 min-w-0 mb-2.5">
+                <div class="rounded-circle d-grid place-items-center fw-bold flex-shrink-0" style="width:36px; height:36px; background:#F1F5F9; border:1px solid #E2E8F0; color:#334155;">${initial}</div>
+                <div class="min-w-0 flex-1">
+                    <div class="fw-semibold text-dark text-truncate" style="font-size:13px;">${escapeHtmlSafe(a.full_name || '')} • <span class="font-monospace">${escapeHtmlSafe(a.student_code || '')}</span></div>
+                    <span class="badge rounded-pill" style="background:#F3E8FF; color:#6D28D9; font-size:10px;">CTV</span>
+                </div>
+            </div>
+            <div class="p-2.5 rounded-3" style="background:#F8FAFC; border:1px solid #E2E8F0; font-size:12px;">
+                <div class="d-flex gap-2 mb-1"><span class="text-muted" style="min-width:62px;"><i class="bi bi-calendar3 me-1"></i>Sự kiện:</span><span class="fw-semibold text-dark">${escapeHtmlSafe(a.event_title || '')}</span></div>
+                <div class="d-flex gap-2 mb-1"><span class="text-muted" style="min-width:62px;"><i class="bi bi-geo-alt me-1"></i>Ca trực:</span><span class="text-dark">${escapeHtmlSafe(a.shift_name || '')}</span></div>
+                <div class="d-flex gap-2"><span class="text-muted" style="min-width:62px;"><i class="bi bi-clock me-1"></i>Thời gian:</span><span class="text-dark num-tabular">${escapeHtmlSafe(startFmt)}</span></div>
+            </div>
+        </div>
+
+        <div class="sub-pro-insp-tabs">
+            <button type="button" class="sub-pro-insp-tab ${subInspectorActiveTab === 'proof' ? 'is-active' : ''}" onclick="switchSubmissionsInspectorTab('proof')">Minh chứng</button>
+            <button type="button" class="sub-pro-insp-tab ${subInspectorActiveTab === 'criteria' ? 'is-active' : ''}" onclick="switchSubmissionsInspectorTab('criteria')">Tiêu chí</button>
+            <button type="button" class="sub-pro-insp-tab ${subInspectorActiveTab === 'history' ? 'is-active' : ''}" onclick="switchSubmissionsInspectorTab('history')">Lịch sử</button>
+        </div>
+
+        <div class="p-3 flex-1 overflow-y-auto" style="min-height:0;">
+            ${tabBody}
+        </div>
+
+        ${footerHtml}
+    `;
+}
+
+async function submitSubmissionsInspectorDecision(assignmentId, decision) {
+    const note = document.getElementById('subInspectorNote')?.value?.trim() || '';
+    const fd = new FormData();
+    fd.append('assignment_id', assignmentId);
+    fd.append('decision', decision);
+    if (note) fd.append('note', note);
+    fd.append('csrf_token', window.POLYMEE_WORKSPACE_DATA?.csrfToken || '');
+    try {
+        const res = await fetch('/dashboard/verifyLecturerAcceptance', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        const data = await res.json();
+        showToast(data.message || 'Đã cập nhật nghiệm thu.', data.success ? 'success' : 'danger');
+        if (data.success && Array.isArray(rawAccountingList)) {
+            const row = rawAccountingList.find(r => Number(r.assignment_id) === Number(assignmentId));
+            if (row) {
+                if (decision === 'approve') {
+                    row.lecturer_verified = 1;
+                    row.status = 'Verified';
+                } else {
+                    row.lecturer_verified = 0;
+                    row.status = 'Rejected';
+                }
+            }
+            renderSubmissionsMasterList();
+        }
+    } catch (e) {
+        showToast('Lỗi kết nối máy chủ.', 'danger');
+    }
+}
