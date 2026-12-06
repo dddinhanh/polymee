@@ -1226,6 +1226,90 @@ class AiAssistantController extends BaseController
     }
 
     /**
+     * POST /aiAssistant/extractDocumentAndDraft
+     * Nhận file (.docx, .txt, .md, .pdf) hoặc văn bản Biên bản họp / Kế hoạch bộ môn để bóc tách thành Sự kiện & Ca trực
+     */
+    public function extractDocumentAndDraft(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Yêu cầu phương thức POST'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canCreateEvent'])) {
+            $this->json(['success' => false, 'message' => 'Chỉ Giảng viên, Hành chính hoặc Admin mới có quyền sử dụng công cụ này.'], 403);
+            return;
+        }
+
+        $pastedText = trim((string)($_POST['document_text'] ?? ''));
+        $extractedText = '';
+        $sourceName = 'Văn bản dán trực tiếp';
+
+        if (!empty($_FILES['document_file']['tmp_name']) && (int)($_FILES['document_file']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+            $tmpPath = $_FILES['document_file']['tmp_name'];
+            $origName = (string)($_FILES['document_file']['name'] ?? 'document');
+            $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+            $sourceName = $origName;
+
+            if (in_array($ext, ['txt', 'md', 'csv'], true)) {
+                $extractedText = trim((string)file_get_contents($tmpPath));
+            } elseif ($ext === 'docx') {
+                if (class_exists('ZipArchive')) {
+                    $zip = new ZipArchive();
+                    if ($zip->open($tmpPath) === true) {
+                        $xml = $zip->getFromName('word/document.xml');
+                        $zip->close();
+                        if ($xml !== false) {
+                            $xml = str_replace(['</w:p>', '</w:tr>', '<w:br/>'], ["\n", "\n", "\n"], $xml);
+                            $extractedText = trim(html_entity_decode(strip_tags($xml), ENT_QUOTES | ENT_XML1, 'UTF-8'));
+                            $extractedText = preg_replace("/\n{3,}/", "\n\n", $extractedText);
+                        }
+                    }
+                }
+                if ($extractedText === '') {
+                    $this->json(['success' => false, 'message' => 'Không đọc được nội dung file .docx. Bạn hãy copy-paste nội dung vào ô văn bản bên dưới nhé.'], 422);
+                    return;
+                }
+            } elseif ($ext === 'pdf') {
+                $rawPdf = (string)file_get_contents($tmpPath);
+                if (preg_match_all('/\(([^\)]{3,200})\)/', $rawPdf, $mPdf)) {
+                    $candidate = trim(implode(' ', $mPdf[1]));
+                    if (mb_strlen($candidate, 'UTF-8') >= 20) {
+                        $extractedText = $candidate;
+                    }
+                }
+                if ($extractedText === '') {
+                    $this->json(['success' => false, 'message' => 'File PDF này ở dạng ảnh scan hoặc nén phông chữ. Vui lòng copy nội dung biên bản dán vào ô văn bản bên dưới.'], 422);
+                    return;
+                }
+            } else {
+                $this->json(['success' => false, 'message' => 'Định dạng chưa hỗ trợ. Vui lòng dùng .docx, .txt, .md hoặc dán nội dung trực tiếp.'], 422);
+                return;
+            }
+        }
+
+        $combinedText = trim($extractedText . "\n" . $pastedText);
+        if ($combinedText === '') {
+            $this->json(['success' => false, 'message' => 'Vui lòng tải lên file kế hoạch / biên bản họp hoặc dán nội dung vào ô văn bản.'], 422);
+            return;
+        }
+
+        $draft = $this->buildStructuredEventDraft($combinedText, $this->currentUser);
+        $this->json([
+            'success' => true,
+            'message' => 'Đã bóc tách tài liệu thành bản nháp Sự kiện & Ca trực. Vui lòng rà soát trước khi lưu.',
+            'source_name' => $sourceName,
+            'extracted_chars' => mb_strlen($combinedText, 'UTF-8'),
+            'extracted_preview' => mb_substr($combinedText, 0, 300, 'UTF-8'),
+            'draft' => $draft
+        ]);
+    }
+
+    /**
      * PHA 2 (AI-NATIVE): Dựng bản nháp Sự kiện + Ca trực + CTV đề xuất từ mô tả tự nhiên (Human-in-the-loop)
      * POST /aiAssistant/draftEventFromPrompt
      */
@@ -1370,9 +1454,25 @@ class AiAssistantController extends BaseController
         }
         $roomConflict = empty($selectedLocation['is_free']) ? ['title' => $selectedLocation['conflict_title'] ?? 'Sự kiện khác'] : null;
 
-        // 4. Suy luận tiêu đề gọn sạch
-        $title = trim(preg_replace('/^(tạo|tổ chức|lên lịch|đặt giúp|đặt lịch)\s+/iu', '', $prompt));
-        $title = preg_split('/\s+(?:vào|ngày|tại|ở|cần)\s+/iu', $title)[0] ?? $title;
+        // 4. Suy luận tiêu đề gọn sạch (ưu tiên nhãn trong Biên bản họp / Tờ trình)
+        $title = '';
+        if (preg_match('/(?:tên sự kiện|chủ đề|tên chương trình|chương trình)\s*[:\-]\s*([^\r\n]+)/iu', $prompt, $mTitleLabel)) {
+            $title = trim($mTitleLabel[1]);
+        } else {
+            $lines = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $prompt)), fn($l) => $l !== ''));
+            foreach ($lines as $ln) {
+                $lnLower = mb_strtolower($ln, 'UTF-8');
+                if (preg_match('/^(biên bản|cộng hòa|độc lập|kính gửi|thời gian|địa điểm|thành phần|nội dung)/iu', $lnLower)) {
+                    continue;
+                }
+                $title = $ln;
+                break;
+            }
+            if ($title === '') {
+                $title = trim(preg_replace('/^(tạo|tổ chức|lên lịch|đặt giúp|đặt lịch)\s+/iu', '', $prompt));
+                $title = preg_split('/\s+(?:vào|ngày|tại|ở|cần)\s+/iu', $title)[0] ?? $title;
+            }
+        }
         $title = mb_strtoupper(mb_substr($title, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($title, 1, null, 'UTF-8');
         if (mb_strlen($title, 'UTF-8') < 6) {
             $title = 'Sự kiện FPoly: ' . $prompt;

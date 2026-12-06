@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y \
 
 # Cài đặt PDO cho MySQL, SQLite và SQL Server
 RUN docker-php-ext-install pdo pdo_mysql pdo_sqlite \
-    && pecl install sqlsrv pdo_sqlsrv \
+    && pecl install sqlsrv-5.12.0 pdo_sqlsrv-5.12.0 \
     && docker-php-ext-enable sqlsrv pdo_sqlsrv
 
 RUN a2enmod rewrite

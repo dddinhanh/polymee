@@ -16,6 +16,8 @@ services:
       - DB_SQLSRV_USER=sa
       - DB_SQLSRV_PASS=ThayBangMatKhauManh123!
       - GEMINI_API_KEY=${GEMINI_API_KEY:-DEMO_KEY_FALLBACK}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_ALLOWED_DOMAINS=${GOOGLE_ALLOWED_DOMAINS:-}
     volumes:
       - .:/var/www/html
     depends_on:

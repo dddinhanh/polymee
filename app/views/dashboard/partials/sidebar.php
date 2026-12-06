@@ -44,6 +44,12 @@
                         </button>
                     </li>
                     <li>
+                        <button class="u040-it" type="button" data-page="ai-planner" onclick="navigateToPage('ai-planner')" title="Lập kế hoạch sự kiện với AI Event Planner">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z"/></svg>
+                            <span>AI Event Planner</span>
+                        </button>
+                    </li>
+                    <li>
                         <button class="u040-it" type="button" data-page="rooms-booking" onclick="navigateToPage('rooms-booking')" title="Quản lý loại phòng & cơ sở vật chất hiện tại">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01"/></svg>
                             <span>Phòng &amp; Cơ Sở</span>
@@ -83,6 +89,12 @@
                         <button class="u040-it" type="button" data-page="events" onclick="navigateToPage('events')" title="Quản lý & CRUD Sự kiện (Event Workspace)">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>
                             <span>Sự Kiện</span>
+                        </button>
+                    </li>
+                    <li>
+                        <button class="u040-it" type="button" data-page="ai-planner" onclick="navigateToPage('ai-planner')" title="Lập kế hoạch sự kiện với AI Event Planner">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z"/></svg>
+                            <span>AI Event Planner</span>
                         </button>
                     </li>
 

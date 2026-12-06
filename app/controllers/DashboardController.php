@@ -1264,6 +1264,66 @@ class DashboardController extends BaseController
     }
 
     /**
+     * API Xóa (vô hiệu hóa) hồ sơ CTV — dành cho Giảng viên, Hành chính và Admin
+     */
+    public function deleteCtvProfile(): void
+    {
+        if ($_SERVER["REQUEST_METHOD"] !== "POST") {
+            $this->json(["success" => false, "message" => "Phương thức không hợp lệ."], 405);
+            return;
+        }
+
+        if (empty($this->perms["canManageCtvProfiles"])) {
+            $this->json(["success" => false, "message" => "Bạn không có quyền xóa hồ sơ CTV."], 403);
+            return;
+        }
+
+        $targetId = (int)($_POST["ctv_user_id"] ?? 0);
+        if ($targetId <= 0) {
+            $this->json(["success" => false, "message" => "Thiếu mã định danh CTV."], 400);
+            return;
+        }
+
+        $db = Database::getInstance()->getConnection();
+        $stmtCheck = $db->prepare("SELECT u.id, u.full_name, u.student_code, u.role_id, r.name AS role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.id = :tid LIMIT 1");
+        $stmtCheck->execute([":tid" => $targetId]);
+        $target = $stmtCheck->fetch(PDO::FETCH_ASSOC);
+
+        if (!$target) {
+            $this->json(["success" => false, "message" => "Không tìm thấy hồ sơ CTV."], 404);
+            return;
+        }
+
+        $isCtvTarget = in_array((int)($target["role_id"] ?? 0), [4, 6], true) || in_array($target["role_name"] ?? "", ["Student", "Media"], true);
+        if (!$isCtvTarget) {
+            $this->json(["success" => false, "message" => "Chỉ được phép xóa hồ sơ tài khoản CTV / Sinh viên."], 403);
+            return;
+        }
+
+        $stmtDel = $db->prepare("UPDATE users SET is_active = 0, updated_at = datetime('now', 'localtime') WHERE id = :tid");
+        $stmtDel->execute([":tid" => $targetId]);
+
+        try {
+            $stmtLog = $db->prepare("INSERT INTO activity_logs (user_id, user_name, user_role, action, target_type, target_id, details, ip_address, created_at) VALUES (:uid, :uname, :urole, 'DELETE_CTV_PROFILE', 'USER', :tid, :details, :ip, datetime('now', 'localtime'))");
+            $stmtLog->execute([
+                ":uid" => (int)($this->currentUser["id"] ?? 0),
+                ":uname" => $this->currentUser["full_name"] ?? "Lecturer",
+                ":urole" => $this->currentUser["role_name"] ?? "Lecturer",
+                ":tid" => $targetId,
+                ":details" => "Xóa hồ sơ CTV: " . ($target["full_name"] ?? "") . " (" . ($target["student_code"] ?? "") . ")",
+                ":ip" => $_SERVER["REMOTE_ADDR"] ?? "127.0.0.1"
+            ]);
+        } catch (Exception $e) {
+            // Không chặn tiến trình xóa nếu ghi log lỗi
+        }
+
+        $this->json([
+            "success" => true,
+            "message" => "Đã xóa hồ sơ CTV " . ($target["full_name"] ?? "") . " thành công."
+        ]);
+    }
+
+    /**
      * API Xóa Sự Kiện & Toàn Bộ Ca Trực Thuộc Sự Kiện
      * Phân quyền: Cấp bậc từ Giảng viên trở lên (LECTURER, HEAD_ADMIN, ADMIN).
      * Giảng viên: CHỈ được xóa sự kiện do chính mình tạo (e.created_by == currentUser.id).
