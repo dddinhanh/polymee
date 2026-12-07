@@ -18,9 +18,26 @@ define('FPOLY_HOTLINE', '1900 2640');
 // Khóa bí mật CSRF
 define('CSRF_SECRET_KEY', 'FPOLY_CSRF_TOKEN_SECRET_2026');
 
-// Cấu hình AI Assistant (Google Gemini 1.5 Flash)
+// Nạp biến môi trường từ tệp .env cục bộ (nếu có)
+$envFile = APP_ROOT . '/.env';
+if (is_file($envFile) && is_readable($envFile)) {
+    foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $envLine) {
+        $envLine = trim($envLine);
+        if ($envLine === '' || str_starts_with($envLine, '#') || !str_contains($envLine, '=')) {
+            continue;
+        }
+        [$envKey, $envVal] = array_map('trim', explode('=', $envLine, 2));
+        $envVal = trim($envVal, "\"'");
+        if ($envKey !== '' && getenv($envKey) === false) {
+            putenv("{$envKey}={$envVal}");
+            $_ENV[$envKey] = $envVal;
+        }
+    }
+}
+
+// Cấu hình AI Assistant (Google Gemini)
 define('GEMINI_API_KEY', getenv('GEMINI_API_KEY') ?: 'DEMO_KEY_OR_AI_FALLBACK');
-define('GEMINI_MODEL', 'gemini-1.5-flash');
+define('GEMINI_MODEL', getenv('GEMINI_MODEL') ?: 'gemini-3.5-flash-lite');
 
 // Cấu hình Google Identity Services (không lưu secret/token trong Git)
 if (file_exists(__DIR__ . '/google_oauth.local.php')) {
