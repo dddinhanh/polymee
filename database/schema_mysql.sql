@@ -14,6 +14,7 @@ DROP TABLE IF EXISTS `drive_submissions`;
 DROP TABLE IF EXISTS `check_ins`;
 DROP TABLE IF EXISTS `shift_assignments`;
 DROP TABLE IF EXISTS `shifts`;
+DROP TABLE IF EXISTS `event_sessions`;
 DROP TABLE IF EXISTS `events`;
 DROP TABLE IF EXISTS `locations`;
 DROP TABLE IF EXISTS `users`;
@@ -45,6 +46,11 @@ CREATE TABLE `users` (
     `bank_account_number` VARCHAR(50) NULL,
     `bank_account_name` VARCHAR(100) NULL,
     `department` VARCHAR(100) NULL,
+    `google_sub` VARCHAR(64) NULL UNIQUE,
+    `auth_provider` VARCHAR(20) NOT NULL DEFAULT 'local',
+    `google_linked_at` DATETIME NULL,
+    `avatar_url` VARCHAR(500) NULL,
+    `updated_at` DATETIME NULL,
     CONSTRAINT `fk_users_roles` FOREIGN KEY (`role_id`) REFERENCES `roles`(`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -52,8 +58,11 @@ CREATE TABLE `users` (
 CREATE TABLE `locations` (
     `id` INT AUTO_INCREMENT PRIMARY KEY,
     `name` VARCHAR(100) NOT NULL,
+    `room_type` VARCHAR(80) NOT NULL DEFAULT 'Phòng chuyên đề',
+    `campus` VARCHAR(120) NOT NULL DEFAULT 'FPT Polytechnic Đồng Nai',
     `address` VARCHAR(255) NOT NULL,
     `capacity` INT NOT NULL DEFAULT 50,
+    `equipment` TEXT NULL,
     `status` VARCHAR(20) DEFAULT 'Available'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -74,10 +83,31 @@ CREATE TABLE `events` (
     CONSTRAINT `fk_events_users` FOREIGN KEY (`created_by`) REFERENCES `users`(`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 4b. BẢNG EVENT_SESSIONS (Phân rã nhiều buổi trong 1 sự kiện)
+CREATE TABLE `event_sessions` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `event_id` INT NOT NULL,
+    `session_code` VARCHAR(30) NULL,
+    `title` VARCHAR(200) NOT NULL,
+    `session_type` VARCHAR(40) NOT NULL DEFAULT 'workshop',
+    `location_id` INT NOT NULL,
+    `start_time` DATETIME NOT NULL,
+    `end_time` DATETIME NOT NULL,
+    `status` VARCHAR(30) NOT NULL DEFAULT 'Scheduled',
+    `requires_ctv` TINYINT(1) NOT NULL DEFAULT 1,
+    `notes` TEXT NULL,
+    `equipment_required` TEXT NULL,
+    `sort_order` INT NOT NULL DEFAULT 1,
+    `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT `fk_sessions_events` FOREIGN KEY (`event_id`) REFERENCES `events`(`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_sessions_locations` FOREIGN KEY (`location_id`) REFERENCES `locations`(`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 5. BẢNG SHIFTS (Phân rã ca trực sự kiện)
 CREATE TABLE `shifts` (
     `id` INT AUTO_INCREMENT PRIMARY KEY,
     `event_id` INT NOT NULL,
+    `session_id` INT NULL,
     `name` VARCHAR(100) NOT NULL,
     `start_time` DATETIME NOT NULL,
     `end_time` DATETIME NOT NULL,

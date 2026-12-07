@@ -180,7 +180,7 @@ class DashboardController extends BaseController
                                     FROM users u
                                     LEFT JOIN events e ON e.created_by = u.id
                                     WHERE u.role_id = 2
-                                    GROUP BY u.id
+                                    GROUP BY u.id, u.student_code, u.full_name, u.email, u.phone, u.department, u.skills, u.is_active
                                     ORDER BY department ASC, u.full_name ASC");
             $lecturersByDept = $stmtLect->fetchAll(PDO::FETCH_ASSOC) ?: [];
         }
@@ -473,12 +473,13 @@ class DashboardController extends BaseController
             return;
         }
 
+        $nowSql = Database::nowExpr($db);
         $stmt = $db->prepare("UPDATE shift_assignments SET 
                                 proof_image_url = :img, 
                                 proof_drive_url = :drive,
                                 ctv_type = :ctv_type,
                                 proof_note = :note, 
-                                proof_submitted_at = datetime('now', 'localtime') 
+                                proof_submitted_at = {$nowSql} 
                               WHERE id = :id");
         $stmt->execute([
             ':img' => $proofImageUrl,
@@ -580,10 +581,11 @@ class DashboardController extends BaseController
         $contractCode = 'HDNT-2026-FPLY-' . str_pad((string)$assignmentId, 3, '0', STR_PAD_LEFT);
 
         $db = Database::getInstance()->getConnection();
+        $nowSql = Database::nowExpr($db);
         $stmt = $db->prepare("UPDATE shift_assignments SET 
                                 lecturer_verified = 1, 
                                 lecturer_name = :lname, 
-                                lecturer_verified_at = datetime('now', 'localtime'),
+                                lecturer_verified_at = {$nowSql},
                                 contract_code = :ccode,
                                 accounting_status = 'Approved',
                                 school_status = 'Pending'
@@ -727,8 +729,9 @@ class DashboardController extends BaseController
 
         // Ghi nhật ký vào activity_logs (Audit Trail)
         try {
+            $nowSql = Database::nowExpr($db);
             $stmtLog = $db->prepare("INSERT INTO activity_logs (user_id, user_name, user_role, action, target_type, target_id, details, ip_address, created_at)
-                                     VALUES (:user_id, :user_name, :user_role, 'REMIND_PROOF', 'ASSIGNMENT', :target_id, :details, :ip_address, datetime('now', 'localtime'))");
+                                     VALUES (:user_id, :user_name, :user_role, 'REMIND_PROOF', 'ASSIGNMENT', :target_id, :details, :ip_address, {$nowSql})");
             $stmtLog->execute([
                 ':user_id' => $this->currentUser['id'] ?? 1,
                 ':user_name' => $lecturerName,
@@ -1070,8 +1073,9 @@ class DashboardController extends BaseController
 
         $passwordHash = password_hash($rawPassword, PASSWORD_DEFAULT);
 
+        $nowSql = Database::nowExpr($db);
         $stmtInsert = $db->prepare("INSERT INTO users (student_code, full_name, email, password_hash, phone, role_id, department, skills, is_active, created_at)
-                                     VALUES (:student_code, :full_name, :email, :password_hash, :phone, :role_id, :department, :skills, 1, datetime('now', 'localtime'))");
+                                     VALUES (:student_code, :full_name, :email, :password_hash, :phone, :role_id, :department, :skills, 1, {$nowSql})");
         $stmtInsert->execute([
             ':student_code' => $studentCode,
             ':full_name' => $fullName,
@@ -1215,10 +1219,11 @@ class DashboardController extends BaseController
         }
 
         $db = Database::getInstance()->getConnection();
+        $nowSql = Database::nowExpr($db);
 
         // 1. Ghi nhật ký kiểm toán hệ thống
         try {
-            $stmtLog = $db->prepare("INSERT INTO activity_logs (user_id, user_name, user_role, action, target_type, target_id, details, ip_address, created_at) VALUES (:uid, :uname, :urole, 'DELETE_ACCOUNT', 'USER', :tid, :details, :ip, datetime('now', 'localtime'))");
+            $stmtLog = $db->prepare("INSERT INTO activity_logs (user_id, user_name, user_role, action, target_type, target_id, details, ip_address, created_at) VALUES (:uid, :uname, :urole, 'DELETE_ACCOUNT', 'USER', :tid, :details, :ip, {$nowSql})");
             $stmtLog->execute([
                 ":uid" => $userId,
                 ":uname" => $this->currentUser["full_name"] ?? "User",
@@ -1232,7 +1237,7 @@ class DashboardController extends BaseController
         }
 
         // 2. Vô hiệu hóa tài khoản (Soft delete bảo toàn dữ liệu đối soát kế toán)
-        $stmtDel = $db->prepare("UPDATE users SET is_active = 0, updated_at = datetime('now', 'localtime') WHERE id = :uid");
+        $stmtDel = $db->prepare("UPDATE users SET is_active = 0, updated_at = {$nowSql} WHERE id = :uid");
         $stmtDel->execute([":uid" => $userId]);
 
         // 3. Xóa session
@@ -1287,11 +1292,12 @@ class DashboardController extends BaseController
             return;
         }
 
-        $stmtDel = $db->prepare("UPDATE users SET is_active = 0, updated_at = datetime('now', 'localtime') WHERE id = :tid");
+        $nowSql = Database::nowExpr($db);
+        $stmtDel = $db->prepare("UPDATE users SET is_active = 0, updated_at = {$nowSql} WHERE id = :tid");
         $stmtDel->execute([":tid" => $targetId]);
 
         try {
-            $stmtLog = $db->prepare("INSERT INTO activity_logs (user_id, user_name, user_role, action, target_type, target_id, details, ip_address, created_at) VALUES (:uid, :uname, :urole, 'DELETE_CTV_PROFILE', 'USER', :tid, :details, :ip, datetime('now', 'localtime'))");
+            $stmtLog = $db->prepare("INSERT INTO activity_logs (user_id, user_name, user_role, action, target_type, target_id, details, ip_address, created_at) VALUES (:uid, :uname, :urole, 'DELETE_CTV_PROFILE', 'USER', :tid, :details, :ip, {$nowSql})");
             $stmtLog->execute([
                 ":uid" => (int)($this->currentUser["id"] ?? 0),
                 ":uname" => $this->currentUser["full_name"] ?? "Lecturer",
@@ -1687,9 +1693,10 @@ class DashboardController extends BaseController
         }
 
         $creatorId = (int)($this->currentUser['id'] ?? 1);
+        $nowSql = Database::nowExpr($db);
         $db->beginTransaction();
         try {
-            $stmt = $db->prepare("INSERT INTO events (title, description, location_id, start_time, end_time, status, created_by, department, created_at) VALUES (:title, :desc, :loc, :st, :et, :status, :creator, :dept, datetime('now', 'localtime'))");
+            $stmt = $db->prepare("INSERT INTO events (title, description, location_id, start_time, end_time, status, created_by, department, created_at) VALUES (:title, :desc, :loc, :st, :et, :status, :creator, :dept, {$nowSql})");
             $stmt->execute([
                 ':title' => $title,
                 ':desc' => $description,
@@ -2047,7 +2054,8 @@ class DashboardController extends BaseController
             $db->beginTransaction();
 
             $creatorId = (int)($this->currentUser['id'] ?? 1);
-            $stmtEv = $db->prepare("INSERT INTO events (title, description, location_id, start_time, end_time, status, created_by, department, created_at) VALUES (:t, :d, :l, :st, :et, 'Published', :c, :dept, datetime('now', 'localtime'))");
+            $nowSql = Database::nowExpr($db);
+            $stmtEv = $db->prepare("INSERT INTO events (title, description, location_id, start_time, end_time, status, created_by, department, created_at) VALUES (:t, :d, :l, :st, :et, 'Published', :c, :dept, {$nowSql})");
             $stmtEv->execute([
                 ':t' => $title,
                 ':d' => $description,
@@ -2061,7 +2069,7 @@ class DashboardController extends BaseController
 
             $stmtSess = $db->prepare("INSERT INTO event_sessions (event_id, session_code, title, session_type, location_id, start_time, end_time, status, requires_ctv, notes, sort_order) VALUES (:eid, :scode, :stitle, :stype, :loc, :st, :et, 'Scheduled', :req, :notes, :sord)");
             $stmtShift = $db->prepare("INSERT INTO shifts (event_id, session_id, name, start_time, end_time, target_qty, approved_qty, skill_required, points, remuneration_amount, shift_type) VALUES (:eid, :sid, :name, :st, :et, :qty, :app, :skill, :pts, :pay, :stype)");
-            $stmtAssign = $db->prepare("INSERT INTO shift_assignments (shift_id, user_id, status, assigned_at, ctv_type) VALUES (:sid, :uid, 'Approved', datetime('now', 'localtime'), :ctype)");
+            $stmtAssign = $db->prepare("INSERT INTO shift_assignments (shift_id, user_id, status, assigned_at, ctv_type) VALUES (:sid, :uid, 'Approved', {$nowSql}, :ctype)");
 
             $createdSessions = 0;
             $createdShifts = 0;

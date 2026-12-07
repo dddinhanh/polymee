@@ -12,9 +12,10 @@ class ActivityLogService
     {
         try {
             $db = Database::getInstance()->getConnection();
+            $nowSql = Database::nowExpr($db);
             $stmt = $db->prepare(
                 "INSERT INTO activity_logs (user_id, user_name, user_role, action, target_type, target_id, details, ip_address, created_at)
-                 VALUES (:user_id, :user_name, :user_role, :action, :target_type, :target_id, :details, :ip_address, datetime('now', 'localtime'))"
+                 VALUES (:user_id, :user_name, :user_role, :action, :target_type, :target_id, :details, :ip_address, {$nowSql})"
             );
             $stmt->execute([
                 ':user_id' => $user['id'] ?? null,

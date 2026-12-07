@@ -19,21 +19,7 @@ echo "Đang kết nối cơ sở dữ liệu: " . DB_CONNECTION . "\n";
 $db = Database::getInstance()->getConnection();
 $isSqlite = (DB_CONNECTION === 'sqlite');
 
-// 1. DDL Statements (10 bảng)
-if ($isSqlite) {
-    $db->exec("INSERT INTO event_sessions (event_id, session_code, title, session_type, location_id, start_time, end_time, status, requires_ctv, sort_order)
-               SELECT e.id, 'SS-' || e.id || '-01', e.title, 'main', e.location_id, e.start_time, e.end_time,
-                      CASE WHEN e.status = 'Cancelled' THEN 'Cancelled' ELSE 'Scheduled' END, 1, 1
-               FROM events e;");
-    $db->exec("UPDATE shifts SET session_id = (SELECT es.id FROM event_sessions es WHERE es.event_id = shifts.event_id ORDER BY es.sort_order ASC, es.id ASC LIMIT 1) WHERE session_id IS NULL;");
-} else {
-    $db->exec("INSERT INTO event_sessions (event_id, session_code, title, session_type, location_id, start_time, end_time, status, requires_ctv, sort_order)
-               SELECT e.id, CONCAT('SS-', e.id, '-01'), e.title, 'main', e.location_id, e.start_time, e.end_time,
-                      CASE WHEN e.status = 'Cancelled' THEN 'Cancelled' ELSE 'Scheduled' END, 1, 1
-               FROM events e;");
-    $db->exec("UPDATE shifts s INNER JOIN event_sessions es ON es.event_id = s.event_id SET s.session_id = es.id WHERE s.session_id IS NULL;");
-}
-
+// 1. DDL Statements (11 bảng)
 if ($isSqlite) {
     $db->exec("PRAGMA foreign_keys = OFF;");
     $statements = [
@@ -76,6 +62,7 @@ if ($isSqlite) {
             auth_provider VARCHAR(20) NOT NULL DEFAULT 'local',
             google_linked_at DATETIME NULL,
             avatar_url VARCHAR(500) NULL,
+            updated_at DATETIME NULL,
             FOREIGN KEY (role_id) REFERENCES roles(id)
         );",
 
@@ -253,6 +240,7 @@ if ($isSqlite) {
             auth_provider VARCHAR(20) NOT NULL DEFAULT 'local',
             google_linked_at DATETIME NULL,
             avatar_url VARCHAR(500) NULL,
+            updated_at DATETIME NULL,
             CONSTRAINT fk_users_roles FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE RESTRICT
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;",
 

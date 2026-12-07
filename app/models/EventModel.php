@@ -17,10 +17,11 @@ class EventModel extends BaseModel
      */
     public function getEventsWithDetails(?string $keyword = null, ?int $locationId = null): array
     {
+        $nowSql = Database::nowExpr($this->db);
         $sql = "SELECT e.*, l.name as location_name, l.address as location_address, l.capacity,
                        u.full_name as organizer_name,
                        (SELECT COUNT(*) FROM event_sessions es WHERE es.event_id = e.id AND es.status != 'Cancelled') as total_sessions,
-                       (SELECT COUNT(*) FROM event_sessions es WHERE es.event_id = e.id AND es.status != 'Cancelled' AND es.end_time < datetime('now', 'localtime')) as completed_sessions,
+                       (SELECT COUNT(*) FROM event_sessions es WHERE es.event_id = e.id AND es.status != 'Cancelled' AND es.end_time < {$nowSql}) as completed_sessions,
                        (SELECT COUNT(*) FROM shifts s WHERE s.event_id = e.id) as total_shifts,
                        (SELECT COALESCE(SUM(s.target_qty), 0) FROM shifts s WHERE s.event_id = e.id) as total_ctv_target,
                        (SELECT COALESCE(SUM(s.approved_qty), 0) FROM shifts s WHERE s.event_id = e.id) as total_ctv_approved,

@@ -712,7 +712,8 @@ class AiAssistantController extends BaseController
             );
 
             // Đồng bộ sang shift_assignments proof_image_url
-            $upStmt = $db->prepare("UPDATE shift_assignments SET proof_image_url = :url, proof_note = :note, proof_submitted_at = datetime('now', 'localtime') WHERE id = :id");
+            $nowSql = Database::nowExpr($db);
+            $upStmt = $db->prepare("UPDATE shift_assignments SET proof_image_url = :url, proof_note = :note, proof_submitted_at = {$nowSql} WHERE id = :id");
             $upStmt->execute([':url' => $driveUrl, ':note' => $note, ':id' => $assignmentId]);
 
             return [
