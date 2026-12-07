@@ -15,6 +15,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../helpers/RolePermissionHelper.php';
 require_once __DIR__ . '/../services/AiService.php';
+require_once __DIR__ . '/../services/AiEventAnalyticsService.php';
 
 class AiAssistantController extends BaseController
 {
@@ -22,12 +23,20 @@ class AiAssistantController extends BaseController
     private DriveSubmissionModel $driveModel;
     private AiService $aiService;
 
+    private ?AiEventAnalyticsService $analyticsService = null;
+
     public function __construct()
     {
         parent::__construct();
         $this->userModel = new UserModel();
         $this->driveModel = new DriveSubmissionModel();
         $this->aiService = new AiService();
+        $this->analyticsService = new AiEventAnalyticsService();
+    }
+
+    private function getAnalyticsService(): AiEventAnalyticsService
+    {
+        return $this->analyticsService ??= new AiEventAnalyticsService();
     }
 
     /**
@@ -1292,7 +1301,12 @@ class AiAssistantController extends BaseController
             }
         }
 
-        $combinedText = trim($extractedText . "\n" . $pastedText);
+        if ($pastedText !== '') {
+            $combinedText = $pastedText;
+            $sourceName = 'Văn bản dán trực tiếp';
+        } else {
+            $combinedText = $extractedText;
+        }
         if ($combinedText === '') {
             $this->json(['success' => false, 'message' => 'Vui lòng tải lên file kế hoạch / biên bản họp hoặc dán nội dung vào ô văn bản.'], 422);
             return;
@@ -1353,19 +1367,90 @@ class AiAssistantController extends BaseController
         $lower = mb_strtolower($prompt, 'UTF-8');
         $missingInfo = [];
 
-        // 1. Trích xuất ngày (dd/mm hoặc dd/mm/yyyy hoặc yyyy-mm-dd)
+        // 1. Trích xuất năm & ngày (ưu tiên năm tường minh lớn nhất trong [2024..2035])
+        $matchedYears = [];
+        $yearPatterns = [
+            '/tháng\s*\d{1,2}\s*(?:năm|[\/\-])\s*(20\d{2})/iu',
+            '/năm\s*(20\d{2})/iu',
+            '/\b\d{1,2}[\/\-]\d{1,2}[\/\-](20\d{2})\b/u',
+            '/\b(20\d{2})-\d{2}-\d{2}\b/u',
+        ];
+        foreach ($yearPatterns as $yp) {
+            if (preg_match_all($yp, $prompt, $mY)) {
+                foreach ($mY[1] as $yrStr) {
+                    $yr = (int)$yrStr;
+                    if ($yr >= 2024 && $yr <= 2035) {
+                        $matchedYears[] = $yr;
+                    }
+                }
+            }
+        }
+        $explicitYear = !empty($matchedYears) ? max($matchedYears) : 0;
+
+        $requestedMonth = 0;
+        if (preg_match('/tháng\s*(\d{1,2})/iu', $prompt, $mMo)) {
+            $mo = (int)$mMo[1];
+            if ($mo >= 1 && $mo <= 12) {
+                $requestedMonth = $mo;
+            }
+        }
+
         $targetDate = date('Y-m-d', strtotime('+3 days'));
         $hasExplicitDate = false;
-        if (preg_match('/(\d{4})-(\d{2})-(\d{2})/', $prompt, $mIso)) {
-            $targetDate = "{$mIso[1]}-{$mIso[2]}-{$mIso[3]}";
-            $hasExplicitDate = true;
-        } elseif (preg_match('/(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{4}))?/', $prompt, $mVn)) {
-            $day = str_pad($mVn[1], 2, '0', STR_PAD_LEFT);
-            $month = str_pad($mVn[2], 2, '0', STR_PAD_LEFT);
-            $year = !empty($mVn[3]) ? $mVn[3] : '2026';
-            $targetDate = "{$year}-{$month}-{$day}";
-            $hasExplicitDate = true;
+
+        $dateCandidates = [];
+        if (preg_match_all('/\b(20\d{2})-(\d{2})-(\d{2})\b/', $prompt, $mIsos, PREG_SET_ORDER)) {
+            foreach ($mIsos as $mIso) {
+                $y = (int)$mIso[1]; $m = (int)$mIso[2]; $d = (int)$mIso[3];
+                if ($m >= 1 && $m <= 12 && $d >= 1 && $d <= 31 && checkdate($m, $d, $y)) {
+                    $dateCandidates[] = ['year' => $y, 'date' => sprintf('%04d-%02d-%02d', $y, $m, $d)];
+                }
+            }
         }
+        if (preg_match_all('/ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})(?:\s*(?:năm)?\s*(20\d{2}))?/iu', $prompt, $mViDates, PREG_SET_ORDER)) {
+            foreach ($mViDates as $mVd) {
+                $d = (int)$mVd[1]; $m = (int)$mVd[2];
+                $y = !empty($mVd[3]) ? (int)$mVd[3] : ($explicitYear > 0 ? $explicitYear : (int)date('Y'));
+                if ($m >= 1 && $m <= 12 && $d >= 1 && $d <= 31 && checkdate($m, $d, $y)) {
+                    $dateCandidates[] = ['year' => $y, 'date' => sprintf('%04d-%02d-%02d', $y, $m, $d)];
+                }
+            }
+        }
+        if (preg_match_all('/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](20\d{2})\b/', $prompt, $mFullDates, PREG_SET_ORDER)) {
+            foreach ($mFullDates as $mFd) {
+                $d = (int)$mFd[1]; $m = (int)$mFd[2]; $y = (int)$mFd[3];
+                if ($m >= 1 && $m <= 12 && $d >= 1 && $d <= 31 && checkdate($m, $d, $y)) {
+                    $dateCandidates[] = ['year' => $y, 'date' => sprintf('%04d-%02d-%02d', $y, $m, $d)];
+                }
+            }
+        }
+
+        if (!empty($dateCandidates)) {
+            $pickedDate = $dateCandidates[0]['date'];
+            if ($explicitYear > 0) {
+                foreach ($dateCandidates as $cand) {
+                    if ($cand['year'] === $explicitYear) {
+                        $pickedDate = $cand['date'];
+                        break;
+                    }
+                }
+            }
+            $targetDate = $pickedDate;
+            $hasExplicitDate = true;
+        } elseif (preg_match_all('/\b(\d{1,2})[\/\-](\d{1,2})\b/', $prompt, $mShortDates, PREG_SET_ORDER)) {
+            foreach ($mShortDates as $mSd) {
+                $d = (int)$mSd[1]; $m = (int)$mSd[2];
+                $y = $explicitYear > 0 ? $explicitYear : (int)date('Y');
+                if ($m >= 1 && $m <= 12 && $d >= 1 && $d <= 31 && checkdate($m, $d, $y)) {
+                    $targetDate = sprintf('%04d-%02d-%02d', $y, $m, $d);
+                    $hasExplicitDate = true;
+                    break;
+                }
+            }
+        } elseif ($requestedMonth > 0 && $explicitYear > 0) {
+            $targetDate = sprintf('%04d-%02d-10', $explicitYear, $requestedMonth);
+        }
+
         if (!$hasExplicitDate) {
             $missingInfo[] = 'Chưa nêu ngày tổ chức (tạm chọn ' . date('d/m/Y', strtotime($targetDate)) . ')';
         }
@@ -1479,8 +1564,7 @@ class AiAssistantController extends BaseController
         }
 
         // 5. Phân rã nhiều buổi (Multi-Session) hoặc 1 buổi đơn
-        $requestedMonth = 0;
-        if (preg_match('/tháng\s*(\d{1,2})/iu', $prompt, $mMo)) {
+        if ($requestedMonth === 0 && preg_match('/tháng\s*(\d{1,2})/iu', $prompt, $mMo)) {
             $requestedMonth = max(1, min(12, (int)$mMo[1]));
         }
 
@@ -1517,7 +1601,9 @@ class AiAssistantController extends BaseController
 
         $sessionBlueprints = [];
         if ($isMultiSession) {
-            $baseYear = $requestedMonth > 0 ? ((int)date('n') > $requestedMonth ? (int)date('Y') + 1 : (int)date('Y')) : (int)substr($targetDate, 0, 4);
+            $baseYear = $explicitYear > 0
+                ? $explicitYear
+                : ($requestedMonth > 0 ? ((int)date('n') > $requestedMonth ? (int)date('Y') + 1 : (int)date('Y')) : (int)substr($targetDate, 0, 4));
             $baseMonth = $requestedMonth > 0 ? $requestedMonth : (int)substr($targetDate, 5, 2);
             $cursorDay = $hasExplicitDate ? (int)substr($targetDate, 8, 2) : 10;
 
@@ -1597,18 +1683,44 @@ class AiAssistantController extends BaseController
             $sSt = "{$bp['date']} {$bp['start_clock']}:00";
             $sEt = "{$bp['date']} {$bp['end_clock']}:00";
 
-            // Chọn phòng phù hợp & trống lịch cho buổi này
-            $pickedLoc = $selectedLocation;
+            // Chọn phòng phù hợp & trống lịch cho buổi này (3 lượt: ưu tiên sức chứa -> mọi phòng trống -> báo trùng)
+            $pickedLoc = null;
             foreach ($locations as $loc) {
                 $cRes = $collision->checkLocationConflict((int)$loc['id'], $sSt, $sEt);
                 if (!empty($cRes['has_conflict'])) continue;
                 if ($bp['prefer_large'] && (int)$loc['capacity'] >= 300) {
-                    $pickedLoc = ['id' => (int)$loc['id'], 'name' => $loc['name'], 'capacity' => (int)$loc['capacity'], 'is_free' => true, 'conflict_title' => null];
+                    $pickedLoc = ['id' => (int)$loc['id'], 'name' => $loc['name'], 'capacity' => (int)$loc['capacity'], 'is_free' => true, 'conflict_message' => null];
                     break;
                 }
                 if (!$bp['prefer_large'] && (int)$loc['capacity'] >= max(40, $requestedCapacity)) {
-                    $pickedLoc = ['id' => (int)$loc['id'], 'name' => $loc['name'], 'capacity' => (int)$loc['capacity'], 'is_free' => true, 'conflict_title' => null];
+                    $pickedLoc = ['id' => (int)$loc['id'], 'name' => $loc['name'], 'capacity' => (int)$loc['capacity'], 'is_free' => true, 'conflict_message' => null];
                     break;
+                }
+            }
+            if ($pickedLoc === null) {
+                $locsByCapDesc = $locations;
+                usort($locsByCapDesc, static fn($a, $b) => (int)$b['capacity'] <=> (int)$a['capacity']);
+                foreach ($locsByCapDesc as $loc) {
+                    $cRes = $collision->checkLocationConflict((int)$loc['id'], $sSt, $sEt);
+                    if (empty($cRes['has_conflict'])) {
+                        $pickedLoc = ['id' => (int)$loc['id'], 'name' => $loc['name'], 'capacity' => (int)$loc['capacity'], 'is_free' => true, 'conflict_message' => null];
+                        break;
+                    }
+                }
+            }
+            if ($pickedLoc === null) {
+                $fallbackConflict = $collision->checkLocationConflict((int)$selectedLocation['id'], $sSt, $sEt);
+                $hasFallbackConflict = !empty($fallbackConflict['has_conflict']);
+                $conflictMsg = $hasFallbackConflict ? ($fallbackConflict['message'] ?? 'Phòng đã có lịch trùng') : null;
+                $pickedLoc = [
+                    'id' => (int)$selectedLocation['id'],
+                    'name' => $selectedLocation['name'],
+                    'capacity' => (int)($selectedLocation['capacity'] ?? 0),
+                    'is_free' => !$hasFallbackConflict,
+                    'conflict_message' => $conflictMsg
+                ];
+                if ($hasFallbackConflict && $conflictMsg !== null) {
+                    $missingInfo[] = "Buổi [{$bp['title']}]: {$conflictMsg}";
                 }
             }
 
@@ -1680,6 +1792,7 @@ class AiAssistantController extends BaseController
                 'location_name' => $pickedLoc['name'],
                 'location_capacity' => (int)($pickedLoc['capacity'] ?? 0),
                 'is_free' => $pickedLoc['is_free'] ?? true,
+                'conflict_message' => $pickedLoc['conflict_message'] ?? null,
                 'is_suggested_date' => !$hasExplicitDate,
                 'start_time' => $sSt,
                 'end_time' => $sEt,
@@ -1758,47 +1871,103 @@ class AiAssistantController extends BaseController
 
     public function runPreAuditOnEvent(int $eventId): array
     {
-        $db = Database::getInstance()->getConnection();
-        $stmt = $db->prepare("SELECT sa.*, u.full_name, u.student_code, u.role_id, u.phone, u.skills, u.id_card_number, u.vneid_image_url, u.bank_name, u.bank_account_number, u.bank_account_name,
-                                     s.name as shift_name, s.shift_type, s.start_time as shift_start, s.end_time as shift_end
-                              FROM shift_assignments sa
-                              INNER JOIN users u ON sa.user_id = u.id
-                              INNER JOIN shifts s ON sa.shift_id = s.id
-                              WHERE s.event_id = :eid
-                              ORDER BY s.start_time ASC, sa.id ASC");
-        $stmt->execute([':eid' => $eventId]);
-        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        return $this->getAnalyticsService()->runPreAuditOnEvent($eventId);
+    }
 
-        $out = [];
-        foreach ($rows as $row) {
-            $flags = [];
-            $link = trim((string)($row['proof_drive_url'] ?: ($row['proof_image_url'] ?? '')));
-            if ($link === '') {
-                $flags[] = 'Chưa nộp link/ảnh minh chứng';
-            } elseif (($row['shift_type'] ?? '') === 'MEDIA' && !preg_match('/https:\/\/(?:drive|docs)\.google\.com\//i', $link)) {
-                $flags[] = 'Ca Media nhưng link chưa phải Google Drive';
-            }
-
-            if (!empty($row['proof_submitted_at']) && !empty($row['shift_start'])) {
-                if (strtotime((string)$row['proof_submitted_at']) < strtotime((string)$row['shift_start'])) {
-                    $flags[] = 'Nộp minh chứng trước giờ bắt đầu ca';
-                }
-            }
-
-            $gate = RolePermissionHelper::evaluateProfileCompleteness($row);
-            if (!empty($gate['gateBlocksShift'])) {
-                $flags[] = 'Thiếu hồ sơ thanh toán: ' . implode(', ', $gate['missingFields']);
-            }
-
-            $out[] = [
-                'assignment_id' => (int)$row['id'],
-                'full_name' => $row['full_name'],
-                'student_code' => $row['student_code'],
-                'shift_name' => $row['shift_name'],
-                'status' => empty($flags) ? 'PASS' : 'WARN',
-                'flags' => empty($flags) ? ['Hợp lệ: Đủ hồ sơ & minh chứng đúng quy chuẩn'] : $flags
-            ];
+    /**
+     * AI Tổng hợp Báo cáo Sau Sự kiện (1-Click Post-Event Report)
+     * POST /aiAssistant/generatePostEventReport
+     */
+    public function generatePostEventReport(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Yêu cầu phương thức POST'], 405);
+            return;
         }
-        return $out;
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canCreateEvent']) && empty($perms['canVerifyLecturer']) && empty($perms['canViewAllAccounting'])) {
+            $this->json(['success' => false, 'message' => 'Bạn không có quyền tổng hợp báo cáo sau sự kiện.'], 403);
+            return;
+        }
+
+        $input = json_decode(file_get_contents('php://input'), true);
+        $eventId = (int)($input['event_id'] ?? ($_POST['event_id'] ?? 0));
+        $recipient = trim((string)($input['recipient'] ?? ($_POST['recipient'] ?? 'both')));
+        if (!in_array($recipient, ['bomon', 'ctsv', 'both'], true)) {
+            $recipient = 'both';
+        }
+
+        if ($eventId <= 0) {
+            $this->json(['success' => false, 'message' => 'Thiếu mã sự kiện hợp lệ.'], 422);
+            return;
+        }
+
+        $report = $this->buildPostEventReportData($eventId, $this->currentUser, $recipient);
+        if ($report === null) {
+            $this->json(['success' => false, 'message' => 'Không tìm thấy sự kiện trong hệ thống.'], 404);
+            return;
+        }
+
+        $this->json([
+            'success' => true,
+            'message' => 'Đã tổng hợp báo cáo tổng kết sau sự kiện từ dữ liệu thực tế.',
+            'report' => $report
+        ]);
+    }
+
+    public function buildPostEventReportData(int $eventId, array $user, string $recipient = 'both'): ?array
+    {
+        return $this->getAnalyticsService()->buildPostEventReportData($eventId, $user, $recipient);
+    }
+
+    /**
+     * AI Gợi ý & Điều phối CTV thông minh theo ca trực (Smart CTV Matching)
+     * POST /aiAssistant/smartMatchCtvsForShift
+     */
+    public function smartMatchCtvsForShift(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Yêu cầu phương thức POST'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canManageCtvProfiles']) && empty($perms['canCreateShift'])) {
+            $this->json(['success' => false, 'message' => 'Bạn không có quyền gợi ý và điều phối CTV.'], 403);
+            return;
+        }
+
+        $input = json_decode(file_get_contents('php://input'), true);
+        $shiftId = (int)($input['shift_id'] ?? ($_POST['shift_id'] ?? 0));
+        if ($shiftId <= 0) {
+            $this->json(['success' => false, 'message' => 'Thiếu mã ca trực hợp lệ.'], 422);
+            return;
+        }
+
+        $result = $this->buildSmartCtvMatchForShift($shiftId);
+        if ($result === null) {
+            $this->json(['success' => false, 'message' => 'Không tìm thấy ca trực trong hệ thống.'], 404);
+            return;
+        }
+
+        $this->json([
+            'success' => true,
+            'message' => 'Đã quét cơ sở dữ liệu và xếp hạng CTV phù hợp nhất cho ca trực.',
+            'shift' => $result['shift'],
+            'summary' => $result['summary'],
+            'candidates' => $result['candidates']
+        ]);
+    }
+
+    public function buildSmartCtvMatchForShift(int $shiftId): ?array
+    {
+        return $this->getAnalyticsService()->buildSmartCtvMatchForShift($shiftId);
     }
 }

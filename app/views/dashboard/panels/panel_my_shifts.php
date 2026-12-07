@@ -180,13 +180,12 @@ $firstRow = $myShiftRows[0] ?? null;
                             $fTitle = (string)($firstRow['event_title'] ?? 'Chưa có sự kiện');
                             $fShift = (string)($firstRow['shift_name'] ?? 'Chưa có ca trực');
                             $fDate = !empty($firstRow['shift_start']) ? date('d/m/Y', strtotime((string)$firstRow['shift_start'])) : '—';
-                            $fProof = trim((string)($firstRow['proof_drive_url'] ?: ($firstRow['proof_image_url'] ?? '')));
+                            $fProof = trim((string)($firstRow['proof_drive_url'] ?? ($firstRow['proof_image_url'] ?? '')));
                             $fVerified = (int)($firstRow['lecturer_verified'] ?? 0) === 1;
                             $fAid = (int)($firstRow['assignment_id'] ?? $firstRow['id'] ?? 0);
                             $fEventId = (int)($firstRow['event_id'] ?? 0);
                             $fIsMedia = strtoupper((string)($firstRow['shift_type'] ?? '')) === 'MEDIA';
                             $fTime = (string)($firstRow['shift_start'] ?? '');
-                            $fTitle = (string)($firstRow['event_title'] ?? 'Chưa có sự kiện');
                         ?>
 
                         <!-- Card Tóm Tắt Sự Kiện -->

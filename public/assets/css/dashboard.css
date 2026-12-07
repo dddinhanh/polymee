@@ -1552,12 +1552,18 @@
     #panelExploreJobs:not([style*="display: none"]):not([style*="display:none"]),
     #panelMyShifts:not([style*="display: none"]):not([style*="display:none"]),
     #panelOverviewReport:not([style*="display: none"]):not([style*="display:none"]),
-    #panelReports:not([style*="display: none"]):not([style*="display:none"]) {
+    #panelReports:not([style*="display: none"]):not([style*="display:none"]),
+    #panelAiPlanner:not([style*="display: none"]):not([style*="display:none"]) {
         overflow-y: auto !important;
         display: block !important;
         flex: 1 1 0% !important;
         min-height: 0 !important;
         height: 100% !important;
+    }
+
+    #panelAiPlanner .card {
+        flex: none !important;
+        overflow: visible !important;
     }
 
     /* Fixed Headers & Banners: Never scroll out of view */

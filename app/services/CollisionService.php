@@ -54,8 +54,8 @@ class CollisionService
                 'has_conflict' => true,
                 'message' => sprintf(
                     'Xung đột lịch trực! Khung giờ (%s - %s) bị trùng với ca: "%s" thuộc sự kiện: "%s".',
-                    date('H:i d/m', strtotime($newStart)),
-                    date('H:i d/m', strtotime($newEnd)),
+                    date('H:i d/m/Y', strtotime($newStart)),
+                    date('H:i d/m/Y', strtotime($newEnd)),
                     $conflictingShift['name'],
                     $conflictingShift['event_title']
                 ),
@@ -111,8 +111,8 @@ class CollisionService
                     $conflictSession['location_name'] ?? 'Phòng',
                     $conflictSession['session_title'],
                     $conflictSession['event_title'],
-                    date('H:i d/m', strtotime($conflictSession['start_time'])),
-                    date('H:i d/m', strtotime($conflictSession['end_time']))
+                    date('H:i d/m/Y', strtotime($conflictSession['start_time'])),
+                    date('H:i d/m/Y', strtotime($conflictSession['end_time']))
                 ),
                 'conflict_event' => $conflictSession
             ];
@@ -150,8 +150,8 @@ class CollisionService
                     'Địa điểm "%s" đã có sự kiện: "%s" diễn ra từ %s đến %s.',
                     $conflictingEvent['location_name'],
                     $conflictingEvent['title'],
-                    date('H:i d/m', strtotime($conflictingEvent['start_time'])),
-                    date('H:i d/m', strtotime($conflictingEvent['end_time']))
+                    date('H:i d/m/Y', strtotime($conflictingEvent['start_time'])),
+                    date('H:i d/m/Y', strtotime($conflictingEvent['end_time']))
                 ),
                 'conflict_event' => $conflictingEvent
             ];

@@ -4,6 +4,7 @@
  * Áp dụng phân quyền chuẩn RBAC theo BA Report v1.0 & Usecase specifications
  */
 require_once APP_ROOT . '/app/helpers/RolePermissionHelper.php';
+require_once APP_ROOT . '/app/helpers/UiHelper.php';
 $perms = $permissions ?? RolePermissionHelper::getPermissions($currentUser ?? null);
 $userRole = $perms['role'];
 $ctvRoster = array_values(array_filter($allUsers ?? [], fn($u) => (int)($u['is_active'] ?? 1) === 1 && (in_array((int)($u['role_id'] ?? 0), [4, 6], true) || in_array($u['role_name'] ?? '', ['Student', 'Media'], true))));
@@ -31,6 +32,7 @@ $ctvRoster = array_values(array_filter($allUsers ?? [], fn($u) => (int)($u['is_a
 
     <!-- PolyMee Design-Engineered Stylesheet (design-taste-frontend-v1) -->
     <?php $pubDir = realpath(__DIR__ . '/../../../public') ?: (__DIR__ . '/../../../public'); ?>
+    <link rel="stylesheet" href="/assets/css/tokens.css?v=<?= @filemtime($pubDir . '/assets/css/tokens.css') ?: 1 ?>">
     <link rel="stylesheet" href="/assets/css/style.css?v=<?= @filemtime($pubDir . '/assets/css/style.css') ?: 1 ?>">
     <link rel="stylesheet" href="/assets/css/dashboard.css?v=<?= @filemtime($pubDir . '/assets/css/dashboard.css') ?: 1 ?>">
     <link rel="stylesheet" href="/assets/css/studio_theme.css?v=<?= @filemtime($pubDir . '/assets/css/studio_theme.css') ?: 1 ?>">
@@ -105,6 +107,9 @@ $ctvRoster = array_values(array_filter($allUsers ?? [], fn($u) => (int)($u['is_a
     const currentUser = <?= json_encode($currentUser, JSON_UNESCAPED_UNICODE) ?>;
     const userPermissions = <?= json_encode($perms, JSON_UNESCAPED_UNICODE) ?>;
 </script>
+<script src="/assets/js/modules/core_utils.js?v=<?= @filemtime($pubDir . '/assets/js/modules/core_utils.js') ?: 1 ?>"></script>
+<script src="/assets/js/modules/smart_ctv_matching.js?v=<?= @filemtime($pubDir . '/assets/js/modules/smart_ctv_matching.js') ?: 1 ?>"></script>
+<script src="/assets/js/modules/post_event_report.js?v=<?= @filemtime($pubDir . '/assets/js/modules/post_event_report.js') ?: 1 ?>"></script>
 <script src="/assets/js/dashboard.js?v=<?= @filemtime($pubDir . '/assets/js/dashboard.js') ?: 1 ?>"></script>
 <script src="/assets/js/reports_analytics.js?v=<?= @filemtime($pubDir . '/assets/js/reports_analytics.js') ?: 1 ?>"></script>
 <script src="/assets/js/studio_motion.js?v=<?= @filemtime($pubDir . '/assets/js/studio_motion.js') ?: 1 ?>"></script>

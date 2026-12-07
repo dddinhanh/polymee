@@ -26,44 +26,14 @@
                     <!-- CỘT TRÁI: 4 KPI CARDS + BỘ LỌC + BẢNG HỒ SƠ + PHÂN TRANG -->
                     <div class="sub-pro-left">
 
-                        <!-- 4 KPI Summary Cards -->
+                        <!-- 4 KPI Summary Cards (Shared UiHelper kpi_card) -->
                         <div class="sub-pro-kpi-grid">
-                            <div class="sub-pro-kpi-card">
-                                <div class="sub-pro-kpi-icon" style="background: #F3E8FF; color: #6D28D9;">
-                                    <i class="bi bi-folder2-open"></i>
-                                </div>
-                                <div>
-                                    <div class="sub-pro-kpi-val num-tabular" id="subKpiTotal"><?= $subTotalCount ?></div>
-                                    <div class="sub-pro-kpi-lbl">Tổng hồ sơ</div>
-                                </div>
-                            </div>
-                            <div class="sub-pro-kpi-card">
-                                <div class="sub-pro-kpi-icon" style="background: #FEF3C7; color: #D97706;">
-                                    <i class="bi bi-clock"></i>
-                                </div>
-                                <div>
-                                    <div class="sub-pro-kpi-val num-tabular" id="subKpiPending"><?= $subPendingCount ?></div>
-                                    <div class="sub-pro-kpi-lbl">Chờ duyệt</div>
-                                </div>
-                            </div>
-                            <div class="sub-pro-kpi-card">
-                                <div class="sub-pro-kpi-icon" style="background: #DBEAFE; color: #2563EB;">
-                                    <i class="bi bi-file-earmark-text"></i>
-                                </div>
-                                <div>
-                                    <div class="sub-pro-kpi-val num-tabular" id="subKpiNeedsMore"><?= $subNeedsMoreCount ?></div>
-                                    <div class="sub-pro-kpi-lbl">Cần bổ sung</div>
-                                </div>
-                            </div>
-                            <div class="sub-pro-kpi-card">
-                                <div class="sub-pro-kpi-icon" style="background: #DCFCE7; color: #16A34A;">
-                                    <i class="bi bi-check-circle"></i>
-                                </div>
-                                <div>
-                                    <div class="sub-pro-kpi-val num-tabular" id="subKpiApproved"><?= $subApprovedCount ?></div>
-                                    <div class="sub-pro-kpi-lbl">Đã duyệt</div>
-                                </div>
-                            </div>
+                            <?php
+                            UiHelper::render('kpi_card', ['variant' => 'pro', 'label' => 'Tổng hồ sơ', 'value' => (string)$subTotalCount, 'id' => 'subKpiTotal', 'icon' => 'bi-folder2-open', 'icon_bg' => '#F3E8FF', 'icon_color' => '#6D28D9']);
+                            UiHelper::render('kpi_card', ['variant' => 'pro', 'label' => 'Chờ duyệt', 'value' => (string)$subPendingCount, 'id' => 'subKpiPending', 'icon' => 'bi-clock', 'icon_bg' => '#FEF3C7', 'icon_color' => '#D97706']);
+                            UiHelper::render('kpi_card', ['variant' => 'pro', 'label' => 'Cần bổ sung', 'value' => (string)$subNeedsMoreCount, 'id' => 'subKpiNeedsMore', 'icon' => 'bi-file-earmark-text', 'icon_bg' => '#DBEAFE', 'icon_color' => '#2563EB']);
+                            UiHelper::render('kpi_card', ['variant' => 'pro', 'label' => 'Đã duyệt', 'value' => (string)$subApprovedCount, 'id' => 'subKpiApproved', 'icon' => 'bi-check-circle', 'icon_bg' => '#DCFCE7', 'icon_color' => '#16A34A']);
+                            ?>
                         </div>
 
                         <!-- Bảng Danh Sách Minh Chứng -->

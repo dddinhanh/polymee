@@ -1,4 +1,3 @@
-Anh
 /* =========================================================
    POLYMEE STUDIO DESIGN SYSTEM (Video-Driven Redesign)
    Warm Stone Canvas (#F3F2EE) + Obsidian (#111111) + FPT Orange (#EA580C)
@@ -284,398 +283,6 @@ Anh
         animation: none !important;
         transition-duration: 0.01ms !important;
     }
-}
-
-/* =========================================================
-   EVENT WORKSPACE (Unslop + Taste App-Screen Spec)
-   ========================================================= */
-.ws-surface-card {
-    background: #FFFFFF;
-    border: 1px solid rgba(17, 17, 17, 0.08);
-    border-radius: 16px;
-}
-
-.ws-sub-card {
-    background: #FFFFFF;
-    border: 1px solid rgba(17, 17, 17, 0.08);
-    border-radius: 12px;
-}
-
-.ws-header-icon {
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-    background: #F4F4F5;
-    color: #18181B;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 18px;
-    flex-shrink: 0;
-}
-
-.ws-tab-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 5px 12px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 500;
-    border: 1px solid rgba(17, 17, 17, 0.08);
-    background: #FFFFFF;
-    color: #52525B;
-    cursor: pointer;
-    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
-}
-
-/* Fit-to-Viewport Workspace Shell (100dvh calculation without zoom/scale) */
-.ws-workspace-panel {
-    height: calc(100dvh - 96px);
-    max-height: calc(100dvh - 96px);
-    min-height: 0;
-    overflow: hidden;
-}
-
-.ws-compact-header {
-    padding: 12px 16px;
-    margin-bottom: 10px;
-}
-
-.ws-compact-tabs {
-    margin-top: 6px;
-    padding-top: 0;
-    border-top: 1px solid rgba(17, 17, 17, 0.06);
-}
-
-.ws-tab-underline {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 9px 4px;
-    border: none;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: #52525B;
-    font-size: 12.5px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: color 150ms ease, border-color 150ms ease;
-}
-
-.ws-tab-underline:hover {
-    color: #111111;
-}
-
-.ws-tab-underline.is-active {
-    color: #EA580C;
-    font-weight: 600;
-    border-bottom-color: #EA580C;
-}
-
-.ws-tab-underline.is-active .ws-tab-count {
-    background: #FFF7ED;
-    color: #EA580C;
-}
-
-.ws-meta-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 3px 9px;
-    border-radius: 999px;
-    background: #F4F4F5;
-    color: #3F3F46;
-    font-size: 11.5px;
-    font-weight: 500;
-}
-
-.ws-body-scroll {
-    flex: 1 1 0%;
-    min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-}
-
-.ws-tab1-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.72fr) minmax(260px, 1fr);
-    gap: 12px;
-    align-items: start;
-}
-
-.ws-form-card {
-    padding: 14px 16px;
-}
-
-.ws-overview-col {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    min-width: 0;
-}
-
-.ws-overview-card {
-    padding: 12px 16px;
-}
-
-.ws-compact-textarea {
-    min-height: 54px;
-    max-height: 116px;
-    resize: vertical;
-    line-height: 1.45;
-}
-
-@media (max-width: 991.98px), (max-height: 680px) {
-    .ws-workspace-panel {
-        height: auto;
-        max-height: none;
-        overflow: visible;
-    }
-    .ws-body-scroll {
-        overflow: visible;
-    }
-    .ws-tab1-grid {
-        grid-template-columns: 1fr;
-    }
-}
-
-.ws-tab-pill:hover {
-    color: #111111;
-    border-color: rgba(17, 17, 17, 0.2);
-}
-
-.ws-tab-pill.is-active {
-    background: #111111;
-    color: #FFFFFF;
-    border-color: #111111;
-}
-
-.ws-tab-count {
-    font-size: 11px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    padding: 1px 6px;
-    border-radius: 999px;
-    background: #F4F4F5;
-    color: #52525B;
-}
-
-.ws-tab-pill.is-active .ws-tab-count {
-    background: rgba(255, 255, 255, 0.16);
-    color: #FFFFFF;
-}
-
-.ws-kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-}
-
-@media (max-width: 991.98px) {
-    .ws-kpi-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-.ws-kpi-tile {
-    background: #FFFFFF;
-    border: 1px solid rgba(17, 17, 17, 0.08);
-    border-radius: 12px;
-    padding: 14px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.ws-kpi-label {
-    font-size: 12px;
-    color: #71717A;
-    font-weight: 500;
-}
-
-.ws-kpi-value {
-    font-size: 22px;
-    line-height: 1.2;
-    font-weight: 600;
-    color: #111111;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
-}
-
-.ws-kv-row {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 7px 0;
-    border-bottom: 1px solid rgba(17, 17, 17, 0.06);
-    font-size: 12px;
-}
-
-.ws-kv-row:last-child {
-    border-bottom: none;
-    padding-bottom: 0;
-}
-
-.ws-kv-label {
-    color: #71717A;
-    flex-shrink: 0;
-}
-
-.ws-kv-val {
-    color: #111111;
-    font-weight: 500;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-}
-
-.ws-ai-hint-card {
-    background: #FAF9F6;
-    border: 1px solid #E7E5E4;
-    border-radius: 12px;
-    padding: 12px 14px;
-}
-
-.ws-shift-card {
-    background: #FFFFFF;
-    border: 1px solid rgba(17, 17, 17, 0.08);
-    border-radius: 12px;
-    padding: 16px;
-}
-
-.ws-progress-track {
-    width: 88px;
-    height: 4px;
-    border-radius: 999px;
-    background: #F4F4F5;
-    overflow: hidden;
-}
-
-.ws-progress-fill {
-    height: 100%;
-    border-radius: 999px;
-    transition: width 240ms var(--studio-ease);
-}
-
-.ws-master-detail {
-    display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(300px, 5fr);
-    gap: 16px;
-    align-items: start;
-}
-
-@media (max-width: 1199.98px) {
-    .ws-master-detail {
-        grid-template-columns: 1fr;
-    }
-}
-
-.ws-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12.5px;
-}
-
-.ws-table th {
-    font-weight: 500;
-    color: #71717A;
-    padding: 10px 12px;
-    border-bottom: 1px solid rgba(17, 17, 17, 0.08);
-    text-align: left;
-    white-space: nowrap;
-}
-
-.ws-table td {
-    padding: 12px;
-    border-bottom: 1px solid rgba(17, 17, 17, 0.05);
-    vertical-align: middle;
-}
-
-.ws-table tbody tr {
-    cursor: pointer;
-    transition: background-color 120ms ease;
-}
-
-.ws-table tbody tr:hover {
-    background: #FAFAFA;
-}
-
-.ws-table tbody tr.is-selected {
-    background: #FFF7ED;
-}
-
-.ws-table tbody tr.is-selected td:first-child {
-    box-shadow: inset 3px 0 0 #EA580C;
-}
-
-.ws-avatar-initials {
-    width: 30px;
-    height: 30px;
-    border-radius: 999px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 11px;
-    font-weight: 600;
-    flex-shrink: 0;
-}
-
-.ws-timeline-step {
-    position: relative;
-    padding-left: 22px;
-    padding-bottom: 14px;
-}
-
-.ws-timeline-step:last-child {
-    padding-bottom: 0;
-}
-
-.ws-timeline-step::before {
-    content: "";
-    position: absolute;
-    left: 6px;
-    top: 14px;
-    bottom: 0;
-    width: 1px;
-    background: rgba(17, 17, 17, 0.1);
-}
-
-.ws-timeline-step:last-child::before {
-    display: none;
-}
-
-.ws-timeline-dot {
-    position: absolute;
-    left: 0;
-    top: 3px;
-    width: 13px;
-    height: 13px;
-    border-radius: 999px;
-    border: 2px solid #D4D4D8;
-    background: #FFFFFF;
-}
-
-.ws-timeline-dot.is-done {
-    border-color: #059669;
-    background: #059669;
-}
-
-.ws-subtab-btn {
-    border: none;
-    background: transparent;
-    padding: 8px 12px;
-    font-size: 12.5px;
-    font-weight: 500;
-    color: #71717A;
-    border-bottom: 2px solid transparent;
-    cursor: pointer;
-}
-
-.ws-subtab-btn.is-active {
-    color: #111111;
-    font-weight: 600;
-    border-bottom-color: #EA580C;
 }
 
 /* =========================================================
@@ -1545,10 +1152,49 @@ Anh
 }
 
 /* =========================================================
-   Event Workspace Tab 1 — Responsive Desktop / Laptop / Mobile
+   Event Workspace — Compact Zero-Scroll & Uniform Buttons
    ========================================================= */
+.ws-workspace-panel {
+    height: calc(100dvh - 88px);
+    max-height: calc(100dvh - 88px);
+    min-height: 0;
+    overflow: hidden;
+}
+
+.ws-compact-header {
+    padding: 10px 16px 0;
+    margin-bottom: 10px;
+}
+
+.ws-header-top {
+    min-height: 36px;
+}
+
 .ws-event-title {
-    font-size: clamp(16px, 1.3vw, 19px);
+    font-size: clamp(15.5px, 1.25vw, 18.5px);
+    line-height: 1.3;
+}
+
+.ws-header-meta {
+    font-size: 12px;
+    color: #64748B;
+    white-space: nowrap;
+}
+
+.ws-meta-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.ws-meta-sep {
+    color: #CBD5E1;
+}
+
+.ws-compact-tabs {
+    margin-top: 6px;
+    padding-top: 0;
+    border-top: 1px solid rgba(17, 17, 17, 0.06);
 }
 
 .ws-underline-tabs {
@@ -1565,46 +1211,109 @@ Anh
 .ws-underline-tabs .ws-tab-underline {
     flex-shrink: 0;
     white-space: nowrap;
+    padding: 7px 4px;
+    font-size: 12.5px;
 }
 
+/* Uniform Button System across Event Workspace */
+.ws-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    min-height: 36px;
+    min-width: 136px;
+    padding: 0 16px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    border-radius: 999px;
+    white-space: nowrap;
+    box-sizing: border-box;
+}
+
+.ws-btn-sm {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 32px;
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    border-radius: 999px;
+    white-space: nowrap;
+    box-sizing: border-box;
+}
+
+.ws-btn-eq {
+    min-width: 96px;
+}
+
+.ws-btn-eq-sm {
+    min-width: 84px;
+}
+
+.ws-btn-pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.ws-btn-pair .ws-action-btn {
+    width: 100%;
+    min-width: 0;
+}
+
+.ws-assign-select {
+    height: 32px;
+    min-height: 32px;
+    font-size: 12px;
+    border-radius: 999px;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+/* Tab 1 Typography, Form & Sidebar Alignment */
 .ws-kv-label {
     display: inline-flex;
     align-items: center;
     gap: 8px;
+    color: #52525B;
 }
 
 .ws-card-heading {
-    font-size: 15.5px;
-}
-
-.ws-card-header-icon {
     font-size: 15px;
 }
 
+.ws-card-header-icon {
+    font-size: 14.5px;
+}
+
 .ws-field-label {
-    font-size: 13px;
+    font-size: 12.5px;
 }
 
 .ws-field-hint {
-    font-size: 12px;
+    font-size: 11.5px;
 }
 
 .ws-field-control {
-    font-size: 14px;
-    min-height: 40px;
-    padding: 8px 12px;
-    border-radius: 10px;
-}
-
-.ws-action-btn {
-    font-size: 13.5px;
-    padding: 8px 16px;
+    font-size: 13px;
+    height: 36px;
+    min-height: 36px;
+    padding: 6px 11px;
+    border-radius: 9px;
 }
 
 .ws-form-card {
     display: flex;
     flex-direction: column;
-    padding: 18px 22px;
+    padding: 14px 18px;
+    min-height: 0;
 }
 
 .ws-edit-form {
@@ -1622,121 +1331,137 @@ Anh
 .ws-form-desc-col {
     display: flex;
     flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
 }
 
 .ws-compact-textarea {
-    min-height: 84px;
-    max-height: 220px;
+    height: auto;
+    min-height: 180px;
+    max-height: 360px;
     flex: 1 1 auto;
-    line-height: 1.5;
+    resize: vertical;
+    line-height: 1.45;
 }
 
 .ws-tab1-grid {
-    grid-template-columns: minmax(0, 1.75fr) minmax(280px, 1fr);
-    gap: 14px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.75fr) minmax(270px, 1fr);
+    gap: 12px;
     align-items: stretch;
 }
 
 .ws-overview-col {
-    gap: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    min-height: 0;
 }
 
 .ws-overview-card {
-    padding: 16px 20px;
+    padding: 14px 18px;
 }
 
 .ws-kv-row {
-    padding: 9px 0;
+    padding: 8px 0;
     font-size: 13px;
 }
 
 .ws-ai-hint-card {
-    padding: 16px 18px;
+    padding: 14px 16px;
     margin-top: auto;
 }
 
-@media (min-width: 992px) and (min-height: 681px) {
+@media (min-width: 992px) and (min-height: 620px) {
+    .ws-workspace-panel {
+        height: calc(100dvh - 88px);
+        max-height: calc(100dvh - 88px);
+        overflow: hidden;
+    }
+
+    .ws-body-scroll {
+        overflow-y: auto;
+        overflow-x: hidden;
+    }
+
     #wsTabPane1:not(.d-none) {
         height: 100%;
         display: flex;
         flex-direction: column;
+        overflow: hidden;
     }
 
     #wsTabPane1:not(.d-none) > .ws-tab1-grid {
         flex: 1 1 auto;
         min-height: 0;
+        grid-template-columns: minmax(0, 1.75fr) minmax(270px, 1fr);
     }
 }
 
-@media (min-width: 992px) and (max-height: 820px) {
+@media (min-width: 992px) and (max-height: 760px) {
+    .ws-compact-header {
+        padding: 8px 14px 0;
+        margin-bottom: 8px;
+    }
+
+    .ws-underline-tabs .ws-tab-underline {
+        padding: 6px 4px;
+        font-size: 12px;
+    }
+
     .ws-form-card {
-        padding: 14px 18px;
-    }
-
-    .ws-field-control {
-        min-height: 36px;
-        font-size: 13.5px;
-        padding: 6px 10px;
-    }
-
-    .ws-compact-textarea {
-        min-height: 60px;
-        max-height: 130px;
-    }
-
-    .ws-overview-card {
         padding: 12px 16px;
     }
 
-    .ws-kv-row {
-        padding: 7px 0;
-        font-size: 12.5px;
-    }
-
-    .ws-action-btn {
-        font-size: 13px;
-        padding: 6px 14px;
-    }
-}
-
-@media (min-width: 1400px) and (min-height: 821px) {
-    .ws-form-card {
-        padding: 22px 26px;
-    }
-
-    .ws-card-heading {
-        font-size: 16.5px;
-    }
-
-    .ws-field-label {
-        font-size: 13.5px;
+    .ws-card-header {
+        margin-bottom: 8px !important;
+        padding-bottom: 6px !important;
     }
 
     .ws-field-control {
-        min-height: 42px;
-        font-size: 14.5px;
-        padding: 9px 13px;
+        height: 34px;
+        min-height: 34px;
+        font-size: 12.5px;
+        padding: 5px 10px;
     }
 
     .ws-compact-textarea {
-        min-height: 110px;
+        height: auto;
+        min-height: 160px;
+        max-height: 320px;
+    }
+
+    .ws-crud-actions {
+        margin-top: 8px !important;
+        padding-top: 8px !important;
     }
 
     .ws-overview-card {
-        padding: 18px 22px;
+        padding: 10px 14px;
     }
 
     .ws-kv-row {
-        padding: 10px 0;
-        font-size: 13.5px;
+        padding: 6px 0;
+        font-size: 12.5px;
     }
 
     .ws-ai-hint-card {
-        padding: 16px 20px;
+        padding: 12px 14px;
     }
 }
 
 @media (max-width: 991.98px) {
+    .ws-workspace-panel {
+        height: auto;
+        max-height: none;
+        overflow: visible;
+    }
+
+    .ws-body-scroll {
+        overflow: visible;
+    }
+
     .ws-tab1-grid {
         grid-template-columns: 1fr;
     }
@@ -1744,19 +1469,13 @@ Anh
 
 @media (max-width: 767.98px) {
     .ws-header-top {
-        flex-direction: column;
-        align-items: stretch !important;
-        gap: 10px !important;
+        flex-wrap: wrap;
+        gap: 8px !important;
     }
 
     .ws-header-info {
-        flex: 1 1 auto !important;
+        flex: 1 1 100% !important;
         width: 100%;
-    }
-
-    .ws-header-actions {
-        width: 100%;
-        justify-content: flex-start;
         flex-wrap: wrap;
     }
 }
@@ -1770,12 +1489,13 @@ Anh
 
     .ws-form-card,
     .ws-overview-card {
-        padding: 16px;
+        padding: 14px;
     }
 
     .ws-field-control {
-        min-height: 44px;
-        font-size: 15px;
+        height: 40px;
+        min-height: 40px;
+        font-size: 14px;
     }
 
     .ws-crud-actions {
@@ -1792,8 +1512,9 @@ Anh
 
     .ws-crud-actions .ws-action-btn {
         width: 100%;
-        min-height: 42px;
-        justify-content: center;
+        min-width: 0;
+        height: 38px;
+        min-height: 38px;
     }
 }
 

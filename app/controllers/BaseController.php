@@ -52,6 +52,15 @@ abstract class BaseController extends Controller
     protected function verifyCsrfOrFail(): bool
     {
         $token = $_POST['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
+        if ($token === '') {
+            $rawInput = file_get_contents('php://input');
+            if (is_string($rawInput) && $rawInput !== '') {
+                $decoded = json_decode($rawInput, true);
+                if (is_array($decoded) && !empty($decoded['csrf_token'])) {
+                    $token = (string)$decoded['csrf_token'];
+                }
+            }
+        }
 
         // Cho phép unit test CLI gọi trực tiếp controller trừ khi có truyền token để kiểm thử
         if (php_sapi_name() === 'cli' && $token === '') {

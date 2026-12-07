@@ -361,7 +361,7 @@ function navigateToPage(pageName) {
         'calendar': { id: 'panelCalendar', display: 'flex', title: 'Lịch Hoạt Động', breadcrumb: 'Lịch Hoạt Động' },
         'event-workspace': { id: 'panelEventWorkspace', display: 'flex', title: 'Chi Tiết Sự Kiện', breadcrumb: 'Sự Kiện' },
         'events': { id: 'panelEvents', display: 'flex', title: 'Quản Lý Sự Kiện', breadcrumb: 'Sự Kiện', onShow: () => initEventsPage() },
-        'ai-planner': { id: 'panelAiPlanner', display: 'flex', title: 'AI Event Planner', breadcrumb: 'AI Event Planner' },
+        'ai-planner': { id: 'panelAiPlanner', display: 'flex', title: 'Lập Kế Hoạch AI', breadcrumb: 'Lập Kế Hoạch AI' },
         'shifts-sessions': { id: 'panelShiftsSessions', display: 'flex', title: 'Ca Trực & Buổi Hoạt Động', breadcrumb: 'Buổi Hoạt Động' },
         'ctv-assignments': { id: 'panelCtvAssignments', display: 'flex', title: 'Phân Công CTV', breadcrumb: 'Phân Công CTV' },
         'rooms-booking': { id: 'panelRoomsBooking', display: 'flex', title: 'Phòng & Cơ Sở', breadcrumb: 'Phòng & Cơ Sở' },
@@ -1987,6 +1987,9 @@ function renderMonthGrid(year, month) {
 
             setCalSidebarMode('day');
             renderCalendarSidebarDayDetail(dateStr);
+            if (typeof syncCalendarShiftEventDropdown === 'function') {
+                syncCalendarShiftEventDropdown(dateStr);
+            }
 
             const acts = getDayActivities(dateStr);
             if (acts.length >= 2) {
@@ -6038,10 +6041,9 @@ function updateWorkspaceDescCount() {
     const cnt = document.getElementById('wsEditDescCount');
     if (!ta || !cnt) return;
     const len = (ta.value || '').length;
-    cnt.textContent = `${len.toLocaleString('vi-VN')} / 1.000`;
-    // Thu gọn khi rỗng/ngắn, tự mở rộng nhẹ khi nội dung dài (giới hạn hợp lý cho desktop)
+    cnt.textContent = `${len.toLocaleString('vi-VN')} / 10.000`;
     ta.style.height = 'auto';
-    const nextH = len === 0 ? 54 : Math.min(116, Math.max(58, ta.scrollHeight + 2));
+    const nextH = len === 0 ? 180 : Math.min(340, Math.max(180, ta.scrollHeight + 4));
     ta.style.height = nextH + 'px';
 }
 
@@ -6275,6 +6277,12 @@ function openEventWorkspace(eventId, defaultTab = 2) {
     const metaEl = document.getElementById('wsEventMeta');
     if (titleEl) titleEl.textContent = ev.title || 'Chi tiết sự kiện';
     if (codeEl) codeEl.textContent = `#EV-${String(ev.id).padStart(2, '0')}`;
+    const thumbDayEl = document.getElementById('wsHeaderThumbDay');
+    const thumbMonthEl = document.getElementById('wsHeaderThumbMonth');
+    if (ev.start_time) {
+        if (thumbDayEl) thumbDayEl.textContent = ev.start_time.slice(8, 10);
+        if (thumbMonthEl) thumbMonthEl.textContent = `Tháng ${ev.start_time.slice(5, 7)}`;
+    }
     if (statusEl) {
         const stMap = {
             Published: { label: 'Đã công bố', bg: '#ECFDF5', fg: '#059669' },
@@ -6290,7 +6298,7 @@ function openEventWorkspace(eventId, defaultTab = 2) {
     if (metaEl) {
         const startFmt = ev.start_time ? `${ev.start_time.slice(8, 10)}/${ev.start_time.slice(5, 7)}/${ev.start_time.slice(0, 4)}, ${ev.start_time.slice(11, 16)}` : '—';
         const endFmt = ev.end_time ? `${ev.end_time.slice(11, 16)}` : '';
-        metaEl.innerHTML = `<span class="ws-meta-chip num-tabular"><i class="bi bi-calendar3"></i>${escapeHtmlSafe(startFmt)}${endFmt ? ' – ' + escapeHtmlSafe(endFmt) : ''}</span><span class="ws-meta-chip"><i class="bi bi-geo-alt"></i>${escapeHtmlSafe(ev.location_name || 'Hội trường')}</span><span class="ws-meta-chip"><i class="bi bi-layers"></i>${escapeHtmlSafe(ev.department || 'Chung')}</span>`;
+        metaEl.innerHTML = `<span class="ws-meta-inline num-tabular"><i class="bi bi-calendar3"></i>${escapeHtmlSafe(startFmt)}${endFmt ? ' – ' + escapeHtmlSafe(endFmt) : ''}</span><span class="ws-meta-sep">•</span><span class="ws-meta-inline"><i class="bi bi-geo-alt"></i>${escapeHtmlSafe(ev.location_name || 'Hội trường')}</span><span class="ws-meta-sep">•</span><span class="ws-meta-inline"><i class="bi bi-layers"></i>${escapeHtmlSafe(ev.department || 'Chung')}</span>`;
     }
 
     const aiBox = document.getElementById('wsAiSummaryBox');
@@ -6396,21 +6404,16 @@ function renderWorkspaceTabsData(eventId) {
     if (cProofs) cProofs.textContent = evAssigns.length;
     if (cContracts) cContracts.textContent = evAssigns.filter(a => Number(a.lecturer_verified) === 1).length;
 
-    // Tab 1 Right Sidebar: Tổng quan sự kiện & Gợi ý từ AI
+    // Tab 1 Right Sidebar: Tổng quan sự kiện & Gợi ý từ AI (chỉ giữ số liệu vận hành, bỏ thông tin trùng form)
     const kvList = document.getElementById('wsOverviewKvList');
     if (kvList) {
-        const startFmt = ev.start_time ? `${ev.start_time.slice(8, 10)}/${ev.start_time.slice(5, 7)}/${ev.start_time.slice(0, 4)}, ${ev.start_time.slice(11, 16)}` : '—';
-        const endFmt = ev.end_time ? `${ev.end_time.slice(11, 16)}` : '';
         const submittedProofs = evAssigns.filter(a => (a.proof_drive_url || a.proof_image_url || '').trim() !== '').length;
         const totalPay = evAssigns.reduce((sum, a) => sum + Number(a.remuneration_amount || 0), 0);
         kvList.innerHTML = `
-            <div class="ws-kv-row"><span class="ws-kv-label"><i class="bi bi-calendar3"></i>Thời gian</span><span class="ws-kv-val">${escapeHtmlSafe(startFmt)}${endFmt ? ' – ' + escapeHtmlSafe(endFmt) : ''}</span></div>
-            <div class="ws-kv-row"><span class="ws-kv-label"><i class="bi bi-geo-alt"></i>Địa điểm</span><span class="ws-kv-val">${escapeHtmlSafe(ev.location_name || '—')}</span></div>
-            <div class="ws-kv-row"><span class="ws-kv-label"><i class="bi bi-layers"></i>Bộ môn</span><span class="ws-kv-val">${escapeHtmlSafe(ev.department || '—')}</span></div>
-            <div class="ws-kv-row"><span class="ws-kv-label"><i class="bi bi-people"></i>Buổi hoạt động</span><span class="ws-kv-val">${evSessions.length || 1}</span></div>
-            <div class="ws-kv-row"><span class="ws-kv-label"><i class="bi bi-people"></i>Tổng ca trực</span><span class="ws-kv-val">${evShifts.length}</span></div>
-            <div class="ws-kv-row"><span class="ws-kv-label"><i class="bi bi-file-earmark-check"></i>Minh chứng</span><span class="ws-kv-val">${submittedProofs} / ${evAssigns.length}</span></div>
-            <div class="ws-kv-row"><span class="ws-kv-label"><i class="bi bi-cash-stack"></i>Tổng thù lao</span><span class="ws-kv-val">${totalPay.toLocaleString('vi-VN')} đ</span></div>
+            <div class="ws-kv-row"><span class="ws-kv-label"><i class="bi bi-calendar-event"></i>Buổi hoạt động</span><span class="ws-kv-val num-tabular">${evSessions.length || 1}</span></div>
+            <div class="ws-kv-row"><span class="ws-kv-label"><i class="bi bi-people"></i>Tổng ca trực</span><span class="ws-kv-val num-tabular">${evShifts.length}</span></div>
+            <div class="ws-kv-row"><span class="ws-kv-label"><i class="bi bi-file-earmark-check"></i>Minh chứng</span><span class="ws-kv-val num-tabular">${submittedProofs} / ${evAssigns.length}</span></div>
+            <div class="ws-kv-row"><span class="ws-kv-label"><i class="bi bi-cash-stack"></i>Tổng thù lao</span><span class="ws-kv-val num-tabular">${totalPay.toLocaleString('vi-VN')} đ</span></div>
         `;
     }
 
@@ -6440,6 +6443,19 @@ function renderWorkspaceTabsData(eventId) {
         const aiCtaLabel = isCtvOnly ? 'Xem & Đăng ký ca trực' : 'AI Gợi ý CTV rảnh';
         aiCtaBtn.innerHTML = `<i class="bi bi-stars"></i> <span>${aiCtaLabel}</span> <i class="bi bi-chevron-right" style="font-size:11px;"></i>`;
     }
+
+    // Tab 2 KPIs
+    const kpi2CtvTarget = evShifts.reduce((a, s) => a + Number(s.target_qty || 0), 0);
+    const kpi2CtvFilled = evShifts.reduce((a, s) => a + Math.max(allEvAssigns.filter(x => Number(x.shift_id) === Number(s.id)).length, Number(s.approved_qty || 0)), 0);
+    const kpi2Budget = evShifts.reduce((a, s) => a + (Number(s.remuneration_amount || 150000) * Math.max(1, Number(s.target_qty || 1))), 0);
+    const kpi2Pct = kpi2CtvTarget > 0 ? Math.round((kpi2CtvFilled / kpi2CtvTarget) * 100) : 0;
+    const setKpiTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setKpiTxt('wsKpi2Ctv', `${kpi2CtvFilled} / ${kpi2CtvTarget}`);
+    setKpiTxt('wsKpi2Shifts', evShifts.length);
+    setKpiTxt('wsKpi2Budget', `${kpi2Budget.toLocaleString('vi-VN')} đ`);
+    setKpiTxt('wsKpi2PctBadge', `${kpi2Pct}%`);
+    const pctBarEl = document.getElementById('wsKpi2PctBar');
+    if (pctBarEl) pctBarEl.style.width = `${Math.min(100, kpi2Pct)}%`;
 
     // Tab 2: Buổi hoạt động & Ca trực (Expandable Sessions -> Shifts -> CTV)
     const shiftsBox = document.getElementById('wsShiftsListContainer');
@@ -6486,15 +6502,15 @@ function renderWorkspaceTabsData(eventId) {
                 if (ws.canManageCtvProfiles) {
                     actionArea = `
                         <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-3 border-top" style="border-color: rgba(17,17,17,0.06) !important;">
-                            <select class="form-select form-select-sm" id="wsAssignSelect_${sh.id}" style="max-width: 240px;">
+                            <select class="form-select form-select-sm ws-assign-select" id="wsAssignSelect_${sh.id}" style="max-width: 240px;">
                                 <option value="">Chọn CTV đủ hồ sơ để gán</option>
                                 ${completeCtvOpts}
                             </select>
-                            <button type="button" class="btn btn-dark btn-sm rounded-pill px-3" onclick="assignCtvFromWorkspace(${sh.id})">+ Gán vào ca</button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="suggestCtvWithAiForShift(${sh.id})"><i class="bi bi-stars me-1" style="color:#EA580C;"></i>AI gợi ý CTV rảnh</button>
+                            <button type="button" class="btn btn-dark ws-btn-sm" onclick="assignCtvFromWorkspace(${sh.id})">+ Gán vào ca</button>
+                            <button type="button" class="btn btn-outline-secondary ws-btn-sm" onclick="suggestCtvWithAiForShift(${sh.id})"><i class="bi bi-stars" style="color:#EA580C;"></i><span>AI gợi ý CTV rảnh</span></button>
                             <div class="ms-auto d-flex gap-1.5">
-                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2.5" onclick="openInlineAddShiftInWorkspace(${sh.id}, ${Number(sh.session_id || 0)})"><i class="bi bi-pencil me-1"></i>Sửa ca</button>
-                                <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-2.5" onclick="deleteWorkspaceShift(${sh.id})"><i class="bi bi-trash3 me-1"></i>Xóa</button>
+                                <button type="button" class="btn btn-outline-secondary ws-btn-sm ws-btn-eq-sm" onclick="openInlineAddShiftInWorkspace(${sh.id}, ${Number(sh.session_id || 0)})"><i class="bi bi-pencil"></i><span>Sửa ca</span></button>
+                                <button type="button" class="btn btn-outline-danger ws-btn-sm ws-btn-eq-sm" onclick="deleteWorkspaceShift(${sh.id})"><i class="bi bi-trash3"></i><span>Xóa</span></button>
                             </div>
                         </div>
                         <div id="wsAiSuggestBox_${sh.id}" class="d-none mt-2 p-2.5 rounded-3 bg-light border" style="font-size:12px;"></div>
@@ -6504,13 +6520,13 @@ function renderWorkspaceTabsData(eventId) {
                     let leftNote = remain > 0
                         ? `<span class="text-muted" style="font-size:12px;"><i class="bi bi-check2-circle me-1 text-success"></i>Còn <strong class="text-dark num-tabular">${remain}</strong> vị trí trống • Có thể đăng ký ngay</span>`
                         : `<span class="text-muted" style="font-size:12px;">Ca trực đã đủ chỉ tiêu CTV</span>`;
-                    let rightBtn = `<button type="button" class="btn btn-dark btn-sm rounded-pill px-3.5" onclick="registerShiftFromWorkspace(${sh.id})">Đăng ký nhận ca này</button>`;
+                    let rightBtn = `<button type="button" class="btn btn-dark ws-btn-sm" onclick="registerShiftFromWorkspace(${sh.id})">Đăng ký nhận ca này</button>`;
                     if (isMine) {
                         leftNote = `<span class="text-success fw-medium" style="font-size:12px;"><i class="bi bi-check-circle-fill me-1"></i>Bạn đã đăng ký nhận ca này</span>`;
                         rightBtn = `<span class="badge rounded-pill px-3 py-1.5" style="background:#ECFDF5; color:#059669; font-size:11.5px;">Đã nhận ca</span>`;
                     } else if (ws.profileGateBlocksShift) {
                         leftNote = `<span class="text-danger" style="font-size:12px;"><i class="bi bi-exclamation-circle me-1"></i>Cần hoàn thiện CCCD &amp; STK ngân hàng trước khi nhận ca</span>`;
-                        rightBtn = `<button type="button" class="btn btn-dark btn-sm rounded-pill px-3" onclick="navigateToProfileTab('${ws.profileGateTab}')">Điền hồ sơ ngay</button>`;
+                        rightBtn = `<button type="button" class="btn btn-dark ws-btn-sm" onclick="navigateToProfileTab('${ws.profileGateTab}')">Điền hồ sơ ngay</button>`;
                     } else if (isFull) {
                         rightBtn = `<span class="badge rounded-pill bg-light text-muted border px-3 py-1.5" style="font-size:11.5px;">Đã đủ CTV</span>`;
                     }
@@ -6522,12 +6538,14 @@ function renderWorkspaceTabsData(eventId) {
                     `;
                 }
 
-                const shiftIcon = sh.shift_type === 'MEDIA' ? 'bi-camera-video' : 'bi-tools';
+                const shiftIcon = sh.shift_type === 'MEDIA' ? 'bi-camera-video' : 'bi-people';
+                const accentColor = sh.shift_type === 'MEDIA' ? '#F59E0B' : '#6D28D9';
+                const iconBg = sh.shift_type === 'MEDIA' ? '#FFFBEB' : '#F3E8FF';
                 return `
-                    <div class="ws-shift-card mb-2.5">
+                    <div class="ws-shift-card mb-2.5" style="border-left: 3px solid ${accentColor};">
                         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
                             <div class="d-flex align-items-start gap-2.5">
-                                <div class="ws-header-icon" style="width:36px; height:36px; font-size:15px;">
+                                <div class="ws-header-icon" style="width:36px; height:36px; font-size:15px; background:${iconBg}; color:${accentColor};">
                                     <i class="bi ${shiftIcon}"></i>
                                 </div>
                                 <div>
@@ -6535,17 +6553,17 @@ function renderWorkspaceTabsData(eventId) {
                                     <div class="text-muted mt-0.5 num-tabular d-flex flex-wrap align-items-center gap-2" style="font-size: 12px;">
                                         <span><i class="bi bi-clock me-1"></i>${timeFmt}</span>
                                         <span>•</span>
-                                        <span>Thù lao: <strong class="text-dark">${payFmt}</strong></span>
+                                        <span><i class="bi bi-cash-stack me-1"></i>Thù lao: <strong class="text-dark">${payFmt}</strong></span>
                                         <span>•</span>
-                                        <span>Điểm uy tín: <strong class="text-dark">+${sh.points || 10} điểm</strong></span>
+                                        <span><i class="bi bi-star-fill text-warning me-1"></i>Điểm uy tín: <strong class="text-dark">+${sh.points || 10}</strong></span>
                                         <span>•</span>
-                                        <span>Kỹ năng: ${escapeHtmlSafe(sh.skill_required || 'Chung')}</span>
+                                        <span><i class="bi bi-mortarboard me-1"></i>Kỹ năng: ${escapeHtmlSafe(sh.skill_required || 'Chung')}</span>
                                     </div>
                                 </div>
                             </div>
                             <div class="d-flex flex-column align-items-end gap-1">
-                                <span class="badge rounded-pill num-tabular" style="background:${isFull ? '#ECFDF5' : '#FFF7ED'}; color:${isFull ? '#059669' : '#C2410C'}; font-size:11.5px; font-weight:600;">
-                                    <i class="bi bi-people me-1"></i>${filledQty}/${targetQty} CTV
+                                <span class="badge rounded-pill num-tabular" style="background:${isFull ? '#ECFDF5' : '#F1F5F9'}; color:${isFull ? '#059669' : '#475569'}; font-size:11.5px; font-weight:600;">
+                                    <i class="bi bi-people me-1"></i>${filledQty} / ${targetQty} CTV
                                 </span>
                                 <div class="ws-progress-track">
                                     <div class="ws-progress-fill" style="width:${pct}%; background:${isFull ? '#059669' : '#EA580C'};"></div>
@@ -6574,20 +6592,29 @@ function renderWorkspaceTabsData(eventId) {
 
                     return `
                         <details class="ws-surface-card p-3 mb-2.5" ${idx === 0 ? 'open' : ''}>
-                            <summary class="d-flex flex-wrap align-items-center justify-content-between gap-2" style="cursor: pointer; list-style: none;">
-                                <div class="d-flex align-items-center gap-2 flex-wrap">
-                                    <span class="badge rounded-pill num-tabular" style="background: #FFF7ED; color: #C2410C; font-size: 11px; font-weight: 600;">${escapeHtmlSafe(sDate)}</span>
-                                    <strong class="text-dark" style="font-size: 14px;">${escapeHtmlSafe(sess.title)}</strong>
-                                    <span class="badge rounded-pill bg-light text-dark border" style="font-size: 10.5px;">${escapeHtmlSafe(typeLbl)}</span>
+                            <summary class="d-flex align-items-center justify-content-between gap-3 flex-wrap flex-md-nowrap" style="cursor: pointer; list-style: none;">
+                                <div class="min-w-0 flex-1">
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <span class="badge rounded-pill num-tabular" style="background: #FFF7ED; color: #C2410C; font-size: 11px; font-weight: 600;"><i class="bi bi-calendar3 me-1"></i>${escapeHtmlSafe(sDate)}</span>
+                                        <strong class="text-dark text-truncate" style="font-size: 14px;">${escapeHtmlSafe(sess.title)}</strong>
+                                        <span class="badge rounded-pill" style="background: #EEF2FF; color: #4338CA; font-size: 10.5px; font-weight: 600;">${escapeHtmlSafe(typeLbl)}</span>
+                                    </div>
+                                    <div class="text-muted num-tabular mt-1 text-truncate" style="font-size: 11.5px;">
+                                        <i class="bi bi-geo-alt me-1"></i>${escapeHtmlSafe(sess.location_name || 'Phòng')} • ${sTime} • ${sessShifts.length} ca (${sessApproved}/${sessTarget} CTV)
+                                    </div>
                                 </div>
-                                <div class="d-flex align-items-center gap-2 flex-wrap" onclick="event.stopPropagation()">
-                                    <span class="text-muted num-tabular" style="font-size: 11.5px;"><i class="bi bi-geo-alt me-1"></i>${escapeHtmlSafe(sess.location_name || 'Phòng')} • ${sTime} • ${sessShifts.length} ca (${sessApproved}/${sessTarget} CTV)</span>
-                                    ${ws.canCreateShift ? `
-                                        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill py-0 px-2.5" style="font-size:11.5px;" onclick="openInlineAddShiftInWorkspace(0, ${sess.id})">+ Thêm ca</button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill py-0 px-2.5" style="font-size:11.5px;" onclick="openInlineAddSessionInWorkspace(${sess.id})">Sửa buổi</button>
-                                        <button type="button" class="btn btn-outline-danger btn-sm rounded-pill py-0 px-2.5" style="font-size:11.5px;" onclick="deleteWorkspaceSession(${sess.id})">Hủy</button>
-                                    ` : ''}
-                                </div>
+                                ${ws.canCreateShift ? `
+                                <div class="ms-auto d-flex align-items-center gap-1.5 flex-shrink-0" onclick="event.stopPropagation()">
+                                    <button type="button" class="btn btn-light border text-dark ws-btn-sm ws-btn-eq" onclick="openInlineAddShiftInWorkspace(0, ${sess.id})">
+                                        <i class="bi bi-plus-lg"></i><span>Thêm ca</span>
+                                    </button>
+                                    <button type="button" class="btn btn-light border text-dark ws-btn-sm ws-btn-eq" onclick="openInlineAddSessionInWorkspace(${sess.id})">
+                                        <i class="bi bi-pencil"></i><span>Sửa buổi</span>
+                                    </button>
+                                    <button type="button" class="btn btn-outline-danger ws-btn-sm ws-btn-eq" onclick="deleteWorkspaceSession(${sess.id})">
+                                        <i class="bi bi-trash3"></i><span>Huỷ</span>
+                                    </button>
+                                </div>` : ''}
                             </summary>
                             <div class="mt-3 pt-3 border-top" style="border-color: rgba(17,17,17,0.06) !important;">
                                 ${shiftsInsideHtml}
@@ -6694,9 +6721,9 @@ function renderWorkspaceProofsTab(eventId) {
         </div>`;
     } else if (ws.canVerifyLecturer && selProofLink) {
         inspectorActionHtml = `
-            <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top" style="border-color: rgba(17,17,17,0.06) !important;">
-                <button type="button" class="btn btn-dark btn-sm rounded-pill px-3 flex-grow-1" onclick="verifyAssignmentFromWorkspace(${selected.assignment_id}, 'approve')">Duyệt &amp; Xuất Hợp Đồng</button>
-                <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3" onclick="verifyAssignmentFromWorkspace(${selected.assignment_id}, 'reject')">Từ chối</button>
+            <div class="ws-btn-pair mt-3 pt-3 border-top" style="border-color: rgba(17,17,17,0.06) !important;">
+                <button type="button" class="btn btn-dark ws-action-btn" onclick="verifyAssignmentFromWorkspace(${selected.assignment_id}, 'approve')">Duyệt &amp; Xuất HĐ</button>
+                <button type="button" class="btn btn-outline-danger ws-action-btn" onclick="verifyAssignmentFromWorkspace(${selected.assignment_id}, 'reject')">Từ chối</button>
             </div>
         `;
     } else if (ws.canSubmitProof && isMySel) {
@@ -6704,7 +6731,7 @@ function renderWorkspaceProofsTab(eventId) {
             <form class="d-flex flex-column gap-2 mt-3 pt-3 border-top" style="border-color: rgba(17,17,17,0.06) !important;" onsubmit="submitProofFromWorkspace(event, ${selected.assignment_id})">
                 <label class="form-label mb-0 fw-medium" style="font-size:12px;">Cập nhật link minh chứng</label>
                 <input type="url" name="proof_image_url" class="form-control form-control-sm" placeholder="Dán link ảnh / Google Drive..." value="${escapeHtmlSafe(selProofLink)}" required>
-                <button type="submit" class="btn btn-dark btn-sm rounded-pill">Gửi minh chứng</button>
+                <button type="submit" class="btn btn-dark ws-action-btn w-100">Gửi minh chứng</button>
             </form>
         `;
     } else {
@@ -6910,10 +6937,10 @@ function renderWorkspaceContractsTab(eventId) {
                     </div>
                 </div>
 
-                <div class="d-flex flex-wrap gap-2 pt-2 border-top" style="border-color: rgba(17,17,17,0.06) !important;">
-                    ${(ws.canApproveAccounting && !selPaid) ? `<button type="button" class="btn btn-dark btn-sm rounded-pill px-3 flex-grow-1" onclick="approvePayoutFromWorkspace(${selected.assignment_id})">Ký duyệt chi trả</button>` : ''}
-                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 flex-grow-1" onclick="if(typeof openContractModalById==='function'){openContractModalById(${selected.assignment_id});}">
-                        <i class="bi bi-printer me-1"></i> Xem &amp; In A4
+                <div class="ws-btn-pair pt-2 border-top" style="border-color: rgba(17,17,17,0.06) !important;">
+                    ${(ws.canApproveAccounting && !selPaid) ? `<button type="button" class="btn btn-dark ws-action-btn" onclick="approvePayoutFromWorkspace(${selected.assignment_id})">Ký duyệt chi trả</button>` : ''}
+                    <button type="button" class="btn btn-outline-secondary ws-action-btn" onclick="if(typeof openContractModalById==='function'){openContractModalById(${selected.assignment_id});}">
+                        <i class="bi bi-printer"></i><span>Xem &amp; In A4</span>
                     </button>
                 </div>
             </div>
@@ -7229,6 +7256,24 @@ async function handleWorkspaceShiftSave(event) {
     event.preventDefault();
     const form = event.target;
     const fd = new FormData(form);
+    const eventIdVal = Number(fd.get('event_id') || 0);
+    if (!eventIdVal) {
+        showToast('Vui lòng chọn sự kiện hợp lệ trước khi tạo ca trực.', 'warning');
+        return;
+    }
+    if (form.id === 'calCompFormShift') {
+        const sel = document.getElementById('calCompShiftEventSelect');
+        const evDate = sel?.options?.[sel.selectedIndex]?.getAttribute('data-date') || '';
+        const stVal = String(fd.get('start_time') || '');
+        if (evDate && stVal && stVal.slice(0, 10) !== evDate) {
+            const evDateVn = `${evDate.slice(8, 10)}/${evDate.slice(5, 7)}/${evDate.slice(0, 4)}`;
+            const ok = await showPolymeeConfirm(
+                `Sự kiện bạn chọn diễn ra ngày ${evDateVn}, khác với ngày ca trực đang nhập. Bạn vẫn muốn tạo ca trực vào ngày ${stVal.slice(8, 10)}/${stVal.slice(5, 7)}/${stVal.slice(0, 4)} cho sự kiện này?`,
+                { title: 'Khác ngày với sự kiện', confirmText: 'Vẫn tạo ca', variant: 'warning' }
+            );
+            if (!ok) return;
+        }
+    }
     const shiftId = Number(fd.get('shift_id') || 0);
     const endpoint = shiftId > 0 ? '/dashboard/updateShift' : '/dashboard/createShift';
     try {
@@ -7357,38 +7402,7 @@ async function approvePayoutFromWorkspace(assignmentId) {
     }
 }
 
-async function suggestCtvWithAiForShift(shiftId) {
-    const box = document.getElementById('wsAiSuggestBox_' + shiftId);
-    if (!box) return;
-    box.classList.remove('d-none');
-    box.innerHTML = 'AI đang lọc CTV rảnh không trùng lịch & đủ hồ sơ...';
-    try {
-        const res = await fetch('/aiAssistant/ask', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            body: JSON.stringify({
-                message: 'gợi ý ctv cho ca',
-                event_id: activeWorkspaceEventId,
-                shift_id: shiftId,
-                csrf_token: window.POLYMEE_WORKSPACE_DATA?.csrfToken || ''
-            })
-        });
-        const data = await res.json();
-        const cands = data.data?.candidates || [];
-        if (cands.length === 0) {
-            box.innerHTML = `<span class="text-muted">${escapeHtmlSafe(data.reply || 'Không có CTV phù hợp.')}</span>`;
-            return;
-        }
-        box.innerHTML = `<div class="fw-semibold mb-1.5">✨ Đề xuất CTV rảnh phù hợp nhất:</div>` + cands.map(c => `
-            <div class="d-flex align-items-center justify-content-between gap-2 py-1 border-top">
-                <span><strong>${escapeHtmlSafe(c.full_name)}</strong> (${escapeHtmlSafe(c.student_code)}) • ${escapeHtmlSafe(c.skills)}</span>
-                <button type="button" class="btn btn-dark btn-sm py-0 px-2" onclick="assignCtvFromWorkspace(${shiftId}, ${c.id})">Gán 1 chạm</button>
-            </div>
-        `).join('');
-    } catch (e) {
-        box.innerHTML = '<span class="text-danger">Không thể kết nối Trợ lý AI.</span>';
-    }
-}
+// Smart CTV Matching module extracted to public/assets/js/modules/smart_ctv_matching.js
 
 async function summarizeCurrentEventWithAi() {
     const box = document.getElementById('wsAiSummaryBox');
@@ -7882,9 +7896,61 @@ function renderAiEventDraftPreview(draft) {
         return `<option value="${l.id}" ${sel}>${escapeHtmlSafe(l.name)} (${l.capacity} chỗ • ${statusTxt})</option>`;
     }).join('');
 
-    const missingHtml = missing.length > 0
-        ? `<div class="p-2 rounded-2 mb-2" style="background:#FFF7ED; border:1px solid #FED7AA; font-size:12px; color:#9A3412;"><strong>Cần lưu ý:</strong> ${missing.map(m => escapeHtmlSafe(m)).join(' • ')}</div>`
-        : '';
+    let missingHtml = '';
+    if (missing.length > 0) {
+        const roomIssues = [];
+        const ctvIssues = [];
+        const generalIssues = [];
+        missing.forEach(rawItem => {
+            const txt = String(rawItem || '').trim();
+            const low = txt.toLowerCase();
+            if (low.includes('địa điểm') || low.includes('trùng') || low.includes('phòng')) {
+                roomIssues.push(txt);
+            } else if (low.includes('ctv')) {
+                ctvIssues.push(txt);
+            } else if (txt) {
+                generalIssues.push(txt);
+            }
+        });
+
+        const renderGroup = (title, icon, badgeBg, badgeFg, items) => {
+            if (!items.length) return '';
+            return `
+                <div class="p-2.5 rounded-3 bg-white border" style="border-color: rgba(15,23,42,0.08) !important;">
+                    <div class="d-flex align-items-center justify-content-between mb-1.5">
+                        <span class="fw-semibold d-inline-flex align-items-center gap-1.5" style="font-size:12px; color:${badgeFg};">
+                            <i class="bi ${icon}"></i> ${title}
+                        </span>
+                        <span class="badge rounded-pill num-tabular" style="background:${badgeBg}; color:${badgeFg}; font-size:10.5px;">${items.length} mục</span>
+                    </div>
+                    <ul class="mb-0 ps-3 d-flex flex-column gap-1" style="font-size:12px; color:#334155; line-height:1.45;">
+                        ${items.map(it => `<li>${escapeHtmlSafe(it)}</li>`).join('')}
+                    </ul>
+                </div>`;
+        };
+
+        const pills = [
+            roomIssues.length ? `<span class="badge rounded-pill" style="background:#FEE2E2; color:#B91C1C; font-size:11px;">Trùng phòng: ${roomIssues.length}</span>` : '',
+            ctvIssues.length ? `<span class="badge rounded-pill" style="background:#FEF3C7; color:#B45309; font-size:11px;">Thiếu CTV: ${ctvIssues.length}</span>` : '',
+            generalIssues.length ? `<span class="badge rounded-pill" style="background:#E0F2FE; color:#0369A1; font-size:11px;">Thông tin chung: ${generalIssues.length}</span>` : ''
+        ].filter(Boolean).join('');
+
+        missingHtml = `
+            <details class="rounded-3 mb-3 p-2.5" style="background:#FFFBEB; border:1px solid #FDE68A;" open>
+                <summary class="d-flex flex-wrap align-items-center justify-content-between gap-2" style="cursor:pointer; list-style:none;">
+                    <span class="fw-bold d-inline-flex align-items-center gap-1.5" style="font-size:12.5px; color:#92400E;">
+                        <i class="bi bi-exclamation-triangle-fill text-warning"></i>
+                        Báo cáo rà soát tự động (${missing.length} điểm cần lưu ý)
+                    </span>
+                    <div class="d-flex flex-wrap align-items-center gap-1.5">${pills}</div>
+                </summary>
+                <div class="d-flex flex-column gap-2 mt-2.5 pt-2 border-top" style="border-color:rgba(217,119,6,0.18) !important;">
+                    ${renderGroup('Xung đột phòng & địa điểm', 'bi-building-exclamation', '#FEE2E2', '#B91C1C', roomIssues)}
+                    ${renderGroup('Nhân sự CTV rảnh đủ hồ sơ', 'bi-people', '#FEF3C7', '#B45309', ctvIssues)}
+                    ${renderGroup('Thông tin cần bổ sung', 'bi-info-circle', '#E0F2FE', '#0369A1', generalIssues)}
+                </div>
+            </details>`;
+    }
 
     const shiftsHtml = (draft.shifts || []).map((sh, sIdx) => {
         const ctvCheckboxes = (sh.recommended_ctvs || []).map(c => `
@@ -8007,6 +8073,35 @@ function renderAiEventDraftPreview(draft) {
     // 2. Left Main Table Card: Bản kế hoạch đề xuất (hỗ trợ cả Nhiều buổi & 1 buổi)
     const draftSessions = Array.isArray(draft.sessions) ? draft.sessions : [];
     const isMultiSession = draftSessions.length > 1;
+    const buildSessionRoomOpts = (selectedLocId) => locs.map(l => {
+        const sel = Number(l.id) === Number(selectedLocId) ? 'selected' : '';
+        return `<option value="${l.id}" ${sel}>${escapeHtmlSafe(l.name)} (${l.capacity} chỗ)</option>`;
+    }).join('');
+    const sessionEditHtml = isMultiSession
+        ? `<div class="mb-2">
+                <div class="text-muted mb-1" style="font-size:11px;">Thời gian &amp; phòng từng buổi (tự động dịch chuyển khi đổi ngày bắt đầu sự kiện)</div>
+                <div class="d-flex flex-column gap-1.5">
+                    ${draftSessions.map((sess, idx) => {
+                        const sStartVal = (sess.start_time || '').slice(0, 16).replace(' ', 'T');
+                        const sEndVal = (sess.end_time || '').slice(0, 16).replace(' ', 'T');
+                        return `
+                            <div class="row g-1.5 align-items-center p-1.5 rounded-2 border bg-white">
+                                <div class="col-12 col-md-4 fw-medium text-dark text-truncate" style="font-size:11.5px;" title="${escapeHtmlSafe(sess.title)}">${idx + 1}. ${escapeHtmlSafe(sess.title)}</div>
+                                <div class="col-6 col-md-3">
+                                    <input type="datetime-local" id="aiDraftSessStart_${idx}" class="form-control form-control-sm" value="${escapeHtmlSafe(sStartVal)}">
+                                </div>
+                                <div class="col-6 col-md-2">
+                                    <input type="datetime-local" id="aiDraftSessEnd_${idx}" class="form-control form-control-sm" value="${escapeHtmlSafe(sEndVal)}">
+                                </div>
+                                <div class="col-12 col-md-3">
+                                    <select id="aiDraftSessLoc_${idx}" class="form-select form-select-sm">${buildSessionRoomOpts(sess.location_id)}</select>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+           </div>`
+        : '';
     const tableRowsHtml = isMultiSession
         ? draftSessions.map((sess, idx) => {
             const sSt = sess.start_time || '';
@@ -8017,8 +8112,13 @@ function renderAiEventDraftPreview(draft) {
             const ctvSummary = sShifts.length === 0
                 ? 'Không cần CTV'
                 : sShifts.map(sh => `${(sh.shift_type || '').toUpperCase() === 'MEDIA' ? 'Media' : 'Hậu cần'}: ${sh.target_qty}`).join(' • ');
+            const isRoomConflict = sess.is_free === false;
             const allRecsOk = sShifts.every(sh => (sh.recommended_ctvs || []).length >= Number(sh.target_qty || 0));
-            const isOk = Boolean(sess.is_free !== false) && allRecsOk;
+            const isOk = !isRoomConflict && allRecsOk;
+            const statusBg = isRoomConflict ? '#FEF2F2' : (isOk ? '#ECFDF5' : '#FFFBEB');
+            const statusFg = isRoomConflict ? '#DC2626' : (isOk ? '#059669' : '#D97706');
+            const statusTxt = isRoomConflict ? '⚠ Trùng phòng' : (isOk ? '✓ Hợp lệ' : '⏳ Cần tối ưu');
+            const statusTitle = isRoomConflict ? escapeHtmlSafe(sess.conflict_message || 'Phòng đã có lịch trùng') : '';
             return `
                 <tr>
                     <td class="num-tabular text-muted fw-semibold">${idx + 1}</td>
@@ -8027,8 +8127,8 @@ function renderAiEventDraftPreview(draft) {
                     <td style="font-size: 12px;">${escapeHtmlSafe(sess.location_name || 'Phòng')}</td>
                     <td class="num-tabular" style="font-size: 12px;">${escapeHtmlSafe(ctvSummary)}</td>
                     <td>
-                        <span class="badge rounded-pill" style="background:${isOk ? '#ECFDF5' : '#FFFBEB'}; color:${isOk ? '#059669' : '#D97706'}; font-size:11px; font-weight:600;">
-                            ${isOk ? '✓ Hợp lệ' : '⏳ Cần tối ưu'}
+                        <span class="badge rounded-pill" style="background:${statusBg}; color:${statusFg}; font-size:11px; font-weight:600;" ${statusTitle ? `title="${statusTitle}"` : ''}>
+                            ${statusTxt}
                         </span>
                     </td>
                 </tr>
@@ -8095,13 +8195,14 @@ function renderAiEventDraftPreview(draft) {
                 </div>
                 <div class="col-6 col-md-2">
                     <label class="form-label mb-0.5 text-muted" style="font-size:11px;">Bắt đầu</label>
-                    <input type="datetime-local" id="aiDraftEvStart" class="form-control form-control-sm" value="${escapeHtmlSafe(startRaw.slice(0, 16).replace(' ', 'T'))}">
+                    <input type="datetime-local" id="aiDraftEvStart" class="form-control form-control-sm" value="${escapeHtmlSafe(startRaw.slice(0, 16).replace(' ', 'T'))}" data-prev-start="${escapeHtmlSafe(startRaw.slice(0, 16).replace(' ', 'T'))}" onchange="shiftAiDraftSessionsByEventStart(this.value)">
                 </div>
                 <div class="col-6 col-md-2">
                     <label class="form-label mb-0.5 text-muted" style="font-size:11px;">Kết thúc</label>
                     <input type="datetime-local" id="aiDraftEvEnd" class="form-control form-control-sm" value="${escapeHtmlSafe(endRaw.slice(0, 16).replace(' ', 'T'))}">
                 </div>
             </div>
+            ${sessionEditHtml}
             <div>
                 <div class="text-muted mb-1" style="font-size:11px;">Ca trực &amp; CTV gợi ý</div>
                 ${shiftsHtml}
@@ -8129,26 +8230,118 @@ function renderAiEventDraftPreview(draft) {
     `;
 }
 
+function shiftAiDraftSessionsByEventStart(newStartVal) {
+    const startEl = document.getElementById('aiDraftEvStart');
+    if (!startEl || !newStartVal || newStartVal.length < 10) return;
+    const prevStartVal = startEl.dataset.prevStart || '';
+    if (!prevStartVal || prevStartVal.length < 10) {
+        startEl.dataset.prevStart = newStartVal;
+        return;
+    }
+
+    const toUtcDayMs = (dateStr) => {
+        const [y, m, d] = dateStr.slice(0, 10).split('-').map(Number);
+        return Date.UTC(y, (m || 1) - 1, d || 1);
+    };
+    const diffDays = Math.round((toUtcDayMs(newStartVal) - toUtcDayMs(prevStartVal)) / 86400000);
+    if (diffDays === 0) {
+        startEl.dataset.prevStart = newStartVal;
+        return;
+    }
+
+    const shiftDateTimeLocal = (val) => {
+        if (!val || val.length < 10) return val;
+        const timePart = val.length >= 16 ? val.slice(11, 16) : '08:00';
+        const dt = new Date(toUtcDayMs(val) + diffDays * 86400000);
+        const y = dt.getUTCFullYear();
+        const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+        const d = String(dt.getUTCDate()).padStart(2, '0');
+        return `${y}-${m}-${d}T${timePart}`;
+    };
+
+    const endEl = document.getElementById('aiDraftEvEnd');
+    if (endEl && endEl.value) {
+        endEl.value = shiftDateTimeLocal(endEl.value);
+    }
+
+    const sessCount = Array.isArray(pendingAiEventDraft?.sessions) ? pendingAiEventDraft.sessions.length : 0;
+    for (let idx = 0; idx < sessCount; idx++) {
+        const sStartEl = document.getElementById(`aiDraftSessStart_${idx}`);
+        const sEndEl = document.getElementById(`aiDraftSessEnd_${idx}`);
+        if (sStartEl && sStartEl.value) sStartEl.value = shiftDateTimeLocal(sStartEl.value);
+        if (sEndEl && sEndEl.value) sEndEl.value = shiftDateTimeLocal(sEndEl.value);
+    }
+    startEl.dataset.prevStart = newStartVal;
+}
+
 async function commitAiEventDraftToServer() {
     if (!pendingAiEventDraft) return;
     const payload = JSON.parse(JSON.stringify(pendingAiEventDraft));
+    const normalizeSqlDt = (val) => val ? val.replace('T', ' ') + (val.length === 16 ? ':00' : '') : '';
     const edTitle = document.getElementById('aiDraftEvTitle')?.value?.trim();
     const edLoc = Number(document.getElementById('aiDraftEvLocation')?.value || 0);
     const edStart = document.getElementById('aiDraftEvStart')?.value;
     const edEnd = document.getElementById('aiDraftEvEnd')?.value;
     if (edTitle) payload.event.title = edTitle;
     if (edLoc > 0) payload.event.location_id = edLoc;
-    if (edStart) payload.event.start_time = edStart.replace('T', ' ') + (edStart.length === 16 ? ':00' : '');
-    if (edEnd) payload.event.end_time = edEnd.replace('T', ' ') + (edEnd.length === 16 ? ':00' : '');
+    if (edStart) payload.event.start_time = normalizeSqlDt(edStart);
+    if (edEnd) payload.event.end_time = normalizeSqlDt(edEnd);
 
-    (payload.shifts || []).forEach((sh, sIdx) => {
+    const editedShifts = (payload.shifts || []).map((sh, sIdx) => {
         const qtyInput = Number(document.getElementById(`aiDraftShiftQty_${sIdx}`)?.value || 0);
         if (qtyInput > 0) sh.target_qty = qtyInput;
         sh.start_time = payload.event.start_time;
         sh.end_time = payload.event.end_time;
         const checked = Array.from(document.querySelectorAll(`.ai-draft-ctv-chk[data-shift-idx="${sIdx}"]:checked`)).map(el => Number(el.value));
         sh.ctv_ids = checked;
+        return sh;
     });
+
+    if (Array.isArray(payload.sessions) && payload.sessions.length > 0) {
+        let flatIdx = 0;
+        if (payload.sessions.length === 1) {
+            const sess = payload.sessions[0];
+            sess.start_time = payload.event.start_time;
+            sess.end_time = payload.event.end_time;
+            if (payload.event.location_id > 0) sess.location_id = payload.event.location_id;
+            (sess.shifts || []).forEach(sh => {
+                const edited = editedShifts[flatIdx];
+                if (edited) {
+                    sh.target_qty = edited.target_qty;
+                    sh.ctv_ids = edited.ctv_ids;
+                }
+                sh.start_time = sess.start_time;
+                sh.end_time = sess.end_time;
+                flatIdx++;
+            });
+        } else {
+            payload.sessions.forEach((sess, idx) => {
+                const sStartVal = document.getElementById(`aiDraftSessStart_${idx}`)?.value;
+                const sEndVal = document.getElementById(`aiDraftSessEnd_${idx}`)?.value;
+                const sLocVal = Number(document.getElementById(`aiDraftSessLoc_${idx}`)?.value || 0);
+                if (sStartVal) sess.start_time = normalizeSqlDt(sStartVal);
+                if (sEndVal) sess.end_time = normalizeSqlDt(sEndVal);
+                if (sLocVal > 0) sess.location_id = sLocVal;
+                (sess.shifts || []).forEach(sh => {
+                    const edited = editedShifts[flatIdx];
+                    if (edited) {
+                        sh.target_qty = edited.target_qty;
+                        sh.ctv_ids = edited.ctv_ids;
+                    }
+                    sh.start_time = sess.start_time;
+                    sh.end_time = sess.end_time;
+                    flatIdx++;
+                });
+            });
+            const validStarts = payload.sessions.map(s => s.start_time).filter(Boolean).sort();
+            const validEnds = payload.sessions.map(s => s.end_time).filter(Boolean).sort();
+            if (validStarts.length > 0) payload.event.start_time = validStarts[0];
+            if (validEnds.length > 0) payload.event.end_time = validEnds[validEnds.length - 1];
+            if (Number(payload.sessions[0].location_id || 0) > 0) {
+                payload.event.location_id = Number(payload.sessions[0].location_id);
+            }
+        }
+    }
 
     try {
         const res = await fetch('/dashboard/commitAiEventDraft', {
@@ -8165,7 +8358,11 @@ async function commitAiEventDraftToServer() {
             updateAiPlannerStep(4);
             closeAiEventDraftPreview();
             await syncCalendarRealtime(true);
-            document.getElementById('eventsListSectionCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            if (data.event_id && typeof openEventWorkspace === 'function') {
+                openEventWorkspace(Number(data.event_id), 1);
+            } else {
+                document.getElementById('eventsListSectionCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
         }
     } catch (e) {
         showToast('Lỗi kết nối khi lưu bản nháp AI.', 'danger');
@@ -8230,25 +8427,47 @@ function toggleCalendarInlineComposer(defaultTab = null) {
 
 function syncCalendarShiftEventDropdown(targetDateStr = null) {
     const sel = document.getElementById('calCompShiftEventSelect');
+    const hintEl = document.getElementById('calCompShiftEventHint');
     if (!sel || typeof rawEvents === 'undefined' || !Array.isArray(rawEvents)) return;
 
-    const prevVal = sel.value;
     const dateKey = targetDateStr || (typeof selectedDateStr !== 'undefined' ? selectedDateStr : '');
-    let matchedId = '';
+    const dateVn = dateKey ? `${dateKey.slice(8, 10)}/${dateKey.slice(5, 7)}/${dateKey.slice(0, 4)}` : '';
 
-    sel.innerHTML = rawEvents.map(ev => {
+    const sameDayEvents = [];
+    const otherEvents = [];
+    rawEvents.forEach(ev => {
         const evDate = (ev.start_time || '').slice(0, 10);
-        if (!matchedId && dateKey && evDate === dateKey) {
-            matchedId = String(ev.id);
-        }
+        if (dateKey && evDate === dateKey) sameDayEvents.push(ev);
+        else otherEvents.push(ev);
+    });
+
+    const renderOpt = (ev) => {
+        const evDate = (ev.start_time || '').slice(0, 10);
         const dateLabel = evDate ? ` (${evDate.slice(8, 10)}/${evDate.slice(5, 7)}/${evDate.slice(0, 4)})` : '';
         return `<option value="${Number(ev.id)}" data-date="${evDate}">${escapeHtmlSafe(ev.title || 'Sự kiện')}${dateLabel}</option>`;
-    }).join('');
+    };
 
-    if (matchedId) {
-        sel.value = matchedId;
-    } else if (prevVal && Array.from(sel.options).some(o => o.value === prevVal)) {
-        sel.value = prevVal;
+    let html = '';
+    if (sameDayEvents.length > 0) {
+        html += `<optgroup label="Sự kiện trong ngày ${dateVn}">${sameDayEvents.map(renderOpt).join('')}</optgroup>`;
+    } else {
+        html += `<option value="" selected disabled>-- Ngày ${dateVn || 'này'} chưa có sự kiện --</option>`;
+    }
+    if (otherEvents.length > 0) {
+        html += `<optgroup label="Sự kiện ngày khác (sẽ tự chuyển ngày ca)">${otherEvents.map(renderOpt).join('')}</optgroup>`;
+    }
+    sel.innerHTML = html;
+
+    if (sameDayEvents.length > 0) {
+        sel.value = String(sameDayEvents[0].id);
+        if (hintEl) hintEl.classList.add('d-none');
+        onCalendarShiftEventSelectChange(sel);
+    } else {
+        sel.value = '';
+        if (hintEl) {
+            hintEl.innerHTML = `<i class="bi bi-info-circle me-1"></i>Ngày <strong>${dateVn}</strong> chưa có sự kiện. Hãy chuyển sang tab <strong>Sự kiện</strong> để tạo mới, hoặc chọn sự kiện có sẵn bên trên.`;
+            hintEl.classList.remove('d-none');
+        }
     }
 }
 
@@ -8256,15 +8475,29 @@ function onCalendarShiftEventSelectChange(sel) {
     if (!sel) return;
     const opt = sel.options[sel.selectedIndex];
     const evDate = opt?.getAttribute('data-date') || '';
+    const hintEl = document.getElementById('calCompShiftEventHint');
     if (!evDate) return;
 
     const startEl = document.getElementById('calCompShiftStart');
     const endEl = document.getElementById('calCompShiftEnd');
-    if (startEl && startEl.value && startEl.value.slice(0, 10) !== evDate) {
-        startEl.value = `${evDate}T${startEl.value.slice(11, 16) || '07:30'}`;
+    if (startEl) {
+        const t = (startEl.value && startEl.value.length >= 16) ? startEl.value.slice(11, 16) : '07:30';
+        startEl.value = `${evDate}T${t}`;
     }
-    if (endEl && endEl.value && endEl.value.slice(0, 10) !== evDate) {
-        endEl.value = `${evDate}T${endEl.value.slice(11, 16) || '11:30'}`;
+    if (endEl) {
+        const t = (endEl.value && endEl.value.length >= 16) ? endEl.value.slice(11, 16) : '11:30';
+        endEl.value = `${evDate}T${t}`;
+    }
+
+    const curDate = (typeof selectedDateStr !== 'undefined' && selectedDateStr) ? selectedDateStr : '';
+    if (hintEl) {
+        if (curDate && evDate !== curDate) {
+            const evDateVn = `${evDate.slice(8, 10)}/${evDate.slice(5, 7)}/${evDate.slice(0, 4)}`;
+            hintEl.innerHTML = `<i class="bi bi-exclamation-triangle me-1"></i>Sự kiện này diễn ra ngày <strong>${evDateVn}</strong> — ngày ca trực đã tự động đồng bộ về <strong>${evDateVn}</strong>.`;
+            hintEl.classList.remove('d-none');
+        } else {
+            hintEl.classList.add('d-none');
+        }
     }
 }
 
@@ -8275,6 +8508,10 @@ function switchCalendarComposerTab(tab) {
         if (form) form.classList.toggle('d-none', k !== tab);
         if (btn) btn.className = (k === tab) ? 'btn btn-dark active' : 'btn btn-outline-secondary';
     });
+    if (tab === 'shift') {
+        const d = (typeof selectedDateStr !== 'undefined' && selectedDateStr) ? selectedDateStr : getRealTodayInfo().dateStr;
+        syncCalendarShiftEventDropdown(d);
+    }
 }
 
 async function handleCalendarInlineNoteSubmit(event) {
@@ -8568,15 +8805,41 @@ async function syncCalendarRealtime(force = false) {
     }
 }
 
-(function initCalendarRealtime() {
-    updateCalendarLiveClock();
-    setInterval(updateCalendarLiveClock, 30000);
+let calClockTimer = null;
+
+function startCalendarPolling() {
+    if (!calClockTimer) {
+        calClockTimer = setInterval(updateCalendarLiveClock, 30000);
+    }
     if (!calRealtimeTimer) {
         calRealtimeTimer = setInterval(() => syncCalendarRealtime(false), 5000);
     }
+}
+
+function stopCalendarPolling() {
+    if (calClockTimer) {
+        clearInterval(calClockTimer);
+        calClockTimer = null;
+    }
+    if (calRealtimeTimer) {
+        clearInterval(calRealtimeTimer);
+        calRealtimeTimer = null;
+    }
+}
+
+(function initCalendarRealtime() {
+    updateCalendarLiveClock();
+    if (document.visibilityState !== 'hidden') {
+        startCalendarPolling();
+    }
     document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && activePage === 'calendar') {
-            syncCalendarRealtime(false);
+        if (document.visibilityState === 'visible') {
+            startCalendarPolling();
+            if (activePage === 'calendar') {
+                syncCalendarRealtime(false);
+            }
+        } else {
+            stopCalendarPolling();
         }
     });
 })();
@@ -9023,3 +9286,4 @@ async function submitSubmissionsInspectorDecision(assignmentId, decision) {
         showToast('Lỗi kết nối máy chủ.', 'danger');
     }
 }
+// Post-Event Report module extracted to public/assets/js/modules/post_event_report.js

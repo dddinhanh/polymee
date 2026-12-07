@@ -62,48 +62,34 @@
                         </div>
                     </div>
 
-                    <!-- 2. 4 KPI Cards (Minimal Typography, No Tinted Icon Boxes) -->
+                    <!-- 2. 4 KPI Cards (Shared UiHelper kpi_card) -->
                     <div class="row g-2.5" id="reportKpiRow">
-                        <div class="col-6 col-xl-3">
-                            <div class="saas-card p-3 h-100">
-                                <div class="d-flex align-items-center justify-content-between mb-1">
-                                    <span class="text-muted fw-medium" style="font-size: 12px;">Sự kiện tổ chức</span>
-                                    <i class="bi bi-info-circle text-muted" style="font-size: 11.5px;" title="Tổng số sự kiện trong phạm vi bộ lọc và quyền truy cập hiện tại."></i>
-                                </div>
-                                <div class="fw-bold text-dark num-tabular" id="repKpiEvents" style="font-size: 24px; letter-spacing: -0.02em;">0</div>
-                                <div class="text-muted mt-0.5 num-tabular" id="repKpiEventsSub" style="font-size: 11.5px;">0 buổi / ca trực</div>
-                            </div>
-                        </div>
-                        <div class="col-6 col-xl-3">
-                            <div class="saas-card p-3 h-100">
-                                <div class="d-flex align-items-center justify-content-between mb-1">
-                                    <span class="text-muted fw-medium" style="font-size: 12px;">Tỷ lệ lấp đầy ca</span>
-                                    <i class="bi bi-info-circle text-muted" style="font-size: 11.5px;" title="Tính bằng tổng CTV đã phân công chia cho tổng chỉ tiêu cần tuyển của các ca."></i>
-                                </div>
-                                <div class="fw-bold text-dark num-tabular" id="repKpiFillRate" style="font-size: 24px; letter-spacing: -0.02em;">—</div>
-                                <div class="text-muted mt-0.5 num-tabular" id="repKpiFillSub" style="font-size: 11.5px;">0 / 0 vị trí</div>
-                            </div>
-                        </div>
-                        <div class="col-6 col-xl-3">
-                            <div class="saas-card p-3 h-100">
-                                <div class="d-flex align-items-center justify-content-between mb-1">
-                                    <span class="text-muted fw-medium" style="font-size: 12px;">Hồ sơ nghiệm thu</span>
-                                    <i class="bi bi-info-circle text-muted" style="font-size: 11.5px;" title="Số hồ sơ đã được Giảng viên/BTC duyệt trên tổng số hồ sơ minh chứng."></i>
-                                </div>
-                                <div class="fw-bold text-dark num-tabular" id="repKpiAccepted" style="font-size: 24px; letter-spacing: -0.02em;">0</div>
-                                <div class="text-muted mt-0.5 num-tabular" id="repKpiAcceptedSub" style="font-size: 11.5px;">0 chờ duyệt</div>
-                            </div>
-                        </div>
-                        <div class="col-6 col-xl-3">
-                            <div class="saas-card p-3 h-100">
-                                <div class="d-flex align-items-center justify-content-between mb-1">
-                                    <span class="text-muted fw-medium" style="font-size: 12px;">Thù lao đã giải ngân</span>
-                                    <i class="bi bi-info-circle text-muted" style="font-size: 11.5px;" title="Tổng thù lao của các hợp đồng đã ký duyệt & chi trả (Signed_Paid / Paid)."></i>
-                                </div>
-                                <div class="fw-bold text-dark num-tabular" id="repKpiPaid" style="font-size: 24px; letter-spacing: -0.02em;">0 đ</div>
-                                <div class="text-muted mt-0.5 num-tabular" id="repKpiPaidSub" style="font-size: 11.5px;">0 đ chờ chi trả</div>
-                            </div>
-                        </div>
+                        <?php
+                        UiHelper::render('kpi_card', [
+                            'variant' => 'saas', 'col_class' => 'col-6 col-xl-3',
+                            'label' => 'Sự kiện tổ chức', 'value' => '0', 'id' => 'repKpiEvents',
+                            'sub' => '0 buổi / ca trực', 'sub_id' => 'repKpiEventsSub',
+                            'tooltip' => 'Tổng số sự kiện trong phạm vi bộ lọc và quyền truy cập hiện tại.'
+                        ]);
+                        UiHelper::render('kpi_card', [
+                            'variant' => 'saas', 'col_class' => 'col-6 col-xl-3',
+                            'label' => 'Tỷ lệ lấp đầy ca', 'value' => '—', 'id' => 'repKpiFillRate',
+                            'sub' => '0 / 0 vị trí', 'sub_id' => 'repKpiFillSub',
+                            'tooltip' => 'Tính bằng tổng CTV đã phân công chia cho tổng chỉ tiêu cần tuyển của các ca.'
+                        ]);
+                        UiHelper::render('kpi_card', [
+                            'variant' => 'saas', 'col_class' => 'col-6 col-xl-3',
+                            'label' => 'Hồ sơ nghiệm thu', 'value' => '0', 'id' => 'repKpiAccepted',
+                            'sub' => '0 chờ duyệt', 'sub_id' => 'repKpiAcceptedSub',
+                            'tooltip' => 'Số hồ sơ đã được Giảng viên/BTC duyệt trên tổng số hồ sơ minh chứng.'
+                        ]);
+                        UiHelper::render('kpi_card', [
+                            'variant' => 'saas', 'col_class' => 'col-6 col-xl-3',
+                            'label' => 'Thù lao đã giải ngân', 'value' => '0 đ', 'id' => 'repKpiPaid',
+                            'sub' => '0 đ chờ chi trả', 'sub_id' => 'repKpiPaidSub',
+                            'tooltip' => 'Tổng thù lao của các hợp đồng đã ký duyệt & chi trả (Signed_Paid / Paid).'
+                        ]);
+                        ?>
                     </div>
 
                     <!-- 3. Analytics Row: Trend Chart + Breakdowns -->

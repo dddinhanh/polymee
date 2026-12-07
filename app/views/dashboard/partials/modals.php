@@ -1381,3 +1381,46 @@
     </div>
 </aside>
 
+<!-- Modal AI Tổng hợp Báo cáo Sau Sự kiện (1-Click Post-Event Report) -->
+<div class="modal fade" id="postEventAiReportModal" tabindex="-1" aria-labelledby="postEventAiReportModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
+            <div class="modal-header bg-white border-bottom py-2.5 px-3 px-md-4 d-flex flex-wrap align-items-center justify-content-between gap-2" style="border-color: rgba(17,17,17,0.08) !important;">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <span class="rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 32px; height: 32px; background: #FFF7ED; color: #EA580C;">
+                        <i class="bi bi-stars"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <h5 class="modal-title fw-semibold text-dark mb-0 text-truncate" id="postEventAiReportModalTitle" style="font-size: 15px;">AI Tổng hợp Báo cáo Sau Sự kiện</h5>
+                        <div class="text-muted text-truncate" id="postEventReportSubtitle" style="font-size: 11.5px;">Chuẩn văn bản hành chính nộp Bộ môn / Phòng CTSV</div>
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+                    <select class="form-select form-select-sm" id="postReportRecipientSelect" onchange="onPostEventReportRecipientChange()" style="width: 215px; height: 34px; font-size: 12px; border-radius: 999px;">
+                        <option value="both">Gửi Bộ môn &amp; Phòng CTSV</option>
+                        <option value="bomon">Gửi Ban Chủ nhiệm Bộ môn</option>
+                        <option value="ctsv">Gửi Phòng CTSV</option>
+                    </select>
+                    <button type="button" class="btn btn-outline-secondary ws-btn-sm" id="postReportEditToggle" onclick="togglePostEventReportEditable()">
+                        <i class="bi bi-pencil-square"></i><span>Chỉnh sửa câu chữ</span>
+                    </button>
+                    <button type="button" class="btn btn-outline-primary ws-btn-sm" onclick="exportPostEventReportWord()">
+                        <i class="bi bi-file-earmark-word"></i><span>Xuất Word (.doc)</span>
+                    </button>
+                    <button type="button" class="btn btn-dark ws-btn-sm" onclick="exportPostEventReportPdf()">
+                        <i class="bi bi-file-earmark-pdf"></i><span>Xuất PDF / In A4</span>
+                    </button>
+                    <button type="button" class="btn-close ms-1" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+            </div>
+            <div class="modal-body p-3 p-md-4" style="background: #F4F5F7;">
+                <div id="postEventReportKpiStrip" class="row g-2.5 mb-3"></div>
+                <div id="postEventReportPaper" class="bg-white mx-auto shadow-sm border" style="max-width: 820px; border-radius: 10px; border-color: rgba(17,17,17,0.08) !important;">
+                    <div class="p-5 text-center text-muted" style="font-size: 13px;">Đang tổng hợp số liệu...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+

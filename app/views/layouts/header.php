@@ -49,6 +49,7 @@ declare(strict_types=1);
     
     <!-- Custom CSS -->
     <?php $pubDirHeader = realpath(__DIR__ . '/../../../public') ?: (__DIR__ . '/../../../public'); ?>
+    <link rel="stylesheet" href="/assets/css/tokens.css?v=<?= @filemtime($pubDirHeader . '/assets/css/tokens.css') ?: 1 ?>">
     <link rel="stylesheet" href="/assets/css/style.css?v=<?= @filemtime($pubDirHeader . '/assets/css/style.css') ?: 1 ?>">
 </head>
 <body class="flex flex-col min-h-screen text-slate-800 antialiased selection:bg-orange-500 selection:text-white">

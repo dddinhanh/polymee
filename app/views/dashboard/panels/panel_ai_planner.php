@@ -2,21 +2,7 @@
                  PANEL: AI DOCUMENT-TO-EVENT (NHẬP KẾ HOẠCH / BIÊN BẢN HỌP -> TỰ LÊN CA TRỰC)
                  ========================================================= -->
             <section class="spa-panel fade-in-up" id="panelAiPlanner" style="display:none !important; flex-direction: column;">
-                <div class="panel-scroll-body d-flex flex-column gap-3 flex-1 overflow-y-auto pe-1" id="eventsAiPlannerWorkspace" style="min-height: 0;">
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 flex-shrink-0">
-                        <div>
-                            <div class="d-flex align-items-center gap-2">
-                                <i class="bi bi-file-earmark-richtext" style="color: #EA580C; font-size: 16px;"></i>
-                                <h5 class="fw-bold text-dark mb-0" style="font-size: 16px;">Nhập Kế Hoạch / Biên Bản Họp → Tự Lên Ca Trực</h5>
-                                <span class="badge rounded-pill px-2 py-0.5" style="background: #FFF7ED; color: #EA580C; border: 1px solid rgba(234, 88, 12, 0.22); font-size: 10.5px; font-weight: 600;">Document-to-Event</span>
-                            </div>
-                            <div class="text-muted" style="font-size: 12px;">Tải lên file Word/PDF/TXT hoặc dán nội dung Biên bản họp, Tờ trình bộ môn để AI bóc tách thành Sự kiện &amp; Ca trực</div>
-                        </div>
-                        <button type="button" class="btn btn-sm btn-light border rounded-pill px-3" onclick="navigateToPage('events')" style="font-size: 12px;">
-                            <i class="bi bi-arrow-left me-1"></i> Về danh sách sự kiện
-                        </button>
-                    </div>
-
+                <div class="d-flex flex-column gap-3 pb-3" id="eventsAiPlannerWorkspace">
                     <!-- Stepper 4 bước -->
                     <div class="ai-planner-stepper flex-shrink-0" id="aiPlannerStepper">
                         <div class="ai-planner-step is-active" data-step="1">

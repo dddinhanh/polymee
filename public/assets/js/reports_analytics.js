@@ -13,11 +13,13 @@
     }
 
     function fmtMoney(num) {
-        return Math.round(Number(num) || 0).toLocaleString('vi-VN') + ' đ';
+        return window.PolyMeeUtils ? window.PolyMeeUtils.formatMoney(num) : (Math.round(Number(num) || 0).toLocaleString('vi-VN') + ' đ');
     }
 
     function escapeHtml(str) {
-        return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        return window.PolyMeeUtils
+            ? window.PolyMeeUtils.escapeHtml(str)
+            : String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     }
 
     function populateReportDeptOptions() {
@@ -342,7 +344,10 @@
                 <td class="text-end num-tabular">${r.fillPct !== null ? `${r.assigned}/${r.target} (${r.fillPct}%)` : '—'}</td>
                 <td class="text-end num-tabular">${r.totalAcc > 0 ? `${r.approvedAcc}/${r.totalAcc} đã duyệt` : '—'}</td>
                 <td class="text-end num-tabular fw-semibold text-dark">${fmtMoney(r.paidAmount)}</td>
-                <td class="text-end">
+                <td class="text-end text-nowrap">
+                    <button type="button" class="btn-row-action me-1" title="AI Tổng hợp Báo cáo sau sự kiện" onclick="event.stopPropagation(); openPostEventAiReportModal(${r.id})">
+                        <i class="bi bi-stars" style="color: #EA580C;"></i><span>AI Báo cáo</span>
+                    </button>
                     <button type="button" class="btn-row-action" onclick="event.stopPropagation(); openReportEventDrawer(${r.id})">
                         <i class="bi bi-chevron-right"></i>
                     </button>
@@ -425,7 +430,11 @@
                     ${shiftsHtml}
                 </div>
             </div>`;
-        const footerHtml = `<button type="button" class="btn btn-sm btn-light border rounded-pill px-3" onclick="closeSaasDrawer()">Đóng</button>`;
+        const footerHtml = `
+            <button type="button" class="btn btn-sm btn-light border rounded-pill px-3" onclick="closeSaasDrawer()">Đóng</button>
+            <button type="button" class="btn btn-sm btn-dark rounded-pill px-3 ms-auto d-inline-flex align-items-center gap-1.5" onclick="closeSaasDrawer(); openPostEventAiReportModal(${row.id})">
+                <i class="bi bi-stars" style="color: #FDBA74;"></i><span>AI Báo cáo tổng kết</span>
+            </button>`;
         openSaasDrawer(row.title, `${row.department} • ${row.location}`, bodyHtml, footerHtml);
     };
 

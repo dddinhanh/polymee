@@ -183,6 +183,7 @@
                                             </option>
                                             <?php endforeach; ?>
                                         </select>
+                                        <div id="calCompShiftEventHint" class="d-none rounded-2 px-2 py-1" style="font-size: 11px; background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A;"></div>
                                         <input type="text" name="name" class="form-control form-control-sm" placeholder="Tên ca trực (VD: Ca 1: Đón khách) *" required>
                                         <div class="row g-1.5">
                                             <div class="col-6">

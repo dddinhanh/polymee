@@ -8,6 +8,8 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/BaseController.php';
+require_once __DIR__ . '/../services/ActivityLogService.php';
+require_once __DIR__ . '/../services/ShiftAssignmentService.php';
 
 class DashboardController extends BaseController
 {
@@ -1168,22 +1170,7 @@ class DashboardController extends BaseController
      */
     private function logActivity(string $action, string $targetType, int|string $targetId, string $details): void
     {
-        try {
-            $db = Database::getInstance()->getConnection();
-            $stmt = $db->prepare("INSERT INTO activity_logs (user_id, user_name, user_role, action, target_type, target_id, details, ip_address, created_at) VALUES (:user_id, :user_name, :user_role, :action, :target_type, :target_id, :details, :ip_address, datetime('now', 'localtime'))");
-            $stmt->execute([
-                ':user_id' => $this->currentUser['id'] ?? null,
-                ':user_name' => $this->currentUser['full_name'] ?? 'Hệ thống',
-                ':user_role' => $this->currentUser['role_name'] ?? 'Guest',
-                ':action' => $action,
-                ':target_type' => $targetType,
-                ':target_id' => (string)$targetId,
-                ':details' => $details,
-                ':ip_address' => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'
-            ]);
-        } catch (\Throwable $e) {
-            error_log("Failed to log activity: " . $e->getMessage());
-        }
+        ActivityLogService::log($this->currentUser, $action, $targetType, $targetId, $details);
     }
 
     /**
@@ -1273,7 +1260,7 @@ class DashboardController extends BaseController
             return;
         }
 
-        if (empty($this->perms["canManageCtvProfiles"])) {
+        if (empty($this->perms["canDeleteCtvProfile"]) && empty($this->perms["canManageCtvProfiles"])) {
             $this->json(["success" => false, "message" => "Bạn không có quyền xóa hồ sơ CTV."], 403);
             return;
         }
@@ -1878,6 +1865,86 @@ class DashboardController extends BaseController
             $this->logActivity('ASSIGN_CTV', 'SHIFT', $shiftId, "Phân công CTV [{$targetUser['full_name']}] vào ca [{$shift['name']}].");
         }
         $this->json($res, !empty($res['success']) ? 200 : 400);
+    }
+
+    /**
+     * Gán nhanh hàng loạt CTV phù hợp vào ca trực (1-Click Bulk Assign)
+     * POST /dashboard/bulkAssignCtvsToShift
+     */
+    public function bulkAssignCtvsToShift(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Phương thức không hợp lệ'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canManageCtvProfiles'])) {
+            $this->json(['success' => false, 'message' => 'Bạn không có quyền phân công CTV.'], 403);
+            return;
+        }
+
+        $input = json_decode(file_get_contents('php://input'), true);
+        if (!is_array($input)) {
+            $input = $_POST;
+        }
+        $shiftId = (int)($input['shift_id'] ?? 0);
+        $rawIds = $input['user_ids'] ?? [];
+        if (is_string($rawIds)) {
+            $rawIds = array_filter(array_map('trim', explode(',', $rawIds)));
+        }
+        $userIds = array_values(array_unique(array_filter(array_map('intval', is_array($rawIds) ? $rawIds : []), static fn($v) => $v > 0)));
+
+        if ($shiftId <= 0 || empty($userIds)) {
+            $this->json(['success' => false, 'message' => 'Vui lòng chọn ca trực và ít nhất 1 CTV để gán nhanh.'], 422);
+            return;
+        }
+
+        $service = new ShiftAssignmentService();
+        $result = $service->bulkAssign($shiftId, $userIds, $this->currentUser);
+        $this->json($result['payload'], $result['status']);
+    }
+
+    /**
+     * Gửi email mời nhận ca hàng loạt cho các CTV phù hợp (1-Click Bulk Email Invite)
+     * POST /dashboard/bulkInviteCtvsToShift
+     */
+    public function bulkInviteCtvsToShift(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Phương thức không hợp lệ'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canManageCtvProfiles']) && empty($perms['canCreateShift'])) {
+            $this->json(['success' => false, 'message' => 'Bạn không có quyền gửi email mời nhận ca.'], 403);
+            return;
+        }
+
+        $input = json_decode(file_get_contents('php://input'), true);
+        if (!is_array($input)) {
+            $input = $_POST;
+        }
+        $shiftId = (int)($input['shift_id'] ?? 0);
+        $rawIds = $input['user_ids'] ?? [];
+        if (is_string($rawIds)) {
+            $rawIds = array_filter(array_map('trim', explode(',', $rawIds)));
+        }
+        $userIds = array_values(array_unique(array_filter(array_map('intval', is_array($rawIds) ? $rawIds : []), static fn($v) => $v > 0)));
+
+        if ($shiftId <= 0 || empty($userIds)) {
+            $this->json(['success' => false, 'message' => 'Vui lòng chọn ca trực và ít nhất 1 CTV để gửi email mời.'], 422);
+            return;
+        }
+
+        $service = new ShiftAssignmentService();
+        $result = $service->bulkInvite($shiftId, $userIds, $this->currentUser);
+        $this->json($result['payload'], $result['status']);
     }
 
     /**

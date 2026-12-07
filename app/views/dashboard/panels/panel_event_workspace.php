@@ -8,7 +8,7 @@ $wsSessions = $sessions ?? [];
 $wsShifts = $shifts ?? [];
 $wsAccounting = $accountingList ?? [];
 $wsLocations = $locations ?? [];
-$wsCtvs = array_values(array_filter($allUsers ?? [], static fn($u) => in_array((int)($u['role_id'] ?? 0), [4, 6], true)));
+$wsCtvs = $ctvRoster ?? array_values(array_filter($allUsers ?? [], static fn($u) => in_array((int)($u['role_id'] ?? 0), [4, 6], true)));
 $wsPayload = [
     'events' => $wsEvents,
     'sessions' => $wsSessions,
@@ -37,33 +37,21 @@ $wsPayload = [
     </script>
 
     <!-- Header cố định gọn của Event Workspace -->
-    <div class="ws-surface-card ws-compact-header flex-shrink-0" style="padding-bottom: 0 !important;">
-        <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap flex-md-nowrap pb-2 ws-header-top">
-            <div class="d-flex align-items-center gap-2.5 ws-header-info" style="min-width: 0; flex: 1 1 0%;">
-                <div class="ws-header-icon d-none d-sm-inline-flex" style="width: 40px; height: 40px; font-size: 17px; background: #FFF7ED; color: #EA580C; border: 1px solid rgba(234,88,12,0.14);">
-                    <i class="bi bi-calendar2-week"></i>
-                </div>
-                <div style="min-width: 0; flex: 1 1 0%;">
-                    <div class="d-flex align-items-center gap-1.5 flex-wrap">
-                        <button type="button" class="btn btn-sm btn-light border rounded-pill px-2.5 py-0 text-nowrap" onclick="navigateToPage('events')" style="font-size: 11.5px; line-height: 1.55;">
-                            <i class="bi bi-arrow-left me-1"></i>Quay lại
-                        </button>
-                        <span class="text-muted font-monospace" id="wsEventCodeBadge" style="font-size: 11px;">#EV-01</span>
-                        <span class="badge rounded-pill" id="wsEventStatusBadge" style="background: #ECFDF5; color: #059669; font-size: 10.5px; font-weight: 500; padding: 3px 8px;">Đang mở</span>
-                    </div>
-                    <h2 class="fw-semibold text-dark mb-1 text-truncate mt-1 ws-event-title" id="wsEventTitle" style="letter-spacing: -0.02em;">Chi tiết sự kiện</h2>
-                    <div class="d-flex flex-wrap align-items-center gap-1.5 text-muted" id="wsEventMeta" style="font-size: 11.5px;"></div>
-                </div>
-            </div>
-            <div class="d-flex align-items-center gap-1.5 flex-shrink-0 ws-header-actions">
-                <?php if (!empty($perms['canCreateEvent']) || !empty($perms['canCreateShift'])): ?>
-                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1.5 text-nowrap" onclick="openInlineAddSessionInWorkspace()" style="font-size: 12px;">
-                    <i class="bi bi-plus-lg me-1"></i>Thêm buổi
+    <div class="ws-surface-card ws-compact-header flex-shrink-0">
+        <div class="d-flex align-items-center justify-content-between gap-3 ws-header-top">
+            <div class="d-flex align-items-center gap-2 ws-header-info" style="min-width: 0; flex: 1 1 0%;">
+                <button type="button" class="btn btn-light border ws-btn-sm ws-back-btn flex-shrink-0" onclick="navigateToPage('events')">
+                    <i class="bi bi-arrow-left"></i><span>Quay lại</span>
                 </button>
-                <?php endif; ?>
-                <?php if (!empty($perms['canCreateShift'])): ?>
-                <button type="button" class="btn btn-sm rounded-pill px-3 py-1.5 text-white fw-medium text-nowrap" onclick="openInlineAddShiftInWorkspace()" style="font-size: 12px; background: #EA580C; border-color: #EA580C;">
-                    <i class="bi bi-plus-lg me-1"></i>Thêm ca trực
+                <span class="text-muted font-monospace flex-shrink-0" id="wsEventCodeBadge" style="font-size: 11.5px;">#EV-01</span>
+                <h2 class="fw-semibold text-dark mb-0 text-truncate ws-event-title" id="wsEventTitle" style="letter-spacing: -0.02em;">Chi tiết sự kiện</h2>
+                <span class="badge rounded-pill flex-shrink-0" id="wsEventStatusBadge" style="background: #ECFDF5; color: #059669; font-size: 11px; font-weight: 500; padding: 4px 10px;">Đang mở</span>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                <div class="d-none d-lg-flex align-items-center gap-2 text-muted flex-shrink-0 ws-header-meta" id="wsEventMeta"></div>
+                <?php if (!empty($perms['canCreateEvent']) || !empty($perms['canVerifyLecturer']) || !empty($perms['canViewAllAccounting'])): ?>
+                <button type="button" class="btn btn-outline-secondary ws-btn-sm flex-shrink-0" id="wsBtnPostEventReport" onclick="openPostEventAiReportModal(activeWorkspaceEventId)" title="AI tổng hợp số liệu thật và xuất báo cáo chuẩn Bộ môn / CTSV">
+                    <i class="bi bi-stars" style="color: #EA580C;"></i><span>AI Báo cáo tổng kết</span>
                 </button>
                 <?php endif; ?>
             </div>
@@ -92,10 +80,7 @@ $wsPayload = [
         <div id="wsTabPane1" class="ws-tab-pane d-none">
             <div class="ws-tab1-grid">
                 <div class="ws-surface-card ws-form-card">
-                    <div class="d-flex align-items-center gap-2 mb-2.5 pb-2 border-bottom ws-card-header" style="border-color: rgba(17,17,17,0.06) !important;">
-                        <i class="bi bi-info-circle text-muted ws-card-header-icon"></i>
-                        <h3 class="mb-0 fw-semibold text-dark ws-card-heading">Thông tin sự kiện</h3>
-                    </div>
+                    <?php UiHelper::render('section_header', ['title' => 'Thông tin sự kiện', 'icon' => 'bi-info-circle']); ?>
                     <!-- Chế độ chỉ xem cho CTV / người không có quyền sửa -->
                     <div id="wsReadOnlyEventCard" class="d-none">
                         <div class="row g-2.5 mb-2.5">
@@ -125,8 +110,8 @@ $wsPayload = [
                             </div>
                         </div>
                         <div class="d-flex justify-content-end pt-2.5 border-top" style="border-color: rgba(17,17,17,0.06) !important;">
-                            <button type="button" class="btn btn-dark btn-sm rounded-pill px-4" onclick="switchWorkspaceTab(2)">
-                                Xem &amp; Đăng ký ca trực <i class="bi bi-arrow-right ms-1"></i>
+                            <button type="button" class="btn btn-dark ws-action-btn" onclick="switchWorkspaceTab(2)">
+                                <span>Xem &amp; Đăng ký ca trực</span> <i class="bi bi-arrow-right"></i>
                             </button>
                         </div>
                     </div>
@@ -134,7 +119,7 @@ $wsPayload = [
                     <form id="wsEventEditForm" class="ws-edit-form" onsubmit="handleWorkspaceEventUpdate(event)">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken ?? '') ?>">
                         <input type="hidden" name="event_id" id="wsEditEventId" value="">
-                        <div class="row g-2 g-lg-3 ws-form-fields-row">
+                        <div class="row g-2 ws-form-fields-row">
                             <div class="col-12 col-md-8">
                                 <label class="form-label fw-medium text-dark mb-1 ws-field-label">Tên sự kiện <span class="text-danger">*</span></label>
                                 <input type="text" name="title" id="wsEditTitle" class="form-control ws-field-control" required>
@@ -174,21 +159,21 @@ $wsPayload = [
                             <div class="col-12 ws-form-desc-col">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
                                     <label class="form-label fw-medium text-dark mb-0 ws-field-label">Mô tả sự kiện</label>
-                                    <span class="text-muted num-tabular ws-field-hint" id="wsEditDescCount">0 / 1.000</span>
+                                    <span class="text-muted num-tabular ws-field-hint" id="wsEditDescCount">0 / 10.000</span>
                                 </div>
-                                <textarea name="description" id="wsEditDescription" class="form-control ws-field-control ws-compact-textarea" rows="3" maxlength="1000" oninput="updateWorkspaceDescCount()"></textarea>
+                                <textarea name="description" id="wsEditDescription" class="form-control ws-field-control ws-compact-textarea" rows="7" maxlength="10000" oninput="updateWorkspaceDescCount()"></textarea>
                             </div>
                         </div>
-                        <div class="d-flex flex-wrap flex-md-nowrap justify-content-between align-items-center gap-2 mt-3 pt-2.5 border-top ws-crud-actions" style="border-color: rgba(17,17,17,0.06) !important;" id="wsEventCrudActions">
-                            <button type="button" class="btn btn-outline-danger rounded-pill px-3 text-nowrap ws-action-btn" id="wsBtnDeleteEvent" onclick="handleWorkspaceEventDelete()">
-                                <i class="bi bi-trash3 me-1"></i> Xóa sự kiện
+                        <div class="d-flex flex-wrap flex-md-nowrap justify-content-between align-items-center gap-2 mt-2.5 pt-2.5 border-top ws-crud-actions" style="border-color: rgba(17,17,17,0.06) !important;" id="wsEventCrudActions">
+                            <button type="button" class="btn btn-outline-danger ws-action-btn" id="wsBtnDeleteEvent" onclick="handleWorkspaceEventDelete()">
+                                <i class="bi bi-trash3"></i><span>Xóa sự kiện</span>
                             </button>
                             <div class="d-flex align-items-center gap-2 flex-shrink-0 ws-crud-actions-right">
-                                <button type="button" class="btn btn-outline-secondary rounded-pill px-3 text-nowrap ws-action-btn" onclick="resetWorkspaceEventForm()">
-                                    <i class="bi bi-arrow-counterclockwise me-1"></i> Khôi phục thay đổi
+                                <button type="button" class="btn btn-outline-secondary ws-action-btn" onclick="resetWorkspaceEventForm()">
+                                    <i class="bi bi-arrow-counterclockwise"></i><span>Khôi phục</span>
                                 </button>
-                                <button type="submit" class="btn rounded-pill px-3.5 text-white fw-medium text-nowrap ws-action-btn" id="wsBtnSaveEvent" style="background: #EA580C; border-color: #EA580C;">
-                                    <i class="bi bi-check2 me-1"></i> Lưu thay đổi
+                                <button type="submit" class="btn text-white fw-medium ws-action-btn" id="wsBtnSaveEvent" style="background: #EA580C; border-color: #EA580C;">
+                                    <i class="bi bi-check2"></i><span>Lưu thay đổi</span>
                                 </button>
                             </div>
                         </div>
@@ -197,21 +182,17 @@ $wsPayload = [
 
                 <div class="ws-overview-col">
                     <div class="ws-surface-card ws-overview-card">
-                        <div class="d-flex align-items-center gap-2 mb-2 pb-2 border-bottom ws-card-header" style="border-color: rgba(17,17,17,0.06) !important;">
-                            <i class="bi bi-bar-chart text-muted ws-card-header-icon"></i>
-                            <h3 class="mb-0 fw-semibold text-dark ws-card-heading">Tổng quan sự kiện</h3>
-                        </div>
+                        <?php UiHelper::render('section_header', ['title' => 'Tổng quan sự kiện', 'icon' => 'bi-bar-chart', 'class' => 'mb-2 pb-2']); ?>
                         <div id="wsOverviewKvList"></div>
                     </div>
 
                     <div class="ws-ai-hint-card" id="wsTab1AiHintCard">
                         <div class="d-flex align-items-center justify-content-between mb-1.5">
                             <span class="fw-semibold text-dark" style="font-size: 13px;"><i class="bi bi-stars me-1" style="color: #EA580C;"></i>Gợi ý từ AI</span>
-                            <span class="badge rounded-pill" style="background: rgba(234,88,12,0.1); color: #EA580C; font-size: 10px; font-weight: 600;">AI</span>
                         </div>
                         <p class="mb-2.5 text-muted" id="wsTab1AiHintText" style="font-size: 12px; line-height: 1.45;"></p>
-                        <button type="button" class="btn btn-sm w-100 rounded-pill fw-medium" id="wsTab1AiCtaBtn" onclick="switchWorkspaceTab(2)" style="background: #FFFFFF; border: 1px solid rgba(234,88,12,0.35); color: #EA580C; font-size: 12px;">
-                            <i class="bi bi-stars me-1"></i>AI Gợi ý CTV rảnh <i class="bi bi-chevron-right ms-1" style="font-size: 10px;"></i>
+                        <button type="button" class="btn w-100 fw-medium ws-action-btn" id="wsTab1AiCtaBtn" onclick="openSmartCtvMatchFromTab1()" style="background: #FFFFFF; border: 1px solid rgba(234,88,12,0.35); color: #EA580C;">
+                            <i class="bi bi-stars"></i><span>AI Gợi ý CTV rảnh</span><i class="bi bi-chevron-right" style="font-size: 11px;"></i>
                         </button>
                     </div>
                 </div>
@@ -220,6 +201,23 @@ $wsPayload = [
 
         <!-- TAB 2: BUỔI HOẠT ĐỘNG & CA TRỰC CTV -->
         <div id="wsTabPane2" class="ws-tab-pane d-none">
+            <!-- 4 KPI Cards Chuẩn Mockup (Tổng CTV, Số ca trực, Tổng thù lao dự kiến, Tiến độ phân công) -->
+            <div class="sub-pro-kpi-grid mb-3" id="wsTab2KpiStrip">
+                <?php
+                UiHelper::render('kpi_card', ['variant' => 'pro', 'label' => 'Tổng CTV', 'value' => '0 / 0', 'id' => 'wsKpi2Ctv', 'icon' => 'bi-people', 'icon_bg' => '#FFF7ED', 'icon_color' => '#EA580C']);
+                UiHelper::render('kpi_card', ['variant' => 'pro', 'label' => 'Số ca trực', 'value' => '0', 'id' => 'wsKpi2Shifts', 'icon' => 'bi-layers', 'icon_bg' => '#EEF2FF', 'icon_color' => '#4F46E5']);
+                UiHelper::render('kpi_card', ['variant' => 'pro', 'label' => 'Tổng thù lao dự kiến', 'value' => '0 đ', 'id' => 'wsKpi2Budget', 'icon' => 'bi-coin', 'icon_bg' => '#FEF3C7', 'icon_color' => '#D97706']);
+                ?>
+                <div class="sub-pro-kpi-card flex-column align-items-stretch justify-content-center gap-1.5">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <span class="sub-pro-kpi-lbl m-0">Tiến độ phân công</span>
+                        <span class="badge rounded-pill num-tabular" id="wsKpi2PctBadge" style="background: #ECFDF5; color: #059669; font-size: 11px;">0%</span>
+                    </div>
+                    <div class="w-100 rounded-pill overflow-hidden" style="height: 7px; background: #E2E8F0;">
+                        <div id="wsKpi2PctBar" style="width: 0%; height: 100%; background: #10B981; border-radius: 999px; transition: width 0.25s ease;"></div>
+                    </div>
+                </div>
+            </div>
             <!-- Inline Form Tạo/Sửa Buổi Hoạt Động -->
             <div id="wsInlineSessionFormCard" class="d-none bg-white border rounded-3 p-3 mb-3" style="border-color: #E5E7EB !important;">
                 <div class="d-flex align-items-center justify-content-between mb-2 pb-1.5 border-bottom">
@@ -342,8 +340,8 @@ $wsPayload = [
             <?php if (!empty($perms['canVerifyLecturer'])): ?>
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2.5 bg-white border rounded-3 p-2.5" style="border-color: #E5E7EB !important;">
                 <span class="text-muted" style="font-size: 12.5px;"><i class="bi bi-shield-check me-1 text-dark"></i>AI Pre-Audit đối chiếu thời gian nộp, link Drive và điều kiện hồ sơ CCCD/STK trước khi duyệt.</span>
-                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="runAiPreAuditInWorkspace()">
-                    <i class="bi bi-stars text-warning me-1"></i> AI Kiểm tra sơ bộ minh chứng
+                <button type="button" class="btn btn-outline-secondary ws-btn-sm" onclick="runAiPreAuditInWorkspace()">
+                    <i class="bi bi-stars text-warning"></i><span>AI Kiểm tra sơ bộ minh chứng</span>
                 </button>
             </div>
             <div id="wsPreAuditBox" class="d-none mb-2.5 p-3 rounded-3 border bg-white" style="border-color: #FED7AA !important; font-size: 12.5px;"></div>

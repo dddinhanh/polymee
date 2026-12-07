@@ -1,31 +1,17 @@
             <section class="spa-panel fade-in-up" id="panelStudentPayrollProfile" style="display:none !important; flex-direction: column;">
                 <?php if ($perms['canViewCtvProfiles']): ?>
-                <!-- Top Header Bar -->
-                <div class="d-flex flex-wrap justify-content-between align-items-center pb-2.5 mb-2.5 border-bottom gap-2 flex-shrink-0" style="border-color: rgba(0,0,0,0.06) !important;">
-                    <div class="d-flex flex-wrap align-items-center gap-3">
-                        <h2 class="fw-bold mb-0 text-dark" style="font-size: 16px; letter-spacing: -0.015em;">
-                            <?= !empty($perms['canViewLecturersByDept']) ? 'Nhân Sự (CTV &amp; Giảng Viên Theo Bộ Môn)' : 'Quản Lý Danh Sách Cộng Tác Viên (CTV)' ?>
-                        </h2>
-                        <?php if (!empty($perms['canViewLecturersByDept'])): ?>
-                        <div class="btn-group btn-group-sm" role="tablist" aria-label="Chuyển danh bạ nhân sự">
-                            <button type="button" class="btn btn-dark active" id="btnDirTabCtv" onclick="switchDirectoryTab('ctv')">
-                                Cộng tác viên (<?= count($ctvRoster) ?>)
-                            </button>
-                            <button type="button" class="btn btn-outline-secondary" id="btnDirTabLect" onclick="switchDirectoryTab('lecturers')">
-                                Giảng viên theo Bộ môn (<?= count($lecturersByDept ?? []) ?>)
-                            </button>
-                        </div>
-                        <?php endif; ?>
-                    </div>
-                    <div class="d-flex gap-2">
-                        <button type="button" class="btn btn-sm btn-light border d-inline-flex align-items-center gap-1.5" onclick="window.print()" style="border-radius: 8px; font-size: 12.5px;">
-                            <i class="bi bi-printer"></i> In danh sách
+                <?php if (!empty($perms['canViewLecturersByDept'])): ?>
+                <div class="d-flex align-items-center mb-2.5 flex-shrink-0">
+                    <div class="btn-group btn-group-sm" role="tablist" aria-label="Chuyển danh bạ nhân sự">
+                        <button type="button" class="btn btn-dark active" id="btnDirTabCtv" onclick="switchDirectoryTab('ctv')">
+                            Cộng tác viên (<?= count($ctvRoster) ?>)
                         </button>
-                        <button type="button" class="btn btn-sm text-white d-inline-flex align-items-center gap-1.5 fw-semibold" onclick="exportCtvRosterCSV()" style="background: #6D28D9; border-color: #6D28D9; border-radius: 8px; font-size: 12.5px;">
-                            <i class="bi bi-download"></i> Xuất Excel (CSV)
+                        <button type="button" class="btn btn-outline-secondary" id="btnDirTabLect" onclick="switchDirectoryTab('lecturers')">
+                            Giảng viên theo Bộ môn (<?= count($lecturersByDept ?? []) ?>)
                         </button>
                     </div>
                 </div>
+                <?php endif; ?>
 
                 <!-- TAB 1: DANH SÁCH CTV (MASTER-DETAIL LƯỚT DỌC) -->
                 <div id="dirPaneCtv" class="sub-pro-shell">
@@ -201,7 +187,7 @@
                                 <i class="bi bi-x-lg" style="font-size: 12px;"></i>
                             </button>
                         </div>
-                        <div class="flex-1 overflow-y-auto p-3.5" id="ctvInspectorContent" style="min-height: 0;">
+                        <div class="flex-1 d-flex flex-column overflow-hidden" id="ctvInspectorContent" style="min-height: 0;">
                             <!-- Rendered dynamically by selectCtvInspectorRow() -->
                         </div>
                     </aside>

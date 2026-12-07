@@ -44,9 +44,9 @@
                         </button>
                     </li>
                     <li>
-                        <button class="u040-it" type="button" data-page="ai-planner" onclick="navigateToPage('ai-planner')" title="Lập kế hoạch sự kiện với AI Event Planner">
+                        <button class="u040-it" type="button" data-page="ai-planner" onclick="navigateToPage('ai-planner')" title="Lập kế hoạch sự kiện bằng AI">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z"/></svg>
-                            <span>AI Event Planner</span>
+                            <span>Lập Kế Hoạch AI</span>
                         </button>
                     </li>
                     <li>
@@ -92,9 +92,9 @@
                         </button>
                     </li>
                     <li>
-                        <button class="u040-it" type="button" data-page="ai-planner" onclick="navigateToPage('ai-planner')" title="Lập kế hoạch sự kiện với AI Event Planner">
+                        <button class="u040-it" type="button" data-page="ai-planner" onclick="navigateToPage('ai-planner')" title="Lập kế hoạch sự kiện bằng AI">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z"/></svg>
-                            <span>AI Event Planner</span>
+                            <span>Lập Kế Hoạch AI</span>
                         </button>
                     </li>
 
