@@ -1,67 +1,47 @@
             <section class="spa-panel" id="panelAccounting" style="display:none !important;">
                 <!-- 1. VÙNG CỐ ĐỊNH: Tiêu đề, Widget AI & Bộ Lọc Trạng Thái (Non-scrollable Top Section) -->
                 <div class="flex-shrink-0">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center pb-2.5 border-bottom mb-3 gap-2" style="border-color: rgba(0,0,0,0.06) !important;">
-                        <div>
-                            <h2 class="fw-bold mb-0 text-dark" style="font-size: 16px; letter-spacing: -0.015em;">Bảng Nghiệm Thu Thù Lao & Quyết Toán CTV</h2>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center pb-2.5 border-bottom mb-2.5 gap-2" style="border-color: var(--color-border) !important;">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="pm-icon-tile"><i class="bi bi-receipt"></i></span>
+                            <h2 class="fw-bold mb-0 text-dark" style="font-size: 16px; letter-spacing: -0.015em;">Quyết Toán Thù Lao CTV</h2>
                         </div>
                         <div class="d-flex gap-2">
-                            <button type="button" class="btn-fpt-secondary btn-fpt-sm d-inline-flex align-items-center gap-1.5" onclick="window.print()">
-                                <i class="bi bi-printer-fill text-secondary"></i> In Bảng Quyết Toán
+                            <button type="button" class="pm-btn-icon" onclick="window.print()" title="In bảng quyết toán">
+                                <i class="bi bi-printer"></i><span>In</span>
                             </button>
-                            <button type="button" class="btn-fpt-secondary btn-fpt-sm d-inline-flex align-items-center gap-1.5" onclick="exportAccountingCSV()">
-                                <i class="bi bi-file-earmark-excel-fill text-success"></i> Xuất File Excel (CSV)
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- AI Accounting Auditor Widget (Quiet Neutral Surface) -->
-                    <div class="ai-audit-banner mb-2.5 d-flex flex-wrap align-items-center justify-content-between gap-2.5 p-2.5 rounded-3" style="background: var(--ux-surface-2); border: 1px solid var(--ux-line);">
-                        <div class="d-flex align-items-center gap-2.5">
-                            <div class="rounded-circle d-flex align-items-center justify-content-center text-dark" style="width:32px; height:32px; background: var(--ux-surface); flex:none; border: 1px solid var(--ux-line); box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
-                                <i class="bi bi-cpu text-secondary" style="font-size: 14px;"></i>
-                            </div>
-                            <div>
-                                <div class="d-flex align-items-center gap-2">
-                                    <strong class="text-dark" style="font-size:12.5px;">Thẩm định & quyết toán tự động</strong>
-                                    <span class="badge rounded-pill bg-white text-dark border num-tabular" style="font-size:10px; border-color: var(--ux-line) !important;">
-                                        <i class="bi bi-shield-check me-1 text-success"></i>100% Khớp VNeID
-                                    </span>
-                                </div>
-                                <small class="text-muted d-block mt-0.5" style="font-size: 11px;">
-                                    Đã đối soát <strong><?= count($accountingList) ?> hồ sơ</strong>: Phân luồng minh chứng ảnh hiện trường &amp; Link Drive, tự động gán mã Hợp đồng nghiệm thu điện tử.
-                                </small>
-                            </div>
-                        </div>
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="badge bg-white text-dark border px-2.5 py-1.5 shadow-xs num-tabular" style="font-size: 11px;">
-                                Tổng quyết toán: <strong class="text-dark ms-1"><?= number_format(count($accountingList) * 150000) ?> đ</strong>
-                            </span>
-                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-2" onclick="runAiAccountingAudit()" style="padding: 4px 10px; font-size: 11.5px;">
-                                <i class="bi bi-search me-1"></i> Quét bất thường
+                            <button type="button" class="pm-btn-icon is-obsidian" onclick="exportAccountingCSV()" title="Xuất Excel (CSV)">
+                                <i class="bi bi-file-earmark-excel"></i><span>Xuất CSV</span>
                             </button>
                         </div>
                     </div>
 
-                    <!-- Thanh Tìm Kiếm & Lọc Nhanh Hồ Sơ Nghiệm Thu -->
-                    <div class="row g-2 mb-2.5 bg-light p-2 rounded-3 border" style="border-color: rgba(0,0,0,0.06) !important;">
-                        <div class="col-12 col-md-6 col-lg-7">
-                            <div class="input-group input-group-sm">
-                                <span class="input-group-text bg-white border-0"><i class="bi bi-search text-muted"></i></span>
-                                <input type="text" id="accountingSearchInput" class="form-control border-0" placeholder="Tìm theo tên CTV, mã sinh viên, số CCCD hoặc tên sự kiện..." oninput="filterAccountingTable()">
-                            </div>
+                    <!-- AI Accounting Auditor Compact Box -->
+                    <div class="ai-audit-banner pm-box-muted mb-2.5 d-flex flex-wrap align-items-center justify-content-between gap-2 p-2.5">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="pm-icon-tile is-success"><i class="bi bi-shield-check"></i></span>
+                            <span class="pm-chip"><i class="bi bi-files"></i><?= count($accountingList) ?> hồ sơ</span>
+                            <span class="pm-chip is-accent"><i class="bi bi-wallet2"></i><?= number_format(count($accountingList) * 150000) ?> đ</span>
+                            <span class="pm-chip"><i class="bi bi-person-vcard"></i>Khớp VNeID</span>
                         </div>
-                        <div class="col-6 col-md-3 col-lg-3">
-                            <select id="accountingStatusFilter" class="form-select form-select-sm border-0" onchange="filterAccountingTable()">
-                                <option value="">-- Tất cả trạng thái --</option>
-                                <option value="Pending">Chờ GV Nghiệm Thu</option>
-                                <option value="Approved">Chờ Trường Ký Duyệt</option>
-                                <option value="Paid">Đã Ký & Chi Trả Thành Công</option>
-                            </select>
+                        <button type="button" class="pm-btn-icon" onclick="runAiAccountingAudit()" title="AI quét bất thường hồ sơ">
+                            <i class="bi bi-stars" style="color: var(--color-primary);"></i><span>Quét bất thường</span>
+                        </button>
+                    </div>
+
+                    <!-- Thanh Tìm Kiếm & Lọc Nhanh -->
+                    <div class="pm-box p-2 mb-2.5 d-flex flex-wrap align-items-center gap-2">
+                        <div class="input-group input-group-sm flex-1" style="min-width: 220px;">
+                            <span class="input-group-text bg-transparent border-0"><i class="bi bi-search text-muted"></i></span>
+                            <input type="text" id="accountingSearchInput" class="form-control border-0 bg-transparent" placeholder="Tìm CTV, MSSV, CCCD, sự kiện..." oninput="filterAccountingTable()">
                         </div>
-                        <div class="col-6 col-md-3 col-lg-2 text-end">
-                            <span class="badge bg-white text-muted border px-2 py-1.5 w-100 num-tabular" id="accountingFilteredCount" style="font-size: 11px;">Hiển thị: <?= count($accountingList) ?> hồ sơ</span>
-                        </div>
+                        <select id="accountingStatusFilter" class="form-select form-select-sm" style="width: 210px; border-color: var(--color-border);" onchange="filterAccountingTable()">
+                            <option value="">Tất cả trạng thái</option>
+                            <option value="Pending">Chờ GV Nghiệm Thu</option>
+                            <option value="Approved">Chờ Trường Ký Duyệt</option>
+                            <option value="Paid">Đã Chi Trả</option>
+                        </select>
+                        <span class="pm-chip num-tabular" id="accountingFilteredCount"><i class="bi bi-list-check"></i><?= count($accountingList) ?> hồ sơ</span>
                     </div>
                 </div>
 

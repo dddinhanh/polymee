@@ -75,9 +75,13 @@ $firstRow = $myShiftRows[0] ?? null;
                     <div class="my-shifts-main-view">
                         <!-- Filter Tabs & Toolbar -->
                         <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2">
-                            <div class="cal-view-segmented" id="myShiftsFilterTabs">
-                                <button type="button" class="cal-view-btn active" onclick="filterMyShifts('all', this)">Tất cả</button>
-                                <button type="button" class="cal-view-btn" onclick="filterMyShifts('upcoming', this)">Chưa nộp minh chứng</button>
+                            <div class="pm-underline-filter-bar" id="myShiftsFilterTabs">
+                                <button type="button" class="cal-view-btn active" onclick="filterMyShifts('all', this)">
+                                    <span>Tất cả</span><span class="pm-tab-count num-tabular"><?= $kpiTotal ?></span>
+                                </button>
+                                <button type="button" class="cal-view-btn" onclick="filterMyShifts('upcoming', this)">
+                                    <span>Chưa nộp</span><span class="pm-tab-count num-tabular"><?= $kpiPending ?></span>
+                                </button>
                                 <button type="button" class="cal-view-btn" onclick="filterMyShifts('pending', this)">
                                     Chờ nghiệm thu <span class="badge rounded-pill bg-warning text-dark ms-1 num-tabular" style="font-size: 10px;"><?= $kpiPending ?></span>
                                 </button>

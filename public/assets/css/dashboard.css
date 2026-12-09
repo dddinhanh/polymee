@@ -7,20 +7,20 @@
     [data-bs-theme="light"] {
         color-scheme: light;
         --ux-page: #F3F2EE;
-        /* Warm Stone Canvas */
+        /* Warm Beige Canvas */
         --ux-surface: #FFFFFF;
-        /* Pure White Canvas */
-        --ux-surface-2: #FAFAFC;
-        /* Subtle Gray Surface */
-        --ux-surface-3: #F4F4F5;
-        /* Muted Control Surface */
+        /* Pure White Div Card */
+        --ux-surface-2: #FFFFFF;
+        /* Pure White Secondary Frame */
+        --ux-surface-3: #FFFFFF;
+        /* Pure White Control Frame */
         --ux-ink: #1D1D1F;
         /* Near-Black Ink */
         --ux-ink-2: #52525B;
         /* Secondary Text */
         --ux-ink-3: #8E8E93;
         /* Muted Gray Captions */
-        --ux-line: rgba(17, 17, 17, 0.07);
+        --ux-line: rgba(17, 17, 17, 0.1);
         /* Apple/Linear 1px Hairline */
         --ux-line-2: #E5E5EA;
         /* Divider Border */
@@ -694,7 +694,9 @@
         font-size: 22px;
         font-weight: 700;
         color: #0F172A;
-        line-height: 1.2;
+        line-height: 1.4;
+        padding-top: 2px;
+        padding-bottom: 3px;
         letter-spacing: -0.02em;
     }
 
@@ -1473,11 +1475,11 @@
     }
 
     .calendar-container {
-        background: var(--ux-surface);
-        border: 1px solid var(--ux-line);
-        border-radius: 20px;
-        padding: 14px 18px;
-        box-shadow: var(--ux-shadow);
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        padding: 4px 2px;
+        box-shadow: none;
         animation: fadeInPanel 0.2s cubic-bezier(0.16, 1, 0.3, 1);
         width: 100% !important;
         max-width: 100% !important;
@@ -1521,11 +1523,11 @@
     }
 
     .spa-panel {
-        background: var(--ux-surface);
-        border: 1px solid var(--ux-line);
-        border-radius: 16px;
-        padding: 14px 18px;
-        box-shadow: var(--ux-shadow-sm);
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        padding: 4px 2px;
+        box-shadow: none;
         animation: fadeInPanel 0.2s cubic-bezier(0.16, 1, 0.3, 1);
         width: 100%;
         max-width: 100%;
@@ -2885,3 +2887,124 @@
         padding-bottom: 10px !important;
         vertical-align: middle !important;
     }
+
+/* =========================================================
+   POLYMEE CLEAN ICON-BOX SYSTEM (tokens.css SSOT)
+   Flat 1px border, warm stone / white surfaces, icon-first
+   ========================================================= */
+.pm-box {
+    background: #FFFFFF;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    transition: border-color 0.16s var(--ease-standard);
+}
+.pm-box:hover {
+    border-color: var(--color-border-strong);
+}
+.pm-box-muted {
+    background: #FFFFFF;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+.pm-icon-tile {
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-sm);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 15px;
+    background: #FFFFFF;
+    color: var(--color-primary);
+    border: 1px solid rgba(234, 88, 12, 0.25);
+}
+.pm-icon-tile.is-neutral {
+    background: #FFFFFF;
+    color: var(--color-text-secondary);
+    border-color: var(--color-border);
+}
+.pm-icon-tile.is-success {
+    background: #FFFFFF;
+    color: var(--color-success);
+    border-color: rgba(5, 150, 105, 0.28);
+}
+.pm-icon-tile.is-info {
+    background: #FFFFFF;
+    color: var(--color-info);
+    border-color: rgba(29, 78, 216, 0.28);
+}
+.pm-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: var(--radius-pill);
+    background: #FFFFFF;
+    border: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.pm-chip i {
+    font-size: 11.5px;
+    color: var(--color-text-muted);
+}
+.pm-chip.is-accent {
+    background: #FFFFFF;
+    border-color: rgba(234, 88, 12, 0.35);
+    color: var(--color-primary);
+}
+.pm-chip.is-accent i {
+    color: var(--color-primary);
+}
+.pm-btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: var(--control-height-sm);
+    padding: 0 12px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--color-border);
+    background: #FFFFFF;
+    color: var(--color-text);
+    transition: all 0.15s var(--ease-standard);
+    cursor: pointer;
+}
+.pm-btn-icon:hover {
+    border-color: var(--color-border-strong);
+}
+.pm-btn-icon.is-primary {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: #FFFFFF;
+}
+.pm-btn-icon.is-primary:hover {
+    background: var(--color-primary-hover);
+    border-color: var(--color-primary-hover);
+}
+.pm-btn-icon.is-obsidian {
+    background: var(--color-obsidian);
+    border-color: var(--color-obsidian);
+    color: #FFFFFF;
+}
+.pm-btn-icon.is-obsidian:hover {
+    background: var(--color-obsidian-hover);
+}
+[data-bs-theme="dark"] .pm-box,
+[data-bs-theme="dark"] .pm-btn-icon {
+    background: #1C1C1E;
+    border-color: rgba(255, 255, 255, 0.1);
+    color: #F4F4F5;
+}
+[data-bs-theme="dark"] .pm-box-muted,
+[data-bs-theme="dark"] .pm-chip {
+    background: #27272A;
+    border-color: rgba(255, 255, 255, 0.08);
+    color: #E4E4E7;
+}

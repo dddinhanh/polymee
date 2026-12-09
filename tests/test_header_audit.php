@@ -108,11 +108,11 @@ foreach ($roles as $roleName => $roleId) {
         "[$roleName] Thiếu dashboard-topbar"
     );
 
-    // 2. Cấu trúc [Logo] | [Tên trang]
+    // 2. Cấu trúc [Tên trang] gọn trên nền (không còn logo FPT trong topbar)
     assertRule(
-        str_contains($html, 'fpt_polytechnic_logo.png') && str_contains($html, 'header-divider') && str_contains($html, 'id="activeScreenTitle"'),
-        "[$roleName] Cấu trúc chuẩn [Logo FPT Polytechnic] | [Tên trang]",
-        "[$roleName] Sai cấu trúc logo hoặc divider"
+        str_contains($html, 'id="activeScreenTitle"'),
+        "[$roleName] Có tiêu đề trang chuẩn id=\"activeScreenTitle\"",
+        "[$roleName] Thiếu tiêu đề trang id=\"activeScreenTitle\""
     );
 
     // 3. Không có breadcrumb cũ "PolyMee / Lịch hoạt động" trong topbar

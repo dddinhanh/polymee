@@ -20,7 +20,7 @@
 
                         <!-- DANH SÁCH SỰ KIỆN & CA TRỰC (TIÊU ĐỀ ĐỨNG IM, CHỈ CUỘN DANH SÁCH) -->
                         <div class="card border rounded-3 p-3.5 bg-white shadow-2xs flex-1 d-flex flex-column overflow-hidden" style="border-color: var(--fpt-slate-border) !important; min-height: 0;" id="eventsListSectionCard">
-                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2.5 border-bottom mb-2.5 flex-shrink-0" style="border-color: rgba(0,0,0,0.06) !important;">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2.5 border-bottom mb-3 flex-shrink-0" style="border-color: rgba(0,0,0,0.06) !important; padding-bottom: 14px;">
                                 <div class="d-flex align-items-center gap-3 flex-wrap">
                                     <button type="button" class="event-tab-btn active" id="tabEvAll" onclick="filterEventsByTab('all')">
                                         <span>Tất cả</span>
@@ -112,7 +112,7 @@
                                     default => 'background: #EFF6FF; color: #0284C7;',
                                 };
                                 ?>
-                                <div class="event-row-card d-flex align-items-center justify-content-between p-2.5 px-3 rounded-3 border bg-white shadow-2xs"
+                                <div class="event-row-card pm-box d-flex align-items-center justify-content-between p-2.5 px-3"
                                      id="eventRow_<?= $e['id'] ?>"
                                      data-event-id="<?= $e['id'] ?>"
                                      data-date="<?= $eventDate ?>"
@@ -124,35 +124,37 @@
                                      ondblclick="openEventWorkspace(<?= (int)$e['id'] ?>, 2)">
 
                                     <div class="d-flex align-items-center gap-3" style="flex: 1 1 0%; min-width: 0;">
-                                        <div class="event-date-box text-center py-1.5 px-2 rounded-3 flex-shrink-0" style="min-width: 54px; background: #F8FAFC; border: 1px solid #F1F5F9;">
+                                        <div class="event-date-box text-center py-1.5 px-2 rounded-3 flex-shrink-0" style="min-width: 54px; background: var(--color-surface-muted); border: 1px solid var(--color-border);">
                                             <div class="event-date-day fw-bold num-tabular text-dark" style="font-size: 18px; line-height: 1;"><?= $dayNum ?></div>
-                                            <div class="event-date-month fw-medium text-muted" style="font-size: 10px; margin-top: 3px;">Tháng <?= $monthNum ?></div>
+                                            <div class="event-date-month fw-medium text-muted" style="font-size: 10px; margin-top: 3px;">Th<?= $monthNum ?></div>
                                         </div>
 
                                         <div class="event-info-box" style="flex: 1 1 0%; min-width: 0;">
-                                            <span class="badge rounded-pill px-2 py-0.5 fw-semibold mb-1 d-inline-block" style="font-size: 10.5px; <?= $deptBadgeStyle ?>">
-                                                <?= htmlspecialchars($dept) ?>
-                                            </span>
+                                            <div class="d-flex align-items-center gap-1.5 mb-1 flex-wrap">
+                                                <span class="badge rounded-pill px-2 py-0.5 fw-semibold" style="font-size: 10.5px; <?= $deptBadgeStyle ?>">
+                                                    <?= htmlspecialchars($dept) ?>
+                                                </span>
+                                                <span class="badge rounded-pill px-2 py-0.5 fw-semibold" style="background: var(--color-success-bg); color: var(--color-success); font-size: 10.5px;">
+                                                    <i class="bi bi-check-circle-fill me-1"></i>Đang mở
+                                                </span>
+                                            </div>
                                             <h6 class="event-title-text fw-bold text-dark mb-0.5 text-truncate" style="font-size: 13.5px; line-height: 1.3;">
                                                 <?= htmlspecialchars($e['title']) ?>
                                             </h6>
                                             <div class="event-loc-text text-muted text-truncate" style="font-size: 11.5px; line-height: 1.2;">
-                                                <i class="bi bi-geo-alt me-1 text-danger"></i><?= htmlspecialchars($e['location_name'] ?? 'Hội trường') ?>
+                                                <i class="bi bi-geo-alt-fill me-1" style="color: var(--color-primary);"></i><?= htmlspecialchars($e['location_name'] ?? 'Hội trường') ?>
                                             </div>
                                         </div>
                                     </div>
 
-                                    <div class="d-flex align-items-center gap-2.5 flex-shrink-0 ms-2">
-                                        <span class="badge rounded-pill px-2.5 py-1 fw-semibold" style="background: #ECFDF5; color: #059669; font-size: 11px;">
-                                            <i class="bi bi-check-circle-fill me-1"></i>Đã công bố
-                                        </span>
-                                        <div class="d-none d-xl-flex align-items-center gap-2.5 text-muted num-tabular" style="font-size: 11.5px; white-space: nowrap;">
-                                            <span><i class="bi bi-calendar3 me-1"></i><?= (int)($e['total_sessions'] ?? 1) ?> buổi</span>
-                                            <span><i class="bi bi-layers me-1"></i><?= (int)($e['total_shifts'] ?? 0) ?> ca</span>
-                                            <span><i class="bi bi-people me-1"></i><?= (int)($e['total_ctv_approved'] ?? 0) ?>/<?= (int)($e['total_ctv_target'] ?? 0) ?> CTV</span>
+                                    <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
+                                        <div class="d-none d-xl-flex align-items-center gap-1.5 num-tabular">
+                                            <span class="pm-chip" title="Số buổi"><i class="bi bi-calendar3"></i><?= (int)($e['total_sessions'] ?? 1) ?> buổi</span>
+                                            <span class="pm-chip" title="Số ca trực"><i class="bi bi-layers"></i><?= (int)($e['total_shifts'] ?? 0) ?> ca</span>
+                                            <span class="pm-chip is-accent" title="CTV đã nhận / chỉ tiêu"><i class="bi bi-people-fill"></i><?= (int)($e['total_ctv_approved'] ?? 0) ?>/<?= (int)($e['total_ctv_target'] ?? 0) ?></span>
                                         </div>
-                                        <button type="button" class="btn btn-sm px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1" onclick="event.stopPropagation(); openEventWorkspace(<?= (int)$e['id'] ?>, 2)" style="background: #EFF6FF; color: #2563EB; border: 1px solid #BFDBFE; border-radius: 8px; font-size: 12px;" title="Mở không gian quản lý chi tiết">
-                                            Mở <i class="bi bi-box-arrow-up-right" style="font-size: 10.5px;"></i>
+                                        <button type="button" class="pm-btn-icon is-obsidian" onclick="event.stopPropagation(); openEventWorkspace(<?= (int)$e['id'] ?>, 2)" title="Mở không gian quản lý chi tiết">
+                                            <i class="bi bi-box-arrow-up-right"></i><span>Mở</span>
                                         </button>
                                     </div>
                                 </div>

@@ -458,8 +458,10 @@
                                 <div class="d-flex flex-column gap-3">
                                     <!-- Đổi mật khẩu có xác minh -->
                                     <div class="profile-surface-card">
-                                        <h6 class="fw-bold mb-1 text-dark" style="font-size: 14px;"><i class="bi bi-shield-lock me-2"></i>Đổi mật khẩu</h6>
-                                        <p class="text-muted mb-3" style="font-size: 12px;">Yêu cầu xác minh mật khẩu hiện tại trước khi áp dụng mật khẩu mới (tối thiểu 6 ký tự).</p>
+                                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                                            <h6 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2" style="font-size: 14px;"><i class="bi bi-shield-lock"></i><span>Đổi mật khẩu</span></h6>
+                                            <span class="pm-chip"><i class="bi bi-key"></i>Tối thiểu 6 ký tự</span>
+                                        </div>
                                         <div class="row g-3" style="max-width: 640px;">
                                             <div class="col-12 col-md-4">
                                                 <label class="form-label" style="font-size: 12.5px; font-weight: 500;">Mật khẩu hiện tại</label>

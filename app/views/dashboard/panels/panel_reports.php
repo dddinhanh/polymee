@@ -2,9 +2,9 @@
                 <div class="d-flex flex-column gap-3 pb-3" id="reportsAnalyticsRoot">
 
                     <!-- 1. Filter & Export Bar -->
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2.5 border-bottom" style="border-color: var(--fpt-slate-border) !important;">
-                        <div class="d-flex flex-wrap align-items-center gap-2">
-                            <div class="cal-view-segmented" id="reportTimePresetGroup" role="group" aria-label="Bộ lọc thời gian">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 border-bottom" style="border-color: var(--fpt-slate-border) !important; padding-bottom: 16px; padding-right: 6px; margin-bottom: 4px;">
+                        <div class="d-flex flex-wrap align-items-center gap-3">
+                            <div class="pm-underline-filter-bar" id="reportTimePresetGroup" role="group" aria-label="Bộ lọc thời gian">
                                 <button type="button" class="cal-view-btn active" data-preset="all" onclick="setReportTimePreset('all', this)">Tất cả</button>
                                 <button type="button" class="cal-view-btn" data-preset="month" onclick="setReportTimePreset('month', this)">Theo tháng</button>
                                 <button type="button" class="cal-view-btn" data-preset="semester" onclick="setReportTimePreset('semester', this)">Theo kỳ</button>

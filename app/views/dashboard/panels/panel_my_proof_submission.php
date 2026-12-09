@@ -15,7 +15,7 @@
                     </div>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         <!-- Mode Switcher: Sinh viên (Mockup 5) vs Thẩm định viên (Mockup 1) -->
-                        <div class="cal-view-segmented" id="proofViewModeToggle" style="font-size: 12px;">
+                        <div class="pm-underline-filter-bar" id="proofViewModeToggle" style="font-size: 12px;">
                             <button type="button" class="cal-view-btn active" id="btnProofModeStudent" onclick="setProofDetailMode('student', this)" title="Giao diện sinh viên nộp minh chứng & theo dõi tiến trình (Mockup 5)">
                                 <i class="bi bi-person me-1"></i>Sinh viên (Mockup 5)
                             </button>
@@ -41,7 +41,7 @@
                             <div>
                                 <div class="d-flex align-items-center gap-2">
                                     <h6 class="fw-bold mb-0 text-dark" style="font-size: 15px;">Hoàng Minh Luân</h6>
-                                    <span class="badge" style="background: #F4F4F5; color: #52525B; font-size: 11px; padding: 2px 7px;">◆ CTV</span>
+                                    <span class="badge rounded-pill" style="background: var(--color-primary-soft); color: var(--color-primary); font-size: 11px; padding: 3px 8px;"><i class="bi bi-person-badge me-1"></i>CTV</span>
                                 </div>
                                 <div class="text-muted small mt-0.5" style="font-size: 12px;">PI03015 • hoangminhluan@fpt.edu.vn</div>
                             </div>
@@ -202,14 +202,17 @@
                             </div>
                         </div>
 
-                        <!-- Card Mô Tả Công Việc Từ CTV (Mockup Image 5) -->
-                        <div class="card rounded-3 shadow-xs p-3.5" id="proofStudentWorkDescCard" style="border: 1px solid #E2E8F0 !important; background: #FFFFFF;">
-                            <div class="d-flex align-items-center gap-2 mb-2 text-dark fw-bold" style="font-size: 13.5px;">
-                                <i class="bi bi-info-circle text-primary"></i> Mô tả công việc
+                        <!-- Card Tóm Tắt Nhiệm Vụ (Icon Chips) -->
+                        <div class="pm-box p-3" id="proofStudentWorkDescCard">
+                            <div class="d-flex align-items-center gap-2 mb-2 text-dark fw-bold" style="font-size: 13px;">
+                                <span class="pm-icon-tile" style="width: 26px; height: 26px; font-size: 12.5px;"><i class="bi bi-list-check"></i></span>
+                                <span>Nhiệm vụ ca trực</span>
                             </div>
-                            <p class="text-muted mb-0" style="font-size: 13px; line-height: 1.6;">
-                                Hỗ trợ lắp đặt, vận hành hệ thống âm thanh và trình chiếu cho chương trình. Có mặt từ 12:30, kiểm tra thiết bị, điều chỉnh âm lượng trong suốt thời gian diễn ra sự kiện.
-                            </p>
+                            <div class="d-flex flex-wrap gap-1.5">
+                                <span class="pm-chip"><i class="bi bi-speaker"></i>Âm thanh &amp; Trình chiếu</span>
+                                <span class="pm-chip"><i class="bi bi-clock"></i>Check-in 12:30</span>
+                                <span class="pm-chip"><i class="bi bi-sliders"></i>Trực kỹ thuật suốt sự kiện</span>
+                            </div>
                         </div>
                     </div>
 

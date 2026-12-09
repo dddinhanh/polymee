@@ -148,14 +148,10 @@
 </head>
 <body>
 
-    <!-- Header / Brand Strip (No Image Logo) -->
+    <!-- Header / Brand Strip -->
     <header class="py-2.5 px-4 border-bottom d-flex justify-content-between align-items-center" style="background: var(--ux-surface); border-color: var(--ux-line) !important;">
-        <a href="/dashboard" class="d-flex align-items-center gap-3 text-decoration-none">
-            <div class="d-inline-flex align-items-center justify-content-center p-1 rounded-3" style="height: 38px; border: none !important; box-shadow: none !important; background: transparent;">
-                <img src="/assets/images/fpt_polytechnic_logo.png" alt="FPT Polytechnic" style="height: 24px; width: auto; object-fit: contain;">
-            </div>
-            <div class="vr mx-1" style="height: 22px; opacity: 0.25;"></div>
-            <span class="fw-bold fs-5 tracking-tight" style="color: var(--ux-ink);">Poly<strong style="color:var(--ux-accent);">Mee</strong></span>
+        <a href="/dashboard" class="d-flex align-items-center text-decoration-none">
+            <img src="/assets/images/polymee_logo.png" alt="PolyMee" style="height: 32px; width: auto; object-fit: contain;">
         </a>
         <div class="d-flex align-items-center gap-2">
 

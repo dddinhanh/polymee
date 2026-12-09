@@ -15,13 +15,13 @@
 
     --fpt-navy: #1D1D1F;
     --fpt-obsidian: #111111;
-    --fpt-navy-surface: #FAFAFC;
+    --fpt-navy-surface: #FFFFFF;
     --fpt-slate-bg: #F3F2EE;
-    /* Warm Stone Canvas */
+    /* Warm Stone / Beige Canvas */
     --fpt-slate-card: #FFFFFF;
-    /* Pure White Surface */
-    --fpt-surface-muted: #F4F4F5;
-    --fpt-slate-border: rgba(17, 17, 17, 0.07);
+    /* Pure White Div Cards */
+    --fpt-surface-muted: #FFFFFF;
+    --fpt-slate-border: rgba(17, 17, 17, 0.1);
     /* Apple/Linear 1px Hairline */
     --fpt-border-divider: #E5E5EA;
     --fpt-slate-border-focus: rgba(17, 17, 17, 0.16);
@@ -3197,7 +3197,9 @@ table td .btn-fpt-sm {
         font-size: 22px;
         font-weight: 700;
         color: #0F172A;
-        line-height: 1.2;
+        line-height: 1.4;
+        padding-top: 2px;
+        padding-bottom: 3px;
         letter-spacing: -0.02em;
     }
 

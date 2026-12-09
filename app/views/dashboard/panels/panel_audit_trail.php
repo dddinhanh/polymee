@@ -5,18 +5,13 @@
             <section id="panelAuditTrail" style="display:none !important;" class="spa-panel fade-in-up">
                 <div class="card rounded-4 shadow-sm flex-1 overflow-hidden d-flex flex-column" style="background: var(--ux-surface); border: 1px solid var(--ux-line) !important; height: 100%;">
                     <!-- 1. VÙNG CỐ ĐỊNH: Tiêu đề trang & Thống kê số lượng bản ghi (Non-scrollable Top) -->
-                    <div class="card-header bg-transparent px-4 py-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-3 flex-shrink-0" style="border-color: rgba(0,0,0,0.06) !important;">
-                        <div>
-                            <div class="d-flex align-items-center gap-2 mb-1">
-                                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2.5 py-1 fw-bold" style="font-size: 11px;">KIỂM TOÁN HỆ THỐNG</span>
-                                <h2 class="fw-bold mb-0 text-dark" style="font-size: 17.5px; letter-spacing: -0.015em;">Nhật Ký Lịch Sử Thao Tác Hệ Thống (Audit Trail)</h2>
-                            </div>
-                            <p class="text-muted mb-0" style="font-size: 12.5px; margin-top: 2px;">Ghi lại toàn bộ hành vi phân quyền, duyệt ca, ký biên bản và thao tác tự động của AI</p>
+                    <div class="card-header bg-transparent px-4 py-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2 flex-shrink-0" style="border-color: var(--color-border) !important;">
+                        <div class="d-flex align-items-center gap-2.5">
+                            <span class="pm-icon-tile is-info"><i class="bi bi-journal-check"></i></span>
+                            <h2 class="fw-bold mb-0 text-dark" style="font-size: 16.5px; letter-spacing: -0.015em;">Nhật Ký Hệ Thống</h2>
                         </div>
                         <div class="d-flex align-items-center gap-2">
-                            <span class="badge px-3 py-1.5 rounded-pill font-monospace" style="background: var(--ux-surface-2); color: var(--ux-ink-2); border: 1px solid var(--ux-line); font-size: 11.5px;">
-                                <i class="bi bi-activity me-1 text-success"></i> <?= count($activityLogs) ?> bản ghi gần nhất
-                            </span>
+                            <span class="pm-chip num-tabular"><i class="bi bi-activity text-success"></i><?= count($activityLogs) ?> bản ghi</span>
                         </div>
                     </div>
 
@@ -73,10 +68,15 @@
                                             <?= $actionBadge ?>
                                         </td>
 
-                                        <!-- Details -->
+                                        <!-- Details + Drawer trigger -->
                                         <td class="py-3">
-                                            <div class="small" style="color: var(--ux-ink-2); line-height: 1.5; font-size: 12.5px;">
-                                                <?= htmlspecialchars($log['details']) ?>
+                                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                                <span class="small text-truncate" style="color: var(--ux-ink-2); font-size: 12.5px; max-width: 420px;">
+                                                    <?= htmlspecialchars($log['details']) ?>
+                                                </span>
+                                                <button type="button" class="pm-btn-icon px-2 flex-shrink-0" onclick="openAuditLogDrawer(<?= (int)$log['id'] ?>)" title="Xem chi tiết bản ghi" aria-label="Xem chi tiết">
+                                                    <i class="bi bi-eye"></i>
+                                                </button>
                                             </div>
                                         </td>
 

@@ -40,11 +40,11 @@
                                     <button type="button" class="cal-btn-filter dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="Lọc hoạt động">
                                         <i class="bi bi-funnel"></i> Bộ lọc
                                     </button>
-                                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border p-1" style="border-radius: 10px; font-size: 12.5px; border-color: var(--fpt-slate-border) !important;">
-                                        <li><a class="dropdown-item rounded-2 py-1.5" href="javascript:void(0)" onclick="filterDayDetailTab('all')">Tất cả hoạt động</a></li>
-                                        <li><a class="dropdown-item rounded-2 py-1.5" href="javascript:void(0)" onclick="filterDayDetailTab('shift')">Chỉ ca trực CTV</a></li>
-                                        <li><a class="dropdown-item rounded-2 py-1.5" href="javascript:void(0)" onclick="filterDayDetailTab('event')">Chỉ sự kiện BTC</a></li>
-                                        <li><a class="dropdown-item rounded-2 py-1.5" href="javascript:void(0)" onclick="filterDayDetailTab('other')">Bảo trì &amp; Khác</a></li>
+                                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border p-1" style="border-radius: 10px; font-size: 12.5px; border-color: var(--color-border) !important;">
+                                        <li><a class="dropdown-item rounded-2 py-1.5 d-flex align-items-center gap-2" href="javascript:void(0)" onclick="filterDayDetailTab('all')"><i class="bi bi-grid text-muted"></i><span>Tất cả</span></a></li>
+                                        <li><a class="dropdown-item rounded-2 py-1.5 d-flex align-items-center gap-2" href="javascript:void(0)" onclick="filterDayDetailTab('shift')"><i class="bi bi-people text-warning"></i><span>Ca trực CTV</span></a></li>
+                                        <li><a class="dropdown-item rounded-2 py-1.5 d-flex align-items-center gap-2" href="javascript:void(0)" onclick="filterDayDetailTab('event')"><i class="bi bi-calendar-event text-primary"></i><span>Sự kiện</span></a></li>
+                                        <li><a class="dropdown-item rounded-2 py-1.5 d-flex align-items-center gap-2" href="javascript:void(0)" onclick="filterDayDetailTab('other')"><i class="bi bi-sticky text-secondary"></i><span>Ghi chú &amp; Khác</span></a></li>
                                     </ul>
                                 </div>
                                 <div class="dropdown">
@@ -138,14 +138,14 @@
 
                             <?php if (!empty($perms['canCreateEvent']) || !empty($perms['canCreateNote'])): ?>
                             <!-- Inline CRUD Composer ngay trong Lịch (Không bật Popup) -->
-                            <div id="calInlineComposer" class="d-none mb-2.5 p-2.5 rounded-3 bg-light border shrink-0" style="border-color: #E5E7EB !important;">
+                            <div id="calInlineComposer" class="d-none mb-2.5 p-2.5 pm-box-muted shrink-0">
                                 <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
                                     <div class="btn-group btn-group-sm" role="group">
-                                        <button type="button" class="btn btn-dark active" id="calCompTabEvent" onclick="switchCalendarComposerTab('event')">Sự kiện</button>
-                                        <button type="button" class="btn btn-outline-secondary" id="calCompTabShift" onclick="switchCalendarComposerTab('shift')">Ca trực</button>
-                                        <button type="button" class="btn btn-outline-secondary" id="calCompTabNote" onclick="switchCalendarComposerTab('note')">Ghi chú</button>
+                                        <button type="button" class="btn btn-dark active d-inline-flex align-items-center gap-1" id="calCompTabEvent" onclick="switchCalendarComposerTab('event')"><i class="bi bi-calendar-event"></i><span>Sự kiện</span></button>
+                                        <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1" id="calCompTabShift" onclick="switchCalendarComposerTab('shift')"><i class="bi bi-clock"></i><span>Ca trực</span></button>
+                                        <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1" id="calCompTabNote" onclick="switchCalendarComposerTab('note')"><i class="bi bi-sticky"></i><span>Ghi chú</span></button>
                                     </div>
-                                    <button type="button" class="btn btn-sm btn-light py-0 px-2" onclick="toggleCalendarInlineComposer()" title="Đóng">×</button>
+                                    <button type="button" class="btn btn-sm btn-light py-0 px-2" onclick="toggleCalendarInlineComposer()" title="Đóng" aria-label="Đóng"><i class="bi bi-x-lg"></i></button>
                                 </div>
 
                                 <!-- Form 1: Tạo Sự kiện ngay trên ngày đang chọn -->

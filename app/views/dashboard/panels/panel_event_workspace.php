@@ -43,7 +43,6 @@ $wsPayload = [
                 <button type="button" class="btn btn-light border ws-btn-sm ws-back-btn flex-shrink-0" onclick="navigateToPage('events')">
                     <i class="bi bi-arrow-left"></i><span>Quay lại</span>
                 </button>
-                <span class="text-muted font-monospace flex-shrink-0" id="wsEventCodeBadge" style="font-size: 11.5px;">#EV-01</span>
                 <h2 class="fw-semibold text-dark mb-0 text-truncate ws-event-title" id="wsEventTitle" style="letter-spacing: -0.02em;">Chi tiết sự kiện</h2>
                 <span class="badge rounded-pill flex-shrink-0" id="wsEventStatusBadge" style="background: #ECFDF5; color: #059669; font-size: 11px; font-weight: 500; padding: 4px 10px;">Đang mở</span>
             </div>

@@ -1,10 +1,6 @@
         <header class="dashboard-topbar">
-            <!-- Left: [Logo FPT Polytechnic] | [Tên trang] -->
-            <div class="d-flex align-items-center gap-3 min-w-0">
-                <a href="/dashboard" class="d-flex align-items-center text-decoration-none flex-shrink-0" style="border: none !important; box-shadow: none !important; background: transparent;" title="PolyMee • FPT Polytechnic">
-                    <img src="/assets/images/fpt_polytechnic_logo.png" alt="FPT Polytechnic" style="height: 30px; width: auto; object-fit: contain; border: none !important;">
-                </a>
-                <div class="header-divider flex-shrink-0"></div>
+            <!-- Left: Tên trang trực tiếp trên nền -->
+            <div class="d-flex align-items-center min-w-0">
                 <h1 class="fw-bold mb-0 text-truncate header-screen-title" id="activeScreenTitle">Lịch hoạt động</h1>
             </div>
 

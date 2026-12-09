@@ -2,7 +2,7 @@
                 
                 <!-- Category Filter Pills & Status -->
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2.5 mb-3.5">
-                    <div class="cal-view-segmented" id="exploreCategoryFilters">
+                    <div class="pm-underline-filter-bar" id="exploreCategoryFilters">
                         <button type="button" class="cal-view-btn active" onclick="filterExploreJobs('all', this)">Tất cả công việc</button>
                         <button type="button" class="cal-view-btn" onclick="filterExploreJobs('media', this)"><i class="bi bi-camera-video me-1"></i>Media & Quay chụp</button>
                         <button type="button" class="cal-view-btn" onclick="filterExploreJobs('tech', this)"><i class="bi bi-tools me-1"></i>Kỹ thuật & Âm thanh</button>

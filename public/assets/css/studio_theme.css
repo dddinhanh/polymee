@@ -1518,4 +1518,407 @@
     }
 }
 
+/* Transparent Canvas-Native Topbar & Symmetric Workspace Margins */
+.main-workspace {
+    padding: 14px 20px 16px 20px !important;
+}
+
+.dashboard-topbar {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    min-height: 56px !important;
+    height: auto !important;
+    margin-bottom: 14px !important;
+}
+
+.header-screen-title {
+    line-height: 1.4 !important;
+    padding-top: 2px !important;
+    padding-bottom: 3px !important;
+}
+
+#spaBodyContent,
+.spa-panel,
+.spa-panel:not([style*="display: none"]):not([style*="display:none"]),
+.calendar-container,
+section.spa-panel {
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
+@media (max-width: 767.98px) {
+    .main-workspace {
+        padding: 12px 12px 72px 12px !important;
+    }
+}
+
+/* =========================================================
+   WARM BEIGE CANVAS (#F3F2EE) + PURE WHITE DIV CARDS (#FFFFFF)
+   ========================================================= */
+:root:not([data-bs-theme="dark"]) body,
+:root:not([data-bs-theme="dark"]) .dashboard-shell,
+:root:not([data-bs-theme="dark"]) .main-content,
+:root:not([data-bs-theme="dark"]) .spa-panel,
+:root:not([data-bs-theme="dark"]) .calendar-container,
+:root:not([data-bs-theme="dark"]) section.spa-panel {
+    background: #F3F2EE !important;
+    background-color: #F3F2EE !important;
+    background-image: none !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+:root:not([data-bs-theme="dark"]) .card,
+:root:not([data-bs-theme="dark"]) .saas-card,
+:root:not([data-bs-theme="dark"]) .ws-surface-card,
+:root:not([data-bs-theme="dark"]) .ws-session-card,
+:root:not([data-bs-theme="dark"]) .ws-shift-card,
+:root:not([data-bs-theme="dark"]) .ws-overview-card,
+:root:not([data-bs-theme="dark"]) .ws-ai-hint-card,
+:root:not([data-bs-theme="dark"]) .ws-ctv-chip,
+:root:not([data-bs-theme="dark"]) .sub-pro-kpi-card,
+:root:not([data-bs-theme="dark"]) .calendar-main-box,
+:root:not([data-bs-theme="dark"]) .cal-sidebar-card,
+:root:not([data-bs-theme="dark"]) .profile-surface-card,
+:root:not([data-bs-theme="dark"]) .profile-hero-banner,
+:root:not([data-bs-theme="dark"]) .proof-stepper-card,
+:root:not([data-bs-theme="dark"]) .proof-cta-box,
+:root:not([data-bs-theme="dark"]) .proof-criteria-card,
+:root:not([data-bs-theme="dark"]) .ai-audit-banner,
+:root:not([data-bs-theme="dark"]) .event-row-card,
+:root:not([data-bs-theme="dark"]) .event-date-box,
+:root:not([data-bs-theme="dark"]) .saas-job-card,
+:root:not([data-bs-theme="dark"]) .dash-todo-card,
+:root:not([data-bs-theme="dark"]) .pm-box,
+:root:not([data-bs-theme="dark"]) .pm-box-muted,
+:root:not([data-bs-theme="dark"]) .bg-light,
+:root:not([data-bs-theme="dark"]) .bg-white,
+:root:not([data-bs-theme="dark"]) .modal-content,
+:root:not([data-bs-theme="dark"]) .dropdown-menu,
+:root:not([data-bs-theme="dark"]) .saas-drawer,
+:root:not([data-bs-theme="dark"]) .calendar-context-popover,
+:root:not([data-bs-theme="dark"]) .u040-rail {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    border-color: rgba(17, 17, 17, 0.08) !important;
+}
+
+:root:not([data-bs-theme="dark"]) .card,
+:root:not([data-bs-theme="dark"]) .saas-card,
+:root:not([data-bs-theme="dark"]) .ws-surface-card,
+:root:not([data-bs-theme="dark"]) .calendar-main-box,
+:root:not([data-bs-theme="dark"]) .cal-sidebar-card,
+:root:not([data-bs-theme="dark"]) .profile-surface-card,
+:root:not([data-bs-theme="dark"]) .proof-stepper-card,
+:root:not([data-bs-theme="dark"]) .proof-cta-box,
+:root:not([data-bs-theme="dark"]) .proof-criteria-card,
+:root:not([data-bs-theme="dark"]) .saas-job-card,
+:root:not([data-bs-theme="dark"]) .dash-todo-card,
+:root:not([data-bs-theme="dark"]) .pm-box,
+:root:not([data-bs-theme="dark"]) .pm-box-muted {
+    border-radius: 14px !important;
+}
+
+:root:not([data-bs-theme="dark"]) .cal-view-segmented,
+:root:not([data-bs-theme="dark"]) .form-control,
+:root:not([data-bs-theme="dark"]) .form-select {
+    background-color: #FFFFFF !important;
+    border-color: rgba(17, 17, 17, 0.1) !important;
+}
+
+/* Khung bọc Lịch chính & Danh sách thẻ Sự kiện dùng nền be (#F3F2EE), không viền ngoài */
+:root:not([data-bs-theme="dark"]) .calendar-main-box,
+:root:not([data-bs-theme="dark"]) #eventsListSectionCard {
+    background: #F3F2EE !important;
+    background-color: #F3F2EE !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
+
+/* Toàn bộ các trang dùng Table (Báo cáo, Nghiệm thu, Quyết toán, Nhật ký, Phân quyền...) đặt trong 1 card nền trắng (#FFFFFF) thống nhất, tiêu đề cột đứng yên khi cuộn danh sách */
+:root:not([data-bs-theme="dark"]) .card:has(.table-responsive),
+:root:not([data-bs-theme="dark"]) .saas-card:has(.table-responsive),
+:root:not([data-bs-theme="dark"]) .sub-pro-table-card,
+:root:not([data-bs-theme="dark"]) .table-scroll-card,
+:root:not([data-bs-theme="dark"]) .table-container {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    border: 1px solid rgba(17, 17, 17, 0.08) !important;
+    border-radius: 14px !important;
+    box-shadow: none !important;
+}
+
+:root:not([data-bs-theme="dark"]) .table-responsive {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+:root:not([data-bs-theme="dark"]) .report-table-scroll {
+    max-height: 440px !important;
+    overflow-y: auto !important;
+}
+
+:root:not([data-bs-theme="dark"]) .spa-panel .table,
+:root:not([data-bs-theme="dark"]) .sub-pro-table {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    border-collapse: collapse !important;
+    border-spacing: 0 !important;
+    border: none !important;
+}
+
+:root:not([data-bs-theme="dark"]) .spa-panel .table thead th,
+:root:not([data-bs-theme="dark"]) .sub-pro-table thead th {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 6 !important;
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    color: #111827 !important;
+    font-weight: 700 !important;
+    border-top: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-bottom: 1px solid rgba(17, 17, 17, 0.09) !important;
+    box-shadow: none !important;
+}
+
+:root:not([data-bs-theme="dark"]) #tierMonthView,
+:root:not([data-bs-theme="dark"]) #tierWeekView,
+:root:not([data-bs-theme="dark"]) #tierDayView {
+    background: #FFFFFF !important;
+    border: 1px solid rgba(17, 17, 17, 0.08) !important;
+    border-radius: 14px !important;
+    overflow: hidden;
+}
+
+:root:not([data-bs-theme="dark"]) .spa-panel .table tbody tr,
+:root:not([data-bs-theme="dark"]) .sub-pro-table tbody tr {
+    border: none !important;
+    border-bottom: 1px solid rgba(17, 17, 17, 0.06) !important;
+}
+
+:root:not([data-bs-theme="dark"]) .spa-panel .table tbody td,
+:root:not([data-bs-theme="dark"]) .sub-pro-table tbody td {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    border: none !important;
+    border-bottom: 1px solid rgba(17, 17, 17, 0.06) !important;
+}
+
+/* Bộ lọc / Phân loại dạng Underline Tabs (giống Sự Kiện: chữ đậm + gạch chân cam #EA580C + pill đếm) */
+.pm-underline-filter-bar {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 18px;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+}
+
+.pm-underline-filter-bar .cal-view-btn {
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 2px solid transparent !important;
+    border-radius: 0 !important;
+    padding: 6px 2px 8px 2px !important;
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+    color: #64748B !important;
+    box-shadow: none !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.pm-underline-filter-bar .cal-view-btn:hover {
+    color: #111827 !important;
+}
+
+.pm-underline-filter-bar .cal-view-btn.active {
+    color: #111827 !important;
+    font-weight: 700 !important;
+    border-bottom-color: #EA580C !important;
+}
+
+.pm-underline-filter-bar .pm-tab-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(17, 17, 17, 0.06);
+    color: #64748B;
+}
+
+.pm-underline-filter-bar .cal-view-btn.active .pm-tab-count {
+    background: rgba(234, 88, 12, 0.12);
+    color: #EA580C;
+}
+
+[data-bs-theme="dark"] .pm-underline-filter-bar .cal-view-btn {
+    color: #A1A1AA !important;
+}
+
+[data-bs-theme="dark"] .pm-underline-filter-bar .cal-view-btn.active {
+    color: #FFFFFF !important;
+    border-bottom-color: #EA580C !important;
+}
+
+/* .sub-pro-table và .sub-pro-table-card dùng card trắng (#FFFFFF) + sticky header như các trang bảng khác */
+
+/* Hover & Selected State chuẩn UI/UX Pro Max + design-taste-frontend:
+   Nền cam nhạt tinh tế (#FFFBF7 hover / #FFF7ED selected), giữ tương phản >= 4.5:1 cho mọi chữ, date-box và badge */
+:root:not([data-bs-theme="dark"]) .sub-pro-table tbody tr:hover td,
+:root:not([data-bs-theme="dark"]) .spa-panel .table tbody tr:hover td {
+    background: #FFFBF7 !important;
+    background-color: #FFFBF7 !important;
+}
+
+:root:not([data-bs-theme="dark"]) .event-row-card:hover {
+    background: #FFFBF7 !important;
+    background-color: #FFFBF7 !important;
+    border-color: rgba(234, 88, 12, 0.28) !important;
+}
+
+:root:not([data-bs-theme="dark"]) .sub-pro-table tbody tr.is-selected td,
+:root:not([data-bs-theme="dark"]) .sub-pro-table tbody tr.active td,
+:root:not([data-bs-theme="dark"]) .spa-panel .table tbody tr.is-selected td,
+:root:not([data-bs-theme="dark"]) .spa-panel .table tbody tr.active td,
+:root:not([data-bs-theme="dark"]) .spa-panel .table tbody tr:active td {
+    background: #FFF7ED !important;
+    background-color: #FFF7ED !important;
+    color: #111827 !important;
+    border-color: rgba(234, 88, 12, 0.2) !important;
+    box-shadow: none !important;
+}
+
+:root:not([data-bs-theme="dark"]) .sub-pro-table tbody tr.is-selected td:first-child,
+:root:not([data-bs-theme="dark"]) .sub-pro-table tbody tr.active td:first-child,
+:root:not([data-bs-theme="dark"]) .spa-panel .table tbody tr.is-selected td:first-child,
+:root:not([data-bs-theme="dark"]) .spa-panel .table tbody tr.active td:first-child,
+:root:not([data-bs-theme="dark"]) .spa-panel .table tbody tr:active td:first-child {
+    box-shadow: inset 3px 0 0 #EA580C !important;
+}
+
+:root:not([data-bs-theme="dark"]) .event-row-card.is-selected,
+:root:not([data-bs-theme="dark"]) .event-row-card.active,
+:root:not([data-bs-theme="dark"]) .event-row-card:active {
+    background: #FFF7ED !important;
+    background-color: #FFF7ED !important;
+    color: #111827 !important;
+    border-color: rgba(234, 88, 12, 0.45) !important;
+    box-shadow: none !important;
+}
+
+:root:not([data-bs-theme="dark"]) .event-row-card.is-selected .event-date-box,
+:root:not([data-bs-theme="dark"]) .event-row-card.active .event-date-box,
+:root:not([data-bs-theme="dark"]) .event-row-card:active .event-date-box {
+    background: #FFFFFF !important;
+    border-color: rgba(234, 88, 12, 0.3) !important;
+}
+
+:root:not([data-bs-theme="dark"]) .event-row-card.is-selected .event-date-day,
+:root:not([data-bs-theme="dark"]) .event-row-card.active .event-date-day,
+:root:not([data-bs-theme="dark"]) .event-row-card:active .event-date-day {
+    color: #EA580C !important;
+}
+
+/* Đồng bộ các ô tìm kiếm, dropdown lọc & nút bấm bo tròn mềm (12px, height 36px) giống Lịch Hoạt Động */
+:root:not([data-bs-theme="dark"]) .spa-panel .input-group {
+    background: #FFFFFF !important;
+    border: 1px solid rgba(17, 17, 17, 0.09) !important;
+    border-radius: 12px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    box-shadow: 0 1px 2px rgba(17, 17, 17, 0.04) !important;
+    overflow: hidden !important;
+    align-items: center !important;
+}
+
+:root:not([data-bs-theme="dark"]) .spa-panel .input-group > .input-group-text,
+:root:not([data-bs-theme="dark"]) .spa-panel .input-group > .form-control {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    border-radius: 0 !important;
+    font-size: 13px !important;
+}
+
+:root:not([data-bs-theme="dark"]) .spa-panel .form-select,
+:root:not([data-bs-theme="dark"]) .spa-panel input.form-control:not(.input-group .form-control):not([type="checkbox"]):not([type="radio"]),
+:root:not([data-bs-theme="dark"]) .spa-panel .btn-fpt-secondary,
+:root:not([data-bs-theme="dark"]) .spa-panel .pm-btn-icon:not(table .pm-btn-icon),
+:root:not([data-bs-theme="dark"]) .spa-panel .btn-light:not(table .btn-light):not(.cal-nav-btn) {
+    border-radius: 12px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    border: 1px solid rgba(17, 17, 17, 0.09) !important;
+    box-shadow: 0 1px 2px rgba(17, 17, 17, 0.04) !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+}
+
+:root:not([data-bs-theme="dark"]) .spa-panel .form-select,
+:root:not([data-bs-theme="dark"]) .spa-panel input.form-control:not(.input-group .form-control):not([type="checkbox"]):not([type="radio"]),
+:root:not([data-bs-theme="dark"]) .spa-panel .btn-fpt-secondary,
+:root:not([data-bs-theme="dark"]) .spa-panel .pm-btn-icon:not(table .pm-btn-icon):not(.is-obsidian):not(.is-primary),
+:root:not([data-bs-theme="dark"]) .spa-panel .btn-light:not(table .btn-light):not(.cal-nav-btn) {
+    background-color: #FFFFFF !important;
+    color: #111827 !important;
+}
+
+:root:not([data-bs-theme="dark"]) .spa-panel .btn-studio-obsidian,
+:root:not([data-bs-theme="dark"]) .spa-panel .pm-btn-icon.is-obsidian,
+:root:not([data-bs-theme="dark"]) .spa-panel .pm-btn-icon.is-primary {
+    border-radius: 12px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+}
+
+/* Bộ lọc pill trong panel_submissions đồng bộ sang Underline Tabs cam #EA580C */
+:root:not([data-bs-theme="dark"]) .sub-pro-pill-tabs {
+    gap: 18px !important;
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    margin-bottom: 10px !important;
+}
+
+:root:not([data-bs-theme="dark"]) .sub-pro-pill {
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 2px solid transparent !important;
+    border-radius: 0 !important;
+    padding: 6px 2px 8px 2px !important;
+    color: #64748B !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+}
+
+:root:not([data-bs-theme="dark"]) .sub-pro-pill.is-active {
+    background: transparent !important;
+    color: #111827 !important;
+    font-weight: 700 !important;
+    border-bottom-color: #EA580C !important;
+}
+
+
 

@@ -10,17 +10,12 @@
             }
             ?>
             <section id="panelRoomsBooking" style="display:none !important; flex-direction: column;" class="spa-panel fade-in-up">
-                <div class="saas-card flex-1 overflow-hidden d-flex flex-column h-100">
-                    <!-- Header & Filter Bar -->
-                    <div class="p-3 border-bottom bg-white flex-shrink-0 d-flex flex-wrap align-items-center justify-content-between gap-2.5" style="border-color: var(--fpt-slate-border) !important;">
+                <div class="d-flex flex-column gap-3 flex-1 overflow-hidden h-100">
+                    <!-- Header & Filter Bar Card -->
+                    <div class="pm-box p-3 flex-shrink-0 d-flex flex-wrap align-items-center justify-content-between gap-2.5">
                         <div class="d-flex flex-wrap align-items-center gap-2">
-                            <span class="badge rounded-pill d-inline-flex align-items-center gap-1.5 px-2.5 py-1.5 fw-semibold" style="background: #FFF7ED; color: #EA580C; border: 1px solid rgba(234, 88, 12, 0.22); font-size: 11.5px;">
-                                <i class="bi bi-geo-alt-fill"></i>
-                                <span>Cơ sở: <?= htmlspecialchars($currentCampus) ?></span>
-                            </span>
-                            <span class="badge bg-light text-dark border px-2.5 py-1.5 fw-semibold num-tabular" id="roomsCountBadge" style="font-size: 11.5px;">
-                                <?= count($roomList) ?> phòng / loại phòng
-                            </span>
+                            <span class="pm-chip is-accent"><i class="bi bi-geo-alt-fill"></i><?= htmlspecialchars($currentCampus) ?></span>
+                            <span class="pm-chip num-tabular" id="roomsCountBadge"><i class="bi bi-building"></i><?= count($roomList) ?> phòng</span>
                         </div>
 
                         <div class="d-flex flex-wrap align-items-center gap-2">
@@ -47,15 +42,14 @@
                     </div>
 
                     <!-- Real Locations Grid -->
-                    <div class="p-3 overflow-y-auto flex-1" style="background: var(--fpt-slate-bg);">
+                    <div class="overflow-y-auto flex-1">
                         <?php if (empty($roomList)): ?>
-                        <div class="text-center py-5 bg-white rounded-3 border" style="border-color: var(--fpt-slate-border) !important;">
-                            <i class="bi bi-building text-muted" style="font-size: 32px;"></i>
-                            <h6 class="fw-bold text-dark mt-2 mb-1">Chưa có phòng nào tại cơ sở này</h6>
-                            <p class="text-muted small mb-3">Quản trị viên có thể thêm các loại phòng để phục vụ đặt lịch sự kiện.</p>
+                        <div class="pm-box text-center py-5">
+                            <span class="pm-icon-tile is-neutral mx-auto mb-2" style="width: 44px; height: 44px; font-size: 20px;"><i class="bi bi-building"></i></span>
+                            <h6 class="fw-bold text-dark mt-2 mb-2">Chưa có phòng tại cơ sở này</h6>
                             <?php if ($canManageRooms): ?>
-                            <button type="button" class="btn btn-sm btn-studio-obsidian px-3" onclick="openCreateLocationModal()">
-                                <i class="bi bi-plus-lg me-1"></i> Thêm phòng đầu tiên
+                            <button type="button" class="pm-btn-icon is-obsidian mx-auto" onclick="openCreateLocationModal()">
+                                <i class="bi bi-plus-lg"></i><span>Thêm phòng</span>
                             </button>
                             <?php endif; ?>
                         </div>

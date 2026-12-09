@@ -110,6 +110,7 @@ $ctvRoster = array_values(array_filter($allUsers ?? [], fn($u) => (int)($u['is_a
 <script src="/assets/js/modules/core_utils.js?v=<?= @filemtime($pubDir . '/assets/js/modules/core_utils.js') ?: 1 ?>"></script>
 <script src="/assets/js/modules/smart_ctv_matching.js?v=<?= @filemtime($pubDir . '/assets/js/modules/smart_ctv_matching.js') ?: 1 ?>"></script>
 <script src="/assets/js/modules/post_event_report.js?v=<?= @filemtime($pubDir . '/assets/js/modules/post_event_report.js') ?: 1 ?>"></script>
+<script src="/assets/js/modules/saas_drawer.js?v=<?= @filemtime($pubDir . '/assets/js/modules/saas_drawer.js') ?: 1 ?>"></script>
 <script src="/assets/js/dashboard.js?v=<?= @filemtime($pubDir . '/assets/js/dashboard.js') ?: 1 ?>"></script>
 <script src="/assets/js/reports_analytics.js?v=<?= @filemtime($pubDir . '/assets/js/reports_analytics.js') ?: 1 ?>"></script>
 <script src="/assets/js/studio_motion.js?v=<?= @filemtime($pubDir . '/assets/js/studio_motion.js') ?: 1 ?>"></script>

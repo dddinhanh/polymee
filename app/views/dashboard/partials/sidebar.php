@@ -1,12 +1,11 @@
     <aside class="u040-wrapper">
         <div class="ux u040 is-wide" id="lucianSideRail">
             <nav class="u040-rail" aria-label="Main menu">
-                <!-- Top Brand (With Official School Logo) -->
+                <!-- Top Brand (PolyMee Bee Logo) -->
                 <div class="u040-top">
-                    <div class="u040-school-box" title="FPT Polytechnic">
-                        <img src="/assets/images/fpt_polytechnic_logo.png" alt="FPT Polytechnic" style="height: 20px; width: auto; max-width: 100%; object-fit: contain;">
+                    <div class="u040-school-box" title="PolyMee">
+                        <img src="/assets/images/polymee_logo.png" alt="PolyMee" style="height: 32px; width: auto; max-width: 100%; object-fit: contain;">
                     </div>
-                    <span class="u040-name">Poly<strong style="color:var(--ux-accent);">Mee</strong></span>
                 </div>
 
                 <!-- Expand/Collapse Button (Bezier Spring Curve) -->
@@ -28,7 +27,7 @@
                     <li>
                         <button class="u040-it" type="button" data-page="overview-report" onclick="navigateToPage('overview-report')" title="Tổng quan & Báo cáo hệ thống">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
-                            <span>Tổng Quan &amp; Báo Cáo</span>
+                            <span>Tổng Quan</span>
                         </button>
                     </li>
                     <li>
@@ -60,13 +59,13 @@
                     <li>
                         <button class="u040-it" type="button" data-page="student-payroll-profile" onclick="navigateToPage('student-payroll-profile')" title="Quản lý CTV & Giảng viên theo Bộ môn">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                            <span>Nhân Sự (CTV &amp; GV)</span>
+                            <span>Nhân Sự</span>
                         </button>
                     </li>
                     <li>
                         <button class="u040-it" type="button" data-page="user-roles" onclick="navigateToPage('user-roles')" title="Phân quyền tài khoản & Nhật ký Audit">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="11" r="3"/></svg>
-                            <span>Phân Quyền &amp; Hệ Thống</span>
+                            <span>Phân Quyền</span>
                         </button>
                     </li>
 
@@ -124,7 +123,7 @@
                     <li>
                         <button class="u040-it" type="button" data-page="overview-report" onclick="navigateToPage('overview-report')" title="Tổng quan & Báo cáo vận hành">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
-                            <span>Tổng Quan &amp; Báo Cáo</span>
+                            <span>Tổng Quan</span>
                         </button>
                     </li>
                     <li>
@@ -144,7 +143,7 @@
                     <li>
                         <button class="u040-it" type="button" data-page="student-payroll-profile" onclick="navigateToPage('student-payroll-profile')" title="Quản lý CTV & Giảng viên theo Bộ môn">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                            <span>Nhân Sự (CTV &amp; GV)</span>
+                            <span>Nhân Sự</span>
                         </button>
                     </li>
                     <li>

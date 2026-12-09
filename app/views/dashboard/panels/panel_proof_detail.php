@@ -1,39 +1,37 @@
             <section class="spa-panel fade-in-up" id="panelProofDetail" style="display:none !important; flex-direction: column;">
                 
                 <!-- Thanh Tiêu Đề Điều Hướng Quay Lại -->
-                <div class="mb-3">
-                    <div class="d-flex align-items-center gap-2 mb-0.5">
-                        <button type="button" class="btn btn-sm btn-link p-0 text-dark text-decoration-none" onclick="navigateToPage('submissions')" title="Quay lại danh sách nghiệm thu">
-                            <i class="bi bi-arrow-left fs-5"></i>
+                <div class="d-flex align-items-center justify-content-between mb-3 gap-2">
+                    <div class="d-flex align-items-center gap-2.5">
+                        <button type="button" class="pm-btn-icon px-2" onclick="navigateToPage('submissions')" title="Quay lại danh sách nghiệm thu" aria-label="Quay lại">
+                            <i class="bi bi-arrow-left"></i>
                         </button>
-                        <h4 class="fw-bold mb-0 text-dark" style="font-size: 19px; letter-spacing: -0.2px;">Chi tiết nghiệm thu</h4>
+                        <h4 class="fw-bold mb-0 text-dark" style="font-size: 18px; letter-spacing: -0.2px;">Chi tiết nghiệm thu</h4>
                     </div>
-                    <div class="text-muted small ms-4" style="font-size: 13px;">Xem và xét duyệt</div>
+                    <span class="pm-chip is-accent"><i class="bi bi-shield-check"></i>Xét duyệt minh chứng</span>
                 </div>
 
                 <!-- Thẻ Tóm Tắt CTV & Ca Trực Sự Kiện -->
-                <div class="card rounded-3 shadow-xs p-3 mb-3" style="border: 1px solid #E2E8F0 !important; background: #FFFFFF;">
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                <div class="pm-box p-3 mb-3">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2.5">
                         <!-- CTV Info -->
-                        <div class="d-flex align-items-center gap-3">
-                            <div class="rounded-circle fw-bold d-flex align-items-center justify-content-center" style="width: 42px; height: 42px; background: #E0E7FF; color: #3730A3; font-size: 15px;">
+                        <div class="d-flex align-items-center gap-2.5">
+                            <div class="rounded-circle fw-bold d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; background: var(--color-primary-soft); color: var(--color-primary); border: 1px solid rgba(234,88,12,0.18); font-size: 14px;">
                                 HL
                             </div>
                             <div>
-                                <h6 class="fw-bold mb-0 text-dark" style="font-size: 14.5px;" id="proofAdminCtvName">Hoàng Minh Luân</h6>
-                                <span class="badge rounded-pill mt-0.5" style="background: #F4F4F5; color: #52525B; font-size: 11px; padding: 2px 8px; font-weight: 600;">Hậu cần</span>
+                                <h6 class="fw-bold mb-0 text-dark" style="font-size: 14px;" id="proofAdminCtvName">Hoàng Minh Luân</h6>
+                                <span class="pm-chip mt-1" style="height: 22px; font-size: 11px;"><i class="bi bi-tools"></i>Hậu cần</span>
                             </div>
                         </div>
 
-                        <div class="d-flex flex-wrap align-items-center gap-3 text-muted small" style="font-size: 12.5px;">
-                            <span><i class="bi bi-calendar-event me-1.5 text-muted"></i><span id="proofAdminEventTitle">Ngày hội Sinh viên FP...</span></span>
-                            <span class="opacity-40">|</span>
-                            <span><i class="bi bi-layers me-1.5 text-muted"></i><span id="proofAdminShiftName">Ca 2</span></span>
-                            <span class="opacity-40">|</span>
-                            <span><i class="bi bi-clock me-1.5 text-muted"></i><span id="proofAdminShiftTime">13:00 – 17:00</span></span>
+                        <div class="d-flex flex-wrap align-items-center gap-1.5">
+                            <span class="pm-chip"><i class="bi bi-calendar-event"></i><span id="proofAdminEventTitle">Ngày hội Sinh viên FP...</span></span>
+                            <span class="pm-chip"><i class="bi bi-layers"></i><span id="proofAdminShiftName">Ca 2</span></span>
+                            <span class="pm-chip"><i class="bi bi-clock"></i><span id="proofAdminShiftTime">13:00 – 17:00</span></span>
                         </div>
 
-                        <span class="badge rounded-pill" style="background: #FEF3C7; color: #D97706; font-size: 11.5px; padding: 5px 12px; font-weight: 600;">
+                        <span class="badge rounded-pill" style="background: var(--color-warning-bg); color: var(--color-warning); font-size: 11.5px; padding: 5px 12px; font-weight: 600;">
                             <i class="bi bi-clock-history me-1"></i>Chờ duyệt
                         </span>
                     </div>
