@@ -97,6 +97,8 @@ class Database
                 if (!in_array('updated_at', $cols, true)) {
                     $this->pdo->exec("ALTER TABLE users ADD COLUMN updated_at DATETIME NULL;");
                 }
+                require_once APP_ROOT . '/app/services/ai/AiSchemaService.php';
+                AiSchemaService::ensure($this->pdo);
                 self::$schemaEnsured = true;
                 return;
             }
@@ -213,6 +215,8 @@ class Database
                  WHERE s.session_id IS NULL;"
             );
 
+            require_once APP_ROOT . '/app/services/ai/AiSchemaService.php';
+            AiSchemaService::ensure($this->pdo);
             self::$schemaEnsured = true;
             @file_put_contents($marker, '1');
         } catch (\Throwable $e) {

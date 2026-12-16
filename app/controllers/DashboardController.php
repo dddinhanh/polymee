@@ -10,6 +10,10 @@ declare(strict_types=1);
 require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../services/ActivityLogService.php';
 require_once __DIR__ . '/../services/ShiftAssignmentService.php';
+require_once __DIR__ . '/../services/ai/AiPolicyEngine.php';
+require_once __DIR__ . '/../services/ai/AiProactiveEngine.php';
+require_once __DIR__ . '/../services/ai/AiToolRegistry.php';
+require_once __DIR__ . '/../services/ai/AiEventBus.php';
 
 class DashboardController extends BaseController
 {
@@ -201,6 +205,20 @@ class DashboardController extends BaseController
 
         $safeCurrentUser = $this->sanitizeUserForClient($this->currentUser);
 
+        $aiNativeState = [
+            'settings' => AiPolicyEngine::getSettings(),
+            'tools' => AiToolRegistry::listAvailableForUser($permissions),
+            'alerts' => (!empty($permissions['canCreateEvent']) || !empty($permissions['canViewAuditLogs']) || !empty($permissions['canVerifyLecturer']))
+                ? AiProactiveEngine::listAlerts(15)
+                : [],
+            'approvals' => (!empty($permissions['canCreateEvent']) || !empty($permissions['canViewAuditLogs']) || !empty($permissions['canVerifyLecturer']))
+                ? AiPolicyEngine::listApprovals(20)
+                : [],
+            'workflows' => (!empty($permissions['canCreateEvent']) || !empty($permissions['canViewAuditLogs']))
+                ? AiProactiveEngine::listWorkflows()
+                : [],
+        ];
+
         // Render view chuyên biệt Bootstrap 5 & Apple macOS Sonoma / iPadOS
         $this->renderBootstrapDashboard('dashboard/index', [
             'pageTitle' => 'PolyMee Operations Hub - Lịch & Nghiệm Thu Kế Toán',
@@ -217,6 +235,7 @@ class DashboardController extends BaseController
             'lecturersByDept' => $lecturersByDept,
             'roles' => $roles,
             'activityLogs' => $activityLogs,
+            'aiNativeState' => $aiNativeState,
             'currentUser' => $safeCurrentUser,
             'permissions' => $permissions,
             'flash' => SessionHelper::getFlash(),
@@ -495,6 +514,13 @@ class DashboardController extends BaseController
             $assignmentId,
             ($ctvType === 'MEDIA' ? 'CTV Media nộp link Google Drive: ' . $proofDriveUrl : 'CTV Bàn ghế máy móc nộp ảnh hiện trường: ' . $proofImageUrl)
         );
+        try {
+            AiEventBus::emit('proof.submitted', 'dashboard_controller', [
+                'assignment_id' => $assignmentId,
+                'shift_name' => 'Hồ sơ #' . $assignmentId,
+                'ctv_type' => $ctvType,
+            ]);
+        } catch (\Throwable $e) {}
 
         $this->json([
             'success' => true,
@@ -602,6 +628,12 @@ class DashboardController extends BaseController
             $assignmentId,
             "Giảng viên {$lecturerName} đã nghiệm thu minh chứng và khởi tạo hợp đồng {$contractCode}"
         );
+        try {
+            AiEventBus::emit('lecturer.verified', 'dashboard_controller', [
+                'assignment_id' => $assignmentId,
+                'contract_code' => $contractCode,
+            ]);
+        } catch (\Throwable $e) {}
 
         $this->json([
             'success' => true,
@@ -1633,6 +1665,14 @@ class DashboardController extends BaseController
             }
 
             $this->logActivity('CANCEL_ASSIGNMENT', 'SHIFT_ASSIGNMENT', $assignmentId, "Đã hủy phân công ca [{$assignment['shift_name']}] của CTV [{$assignment['user_name']}].");
+            try {
+                AiEventBus::emit('shift.understaffed', 'dashboard_controller', [
+                    'shift_id' => (int)$assignment['shift_id'],
+                    'shift_name' => $assignment['shift_name'],
+                    'event_title' => 'Sau khi hủy phân công',
+                    'missing_qty' => 1,
+                ]);
+            } catch (\Throwable $e) {}
 
             $this->json([
                 'success' => true,
@@ -1688,6 +1728,12 @@ class DashboardController extends BaseController
         $collisionService = new CollisionService();
         $locConflict = $collisionService->checkLocationConflict($locationId, $startTime, $endTime);
         if (!empty($locConflict['has_conflict'])) {
+            try {
+                AiEventBus::emit('shift.collision_detected', 'dashboard_controller', [
+                    'location_name' => 'Phòng #' . $locationId,
+                    'message' => $locConflict['message'],
+                ]);
+            } catch (\Throwable $e) {}
             $this->json(['success' => false, 'message' => $locConflict['message']], 409);
             return;
         }
@@ -1728,6 +1774,13 @@ class DashboardController extends BaseController
             $db->commit();
 
             $this->logActivity('CREATE_EVENT', 'EVENT', $newId, "Tạo mới sự kiện [{$title}] kèm buổi đầu tiên #{$newSessionId} tại phòng #{$locationId}.");
+            try {
+                AiEventBus::emit('event.created', 'dashboard_controller', [
+                    'event_id' => $newId,
+                    'title' => $title,
+                    'shift_count' => 0,
+                ]);
+            } catch (\Throwable $e) {}
             $this->json(['success' => true, 'message' => 'Tạo sự kiện thành công!', 'event_id' => $newId, 'session_id' => $newSessionId]);
         } catch (\Throwable $e) {
             if ($db->inTransaction()) $db->rollBack();
@@ -2534,6 +2587,12 @@ class DashboardController extends BaseController
         $collision = new CollisionService();
         $locConflict = $collision->checkLocationConflict($locationId, $startTime, $endTime);
         if (!empty($locConflict['has_conflict'])) {
+            try {
+                AiEventBus::emit('shift.collision_detected', 'dashboard_controller', [
+                    'location_name' => 'Phòng #' . $locationId,
+                    'message' => $locConflict['message'],
+                ]);
+            } catch (\Throwable $e) {}
             $this->json(['success' => false, 'message' => $locConflict['message']], 409);
             return;
         }
@@ -2632,6 +2691,12 @@ class DashboardController extends BaseController
         $collision = new CollisionService();
         $locConflict = $collision->checkLocationConflict($locationId, $startTime, $endTime, null, $sessionId);
         if (!empty($locConflict['has_conflict'])) {
+            try {
+                AiEventBus::emit('shift.collision_detected', 'dashboard_controller', [
+                    'location_name' => 'Phòng #' . $locationId,
+                    'message' => $locConflict['message'],
+                ]);
+            } catch (\Throwable $e) {}
             $this->json(['success' => false, 'message' => $locConflict['message']], 409);
             return;
         }

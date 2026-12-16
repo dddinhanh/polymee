@@ -16,6 +16,15 @@ require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../helpers/RolePermissionHelper.php';
 require_once __DIR__ . '/../services/AiService.php';
 require_once __DIR__ . '/../services/AiEventAnalyticsService.php';
+require_once __DIR__ . '/../services/ai/AiOrchestrator.php';
+require_once __DIR__ . '/../services/ai/AiPolicyEngine.php';
+require_once __DIR__ . '/../services/ai/AiProactiveEngine.php';
+require_once __DIR__ . '/../services/ai/AiToolRegistry.php';
+require_once __DIR__ . '/../services/ai/AiEventBus.php';
+require_once __DIR__ . '/../services/ai/AiTextToSql.php';
+require_once __DIR__ . '/../services/ai/AiKnowledgeService.php';
+require_once __DIR__ . '/../services/ai/AiMemoryService.php';
+require_once __DIR__ . '/../services/ai/DeepSeekClient.php';
 
 class AiAssistantController extends BaseController
 {
@@ -40,7 +49,7 @@ class AiAssistantController extends BaseController
     }
 
     /**
-     * API tiếp nhận câu hỏi từ Chatbox AI
+     * API tiếp nhận câu hỏi từ Chatbox AI / Copilot (hợp nhất qua AI-Native Orchestrator)
      */
     public function ask(): void
     {
@@ -52,27 +61,501 @@ class AiAssistantController extends BaseController
             return;
         }
 
-        $input = json_decode(file_get_contents('php://input'), true);
-        $message = trim($input['message'] ?? ($_POST['message'] ?? ''));
-        $eventId = (int)($input['event_id'] ?? ($_POST['event_id'] ?? 0));
-        $shiftId = (int)($input['shift_id'] ?? ($_POST['shift_id'] ?? 0));
+        $input = json_decode(file_get_contents('php://input'), true) ?: [];
+        $message = trim((string)($input['message'] ?? $input['goal'] ?? ($_POST['message'] ?? '')));
+        $eventId = (int)($input['event_id'] ?? ($input['context']['event_id'] ?? ($_POST['event_id'] ?? 0)));
+        $shiftId = (int)($input['shift_id'] ?? ($input['context']['shift_id'] ?? ($_POST['shift_id'] ?? 0)));
+        $context = is_array($input['context'] ?? null) ? $input['context'] : [];
+        if ($eventId > 0 && empty($context['event_id'])) {
+            $context['event_id'] = $eventId;
+        }
+        if ($shiftId > 0 && empty($context['shift_id'])) {
+            $context['shift_id'] = $shiftId;
+        }
+        $source = trim((string)($input['source'] ?? 'copilot'));
+        $history = is_array($input['history'] ?? null) ? $input['history'] : [];
         $userId = (int)($this->currentUser['id'] ?? 1);
 
-        if (empty($message)) {
+        if ($message === '') {
             $this->json(['success' => false, 'message' => 'Nội dung tin nhắn không được để trống'], 400);
             return;
         }
 
-        $response = $this->processAiMessage($userId, $message, $eventId, $shiftId);
+        $user = $this->userModel->findById($userId) ?: $this->currentUser;
+        $perms = RolePermissionHelper::getPermissions($user);
+        $settings = AiPolicyEngine::getSettings();
+
+        try {
+            $taskResult = AiOrchestrator::runTask($message, $context, $user, $perms, $source, $history);
+            $aiMode = ($taskResult['llm_mode'] ?? '') === 'live_deepseek'
+                ? 'deepseek-live'
+                : ((!$settings['offline_mode'] && $this->aiService->isLiveLlmConfigured()) ? 'gemini-live' : 'ai-native-local');
+
+            $this->json([
+                'success' => empty($taskResult['blocked']),
+                'ai_mode' => $aiMode,
+                'llm_model' => $taskResult['llm_model'] ?? ($settings['active_model'] ?? 'deepseek-flash'),
+                'user_message' => $message,
+                'reply' => $taskResult['text'] ?? '',
+                'reply_html' => null,
+                'action_type' => $taskResult['action_type'] ?? 'COPILOT_RESPONSE',
+                'task_id' => $taskResult['task_id'] ?? null,
+                'state' => $taskResult['state'] ?? 'COMPLETED',
+                'plan' => $taskResult['plan'] ?? [],
+                'outputs' => $taskResult['outputs'] ?? [],
+                'xray_trace' => $taskResult['xray_trace'] ?? null,
+                'tool_used' => $taskResult['tool_used'] ?? null,
+                'audit_id' => $taskResult['audit_id'] ?? null,
+                'duration_ms' => $taskResult['duration_ms'] ?? 0,
+                'policy_settings' => $settings,
+                'data' => $taskResult,
+            ]);
+        } catch (\Throwable $e) {
+            error_log('[PolyMee AI Ask Error] ' . $e->getMessage());
+            $this->json([
+                'success' => false,
+                'message' => 'Lỗi xử lý AI Orchestrator: ' . $e->getMessage(),
+                'reply' => 'Lỗi xử lý AI Orchestrator: ' . $e->getMessage(),
+                'outputs' => [
+                    ['type' => 'alert', 'severity' => 'critical', 'title' => 'Lỗi xử lý AI', 'message' => $e->getMessage()],
+                ],
+                'state' => 'FAILED',
+            ], 500);
+        }
+    }
+
+    /**
+     * POST /aiAssistant/task — Endpoint chuẩn AI-Native Goal-Driven Task
+     */
+    public function task(): void
+    {
+        $this->ask();
+    }
+
+    /**
+     * GET /aiAssistant/tools — Danh sách Tool khả dụng theo RBAC hiện tại
+     */
+    public function tools(): void
+    {
+        if (!SessionHelper::isLoggedIn() && php_sapi_name() !== 'cli') {
+            $this->json(['success' => false, 'message' => 'Chưa đăng nhập'], 401);
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
         $this->json([
             'success' => true,
-            'ai_mode' => $this->aiService->isLiveLlmConfigured() ? 'gemini-live' : 'local-engine',
-            'user_message' => $message,
-            'reply' => $response['text'],
-            'reply_html' => $response['reply_html'] ?? null,
-            'action_type' => $response['type'],
-            'data' => $response['data'] ?? null
+            'role' => $perms['role'],
+            'tools' => AiToolRegistry::listAvailableForUser($perms),
+            'settings' => AiPolicyEngine::getSettings(),
         ]);
+    }
+
+    /**
+     * GET /aiAssistant/governance — Dữ liệu AI Governance Command Center
+     */
+    public function governance(): void
+    {
+        if (!SessionHelper::isLoggedIn() && php_sapi_name() !== 'cli') {
+            $this->json(['success' => false, 'message' => 'Chưa đăng nhập'], 401);
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canCreateEvent']) && empty($perms['canViewAuditLogs']) && empty($perms['canVerifyLecturer'])) {
+            $this->json(['success' => false, 'message' => 'Không có quyền truy cập AI Command Center.'], 403);
+            return;
+        }
+
+        $pdo = Database::getInstance()->getConnection();
+        AiSchemaService::ensure($pdo);
+        $tasks = $pdo->query("SELECT id, role_code, goal, state, created_at, updated_at FROM ai_tasks ORDER BY created_at DESC LIMIT 20")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        $this->json([
+            'success' => true,
+            'deepseek_configured' => DeepSeekClient::isConfigured(),
+            'settings' => AiPolicyEngine::getSettings(),
+            'tools' => AiToolRegistry::listAvailableForUser($perms),
+            'approvals' => AiPolicyEngine::listApprovals(30),
+            'audit_logs' => AiPolicyEngine::listAuditLogs(40),
+            'alerts' => AiProactiveEngine::listAlerts(25),
+            'workflows' => AiProactiveEngine::listWorkflows(),
+            'knowledge_docs' => AiKnowledgeService::listDocs(),
+            'memories' => AiMemoryService::listMemories(),
+            'events' => AiEventBus::listRecent(20),
+            'tasks' => $tasks,
+        ]);
+    }
+
+    /**
+     * GET /aiAssistant/taskDetail/<id> — Lấy X-Ray Trace chi tiết của 1 AI Task
+     */
+    public function taskDetail(string $taskId = ''): void
+    {
+        if (!SessionHelper::isLoggedIn() && php_sapi_name() !== 'cli') {
+            $this->json(['success' => false, 'message' => 'Chưa đăng nhập'], 401);
+            return;
+        }
+        $tid = trim($taskId !== '' ? $taskId : (string)($_GET['id'] ?? ''));
+        if ($tid === '') {
+            $this->json(['success' => false, 'message' => 'Thiếu mã task_id'], 422);
+            return;
+        }
+        $pdo = Database::getInstance()->getConnection();
+        $stmt = $pdo->prepare("SELECT * FROM ai_tasks WHERE id = :id LIMIT 1");
+        $stmt->execute([':id' => $tid]);
+        $task = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$task) {
+            $this->json(['success' => false, 'message' => 'Không tìm thấy tác vụ AI'], 404);
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        $isOwner = (int)$task['user_id'] === (int)($this->currentUser['id'] ?? 0);
+        if (!$isOwner && empty($perms['canViewAuditLogs']) && empty($perms['canCreateEvent'])) {
+            $this->json(['success' => false, 'message' => 'Không có quyền xem trace tác vụ này'], 403);
+            return;
+        }
+        $task['trace'] = !empty($task['trace_json']) ? json_decode((string)$task['trace_json'], true) : null;
+        $task['plan'] = !empty($task['plan_json']) ? json_decode((string)$task['plan_json'], true) : [];
+        $task['outputs'] = !empty($task['outputs_json']) ? json_decode((string)$task['outputs_json'], true) : [];
+        $this->json(['success' => true, 'task' => $task]);
+    }
+
+    /**
+     * GET|POST /aiAssistant/knowledge — Quản lý & tìm kiếm RAG Quy chế nội bộ
+     */
+    public function knowledge(): void
+    {
+        if (!SessionHelper::isLoggedIn() && php_sapi_name() !== 'cli') {
+            $this->json(['success' => false, 'message' => 'Chưa đăng nhập'], 401);
+            return;
+        }
+        if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+            $q = trim((string)($_GET['q'] ?? ''));
+            $docs = $q !== '' ? AiKnowledgeService::search($q, 6) : AiKnowledgeService::listDocs();
+            $this->json(['success' => true, 'docs' => $docs]);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canManageRoles']) && empty($perms['canApproveAccounting']) && empty($perms['canCreateEvent'])) {
+            $this->json(['success' => false, 'message' => 'Không có quyền chỉnh sửa kho tri thức quy chế.'], 403);
+            return;
+        }
+        $input = json_decode(file_get_contents('php://input'), true) ?: [];
+        $action = trim((string)($input['action'] ?? 'add'));
+        if ($action === 'delete') {
+            $ok = AiKnowledgeService::deleteDoc(trim((string)($input['id'] ?? '')));
+            $this->json(['success' => $ok, 'docs' => AiKnowledgeService::listDocs()]);
+            return;
+        }
+        $title = trim((string)($input['title'] ?? ''));
+        $content = trim((string)($input['content'] ?? ''));
+        if ($title === '' || $content === '') {
+            $this->json(['success' => false, 'message' => 'Vui lòng nhập tiêu đề và nội dung quy chế.'], 422);
+            return;
+        }
+        $tags = is_array($input['tags'] ?? null) ? $input['tags'] : explode(',', (string)($input['tags'] ?? ''));
+        $doc = AiKnowledgeService::addDoc($title, (string)($input['category'] ?? 'regulation'), $content, $tags);
+        $this->json(['success' => true, 'doc' => $doc, 'docs' => AiKnowledgeService::listDocs()]);
+    }
+
+    /**
+     * GET|POST /aiAssistant/memory — Quản lý Persistent Memory
+     */
+    public function memory(): void
+    {
+        if (!SessionHelper::isLoggedIn() && php_sapi_name() !== 'cli') {
+            $this->json(['success' => false, 'message' => 'Chưa đăng nhập'], 401);
+            return;
+        }
+        $uid = (int)($this->currentUser['id'] ?? 0);
+        $dept = (string)($this->currentUser['department'] ?? '');
+        if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+            $this->json(['success' => true, 'memories' => AiMemoryService::listMemories($uid, $dept)]);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $input = json_decode(file_get_contents('php://input'), true) ?: [];
+        if (($input['action'] ?? '') === 'delete') {
+            $ok = AiMemoryService::deleteMemory(trim((string)($input['id'] ?? '')));
+            $this->json(['success' => $ok, 'memories' => AiMemoryService::listMemories($uid, $dept)]);
+            return;
+        }
+        $key = trim((string)($input['mem_key'] ?? ''));
+        $val = trim((string)($input['mem_value'] ?? ''));
+        if ($key === '' || $val === '') {
+            $this->json(['success' => false, 'message' => 'Thiếu khóa hoặc nội dung ghi nhớ.'], 422);
+            return;
+        }
+        $scopeType = (string)($input['scope_type'] ?? 'user');
+        $scopeId = $scopeType === 'department' ? ($dept ?: 'all') : ($scopeType === 'global' ? 'all' : (string)$uid);
+        $mem = AiMemoryService::saveMemory($scopeType, $scopeId, $key, $val, $uid);
+        $this->json(['success' => true, 'memory' => $mem, 'memories' => AiMemoryService::listMemories($uid, $dept)]);
+    }
+
+    /**
+     * POST /aiAssistant/createWorkflow — Biên dịch mô tả tiếng Việt thành Workflow
+     */
+    public function createWorkflow(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Yêu cầu POST'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canManageRoles']) && empty($perms['canApproveAccounting'])) {
+            $this->json(['success' => false, 'message' => 'Không có quyền tạo AI Workflow.'], 403);
+            return;
+        }
+        $input = json_decode(file_get_contents('php://input'), true) ?: [];
+        $prompt = trim((string)($input['prompt'] ?? ''));
+        if ($prompt === '') {
+            $this->json(['success' => false, 'message' => 'Vui lòng nhập mô tả quy trình tự động.'], 422);
+            return;
+        }
+        $wf = AiProactiveEngine::compileWorkflowFromPrompt($prompt);
+        $this->json(['success' => true, 'workflow' => $wf, 'workflows' => AiProactiveEngine::listWorkflows()]);
+    }
+
+    /**
+     * POST /aiAssistant/updateSettings — Cập nhật Policy Mode, Kill Switch, Offline Mode
+     */
+    public function updateSettings(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Yêu cầu POST'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canManageRoles']) && empty($perms['canApproveAccounting'])) {
+            $this->json(['success' => false, 'message' => 'Chỉ Quản trị viên hoặc Cán bộ Hành chính mới được điều chỉnh AI Policy & Kill Switch.'], 403);
+            return;
+        }
+
+        $input = json_decode(file_get_contents('php://input'), true) ?: [];
+        $prev = AiPolicyEngine::getSettings();
+        $next = AiPolicyEngine::updateSettings($input);
+
+        AiPolicyEngine::logAudit([
+            'actor_id' => (int)($this->currentUser['id'] ?? 0),
+            'actor_name' => (string)($this->currentUser['full_name'] ?? 'Admin'),
+            'actor_role' => (string)$perms['role'],
+            'source' => 'governance_console',
+            'tool_name' => 'governance.update_settings',
+            'arguments' => $input,
+            'policy_decision' => 'allowed',
+            'risk_level' => 'high',
+            'before' => $prev,
+            'after' => $next,
+            'result_summary' => "Cập nhật policy={$next['policy_mode']}, kill_switch=" . ($next['kill_switch'] ? 'ON' : 'OFF'),
+        ]);
+
+        $this->json(['success' => true, 'settings' => $next]);
+    }
+
+    /**
+     * POST /aiAssistant/decideApproval — Phê duyệt / Từ chối thao tác AI đang chờ
+     */
+    public function decideApproval(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Yêu cầu POST'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canManageRoles']) && empty($perms['canApproveAccounting']) && empty($perms['canCreateEvent'])) {
+            $this->json(['success' => false, 'message' => 'Bạn không có quyền phê duyệt tác vụ AI.'], 403);
+            return;
+        }
+
+        $input = json_decode(file_get_contents('php://input'), true) ?: [];
+        $id = trim((string)($input['id'] ?? ''));
+        $decision = trim((string)($input['decision'] ?? ''));
+        if ($id === '' || !in_array($decision, ['approve', 'reject'], true)) {
+            $this->json(['success' => false, 'message' => 'Thiếu ID hoặc quyết định approve/reject hợp lệ.'], 422);
+            return;
+        }
+
+        try {
+            $res = AiPolicyEngine::decideApproval($id, $decision, $this->currentUser, $perms);
+            $this->json(['success' => true, 'result' => $res]);
+        } catch (Throwable $e) {
+            $this->json(['success' => false, 'message' => $e->getMessage()], 400);
+        }
+    }
+
+    /**
+     * POST /aiAssistant/rollbackAudit — Hoàn tác thao tác AI có snapshot
+     */
+    public function rollbackAudit(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Yêu cầu POST'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canViewAuditLogs']) && empty($perms['canManageRoles'])) {
+            $this->json(['success' => false, 'message' => 'Bạn không có quyền hoàn tác bản ghi AI Audit.'], 403);
+            return;
+        }
+
+        $input = json_decode(file_get_contents('php://input'), true) ?: [];
+        $auditId = trim((string)($input['audit_id'] ?? ''));
+        if ($auditId === '') {
+            $this->json(['success' => false, 'message' => 'Thiếu mã audit_id.'], 422);
+            return;
+        }
+
+        try {
+            $res = AiPolicyEngine::rollbackAudit($auditId, $this->currentUser);
+            $this->json(['success' => true, 'result' => $res]);
+        } catch (Throwable $e) {
+            $this->json(['success' => false, 'message' => $e->getMessage()], 400);
+        }
+    }
+
+    /**
+     * POST /aiAssistant/scanAnomalies — Quét bất thường dữ liệu & kích hoạt Proactive Alerts
+     */
+    public function scanAnomalies(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Yêu cầu POST'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canCreateEvent']) && empty($perms['canViewAuditLogs']) && empty($perms['canVerifyLecturer'])) {
+            $this->json(['success' => false, 'message' => 'Không có quyền quét bất thường hệ thống.'], 403);
+            return;
+        }
+
+        $newAlerts = AiProactiveEngine::scanOperationalAnomalies();
+        $this->json([
+            'success' => true,
+            'created_count' => count($newAlerts),
+            'new_alerts' => $newAlerts,
+            'alerts' => AiProactiveEngine::listAlerts(25),
+        ]);
+    }
+
+    /**
+     * POST /aiAssistant/resolveAlert — Đánh dấu đã xử lý cảnh báo AI
+     */
+    public function resolveAlert(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Yêu cầu POST'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canCreateEvent']) && empty($perms['canViewAuditLogs']) && empty($perms['canVerifyLecturer'])) {
+            $this->json(['success' => false, 'message' => 'Không có quyền đóng cảnh báo.'], 403);
+            return;
+        }
+        $input = json_decode(file_get_contents('php://input'), true) ?: [];
+        $id = trim((string)($input['id'] ?? ''));
+        if ($id === '') {
+            $this->json(['success' => false, 'message' => 'Thiếu mã cảnh báo.'], 422);
+            return;
+        }
+        AiProactiveEngine::resolveAlert($id);
+        $this->json(['success' => true]);
+    }
+
+    /**
+     * POST /aiAssistant/toggleWorkflow — Bật/Tắt quy trình Event-driven AI Workflow
+     */
+    public function toggleWorkflow(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Yêu cầu POST'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canManageRoles']) && empty($perms['canApproveAccounting'])) {
+            $this->json(['success' => false, 'message' => 'Không có quyền cấu hình AI Workflow.'], 403);
+            return;
+        }
+        $input = json_decode(file_get_contents('php://input'), true) ?: [];
+        $id = trim((string)($input['id'] ?? ''));
+        $enabled = !empty($input['is_enabled']);
+        if ($id === '') {
+            $this->json(['success' => false, 'message' => 'Thiếu mã workflow.'], 422);
+            return;
+        }
+        $workflows = AiProactiveEngine::toggleWorkflow($id, $enabled);
+        $this->json(['success' => true, 'workflows' => $workflows]);
+    }
+
+    /**
+     * POST /aiAssistant/textToSql — Thực thi câu hỏi ngôn ngữ tự nhiên -> Read-Only SQL
+     */
+    public function textToSql(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Yêu cầu POST'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (!AiPolicyEngine::hasCapabilities($perms, ['anyOf' => ['canCreateEvent', 'canViewAccounting', 'canViewAuditLogs']])) {
+            $this->json(['success' => false, 'message' => 'Bạn không có quyền truy vấn Text-to-SQL.'], 403);
+            return;
+        }
+        $input = json_decode(file_get_contents('php://input'), true) ?: [];
+        $question = trim((string)($input['question'] ?? ''));
+        if ($question === '') {
+            $this->json(['success' => false, 'message' => 'Vui lòng nhập câu hỏi dữ liệu.'], 422);
+            return;
+        }
+        try {
+            $inj = AiPolicyEngine::detectPromptInjection($question);
+            if (!empty($inj['flagged'])) {
+                $this->json(['success' => false, 'message' => $inj['reason']], 403);
+                return;
+            }
+            $res = AiTextToSql::query($question, $perms);
+            AiPolicyEngine::logAudit([
+                'actor_id' => (int)($this->currentUser['id'] ?? 0),
+                'actor_name' => (string)($this->currentUser['full_name'] ?? 'User'),
+                'actor_role' => (string)$perms['role'],
+                'source' => 'text_to_sql_console',
+                'tool_name' => 'run_readonly_sql',
+                'arguments' => ['question' => $question, 'sql' => $res['sql']],
+                'policy_decision' => 'allowed',
+                'risk_level' => 'read',
+                'result_summary' => 'Trả về ' . count($res['rows']) . ' dòng',
+            ]);
+            $this->json(['success' => true, 'result' => $res]);
+        } catch (Throwable $e) {
+            $this->json(['success' => false, 'message' => $e->getMessage()], 400);
+        }
     }
 
     /**

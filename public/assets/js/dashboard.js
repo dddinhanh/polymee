@@ -31,6 +31,9 @@ let selectedDateStr = _realTodayInit.dateStr;
 let calLastKnownTodayStr = _realTodayInit.dateStr;
 let currentCalendarTier = 'month';
 let activePage = 'calendar';
+window.activePage = activePage;
+window.selectedDateStr = selectedDateStr;
+window.activeInspectorEventId = activeInspectorEventId;
 let currentSidebarTab = 'activities';
 let activeInspectorEventId = 2;
 let currentDayFilter = 'all';
@@ -288,6 +291,7 @@ function navigateToPage(pageName) {
     }
 
     activePage = pageName;
+    window.activePage = activePage;
 
     // Chỉ hiển thị cụm Tạo lịch / Trợ lý AI / Thông báo ở trang Dashboard (calendar / overview-report)
     const topbarActions = document.getElementById('topbarActionCluster');
@@ -324,6 +328,7 @@ function navigateToPage(pageName) {
         'panelMyShifts',
         'panelEvents',
         'panelAiPlanner',
+        'panelAiGovernance',
         'panelShiftsSessions',
         'panelCtvAssignments',
         'panelRoomsBooking',
@@ -362,6 +367,7 @@ function navigateToPage(pageName) {
         'event-workspace': { id: 'panelEventWorkspace', display: 'flex', title: 'Chi Tiết Sự Kiện', breadcrumb: 'Sự Kiện' },
         'events': { id: 'panelEvents', display: 'flex', title: 'Quản Lý Sự Kiện', breadcrumb: 'Sự Kiện', onShow: () => initEventsPage() },
         'ai-planner': { id: 'panelAiPlanner', display: 'flex', title: 'Lập Kế Hoạch AI', breadcrumb: 'Lập Kế Hoạch AI' },
+        'ai-governance': { id: 'panelAiGovernance', display: 'flex', title: 'AI Command Center', breadcrumb: 'AI Command Center', onShow: () => window.PolyMeeAiNative && window.PolyMeeAiNative.refreshGovernance(false) },
         'shifts-sessions': { id: 'panelShiftsSessions', display: 'flex', title: 'Ca Trực & Buổi Hoạt Động', breadcrumb: 'Buổi Hoạt Động' },
         'ctv-assignments': { id: 'panelCtvAssignments', display: 'flex', title: 'Phân Công CTV', breadcrumb: 'Phân Công CTV' },
         'rooms-booking': { id: 'panelRoomsBooking', display: 'flex', title: 'Phòng & Cơ Sở', breadcrumb: 'Phòng & Cơ Sở' },
@@ -409,6 +415,9 @@ function navigateToPage(pageName) {
         }
 
         if (targetConfig.onShow) targetConfig.onShow();
+        if (window.PolyMeeAiNative && typeof window.PolyMeeAiNative.onPageChange === 'function') {
+            window.PolyMeeAiNative.onPageChange(pageName);
+        }
         if (pageName === 'calendar') {
             changeCalendarView(currentCalendarTier);
         }
@@ -3640,7 +3649,13 @@ function goToday() {
 }
 
 function toggleAiModal() {
-    aiModalInstance.show();
+    if (window.PolyMeeAiNative && typeof window.PolyMeeAiNative.openCopilot === 'function') {
+        window.PolyMeeAiNative.openCopilot();
+        return;
+    }
+    if (aiModalInstance) {
+        aiModalInstance.show();
+    }
 }
 
 async function handleAiChatSubmit(e) {

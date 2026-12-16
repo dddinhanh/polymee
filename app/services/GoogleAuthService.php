@@ -177,7 +177,7 @@ class GoogleAuthService
         ]);
         $raw = curl_exec($ch);
         $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
+        unset($ch);
 
         if ($raw === false || $httpCode !== 200) {
             throw new RuntimeException('Không thể kết nối máy chủ khóa công khai Google.');

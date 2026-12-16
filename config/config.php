@@ -35,9 +35,13 @@ if (is_file($envFile) && is_readable($envFile)) {
     }
 }
 
-// Cấu hình AI Assistant (Google Gemini)
+// Cấu hình AI Assistant (Google Gemini & DeepSeek v4)
 define('GEMINI_API_KEY', getenv('GEMINI_API_KEY') ?: 'DEMO_KEY_OR_AI_FALLBACK');
 define('GEMINI_MODEL', getenv('GEMINI_MODEL') ?: 'gemini-3.5-flash-lite');
+define('DEEPSEEK_API_KEY', getenv('DEEPSEEK_API_KEY') ?: '');
+define('DEEPSEEK_BASE_URL', getenv('DEEPSEEK_BASE_URL') ?: 'https://api.deepseek.com');
+define('DEEPSEEK_MODEL', getenv('DEEPSEEK_MODEL') ?: 'deepseek-flash');
+define('DEEPSEEK_PRO_MODEL', getenv('DEEPSEEK_PRO_MODEL') ?: 'deepseek-v4-pro');
 
 // Cấu hình Google Identity Services (không lưu secret/token trong Git)
 if (file_exists(__DIR__ . '/google_oauth.local.php')) {

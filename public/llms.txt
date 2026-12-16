@@ -1,0 +1,11 @@
+# PolyMee — Hệ Thống Điều Phối Sự Kiện & Cộng Tác Viên
+
+> Nền tảng quản trị sự kiện, xếp lịch ca trực và nghiệm thu thù lao cộng tác viên (CTV) dành cho sinh viên, giảng viên và cán bộ FPT Polytechnic Đồng Nai.
+
+## Trang công khai
+- [Đăng nhập](https://manhldfpt.io.vn/auth/login): Cổng đăng nhập cho sinh viên CTV, giảng viên và cán bộ.
+- [Đăng ký CTV](https://manhldfpt.io.vn/auth/register): Đăng ký tài khoản cộng tác viên sự kiện FPT Polytechnic.
+- [Giới thiệu](https://manhldfpt.io.vn/page/about): Thông tin về PolyMee và đơn vị vận hành tại FPT Polytechnic Đồng Nai.
+- [Liên hệ](https://manhldfpt.io.vn/page/contact): Kênh hỗ trợ, email và hotline 1900 2640.
+- [Chính sách bảo mật](https://manhldfpt.io.vn/page/privacy): Quy định thu thập, lưu trữ và bảo vệ dữ liệu người dùng.
+- [Điều khoản sử dụng](https://manhldfpt.io.vn/page/terms): Quyền, nghĩa vụ và quy trình đối soát thù lao CTV.

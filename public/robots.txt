@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /auth/login
+Allow: /auth/register
+Allow: /page/
+Disallow: /dashboard
+Disallow: /aiAssistant
+Disallow: /test_db.php
+
+Sitemap: https://manhldfpt.io.vn/sitemap.xml

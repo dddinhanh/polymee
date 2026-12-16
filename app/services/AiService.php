@@ -145,6 +145,47 @@ class AiService
     }
 
     /**
+     * Gọi Gemini API với Structured JSON Output cho Planner / Text-to-SQL
+     */
+    public function generateJson(string $systemPrompt, string $userPrompt, float $temperature = 0.15): ?array
+    {
+        if (!$this->isLiveLlmConfigured()) {
+            return null;
+        }
+
+        $payload = [
+            'system_instruction' => [
+                'parts' => [['text' => $systemPrompt]]
+            ],
+            'contents' => [
+                [
+                    'role' => 'user',
+                    'parts' => [['text' => $userPrompt]]
+                ]
+            ],
+            'generationConfig' => [
+                'temperature' => $temperature,
+                'maxOutputTokens' => 1000,
+                'responseMimeType' => 'application/json'
+            ]
+        ];
+
+        $resp = $this->callGeminiEndpoint($payload);
+        if (!$resp) {
+            return null;
+        }
+        $parts = $resp['candidates'][0]['content']['parts'] ?? [];
+        $text = $this->extractTextFromParts($parts);
+        if ($text === '') {
+            return null;
+        }
+        // Strip markdown fences if any
+        $clean = preg_replace('/^```(?:json)?\s*|\s*```$/m', '', trim($text));
+        $decoded = json_decode((string)$clean, true);
+        return is_array($decoded) ? $decoded : null;
+    }
+
+    /**
      * Khai báo danh sách Function Calling theo quyền RBAC của người dùng
      */
     private function buildToolDeclarations(array $perms): array
@@ -212,7 +253,7 @@ class AiService
 
         $raw = curl_exec($ch);
         $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
+        unset($ch);
 
         if ($raw === false || $httpCode < 200 || $httpCode >= 300) {
             return null;

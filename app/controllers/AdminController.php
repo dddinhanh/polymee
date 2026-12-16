@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/BaseController.php';
+require_once __DIR__ . '/../helpers/RolePermissionHelper.php';
 
 class AdminController extends BaseController
 {
@@ -27,6 +28,12 @@ class AdminController extends BaseController
      */
     public function dashboard(): void
     {
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canVerifyLecturer']) && empty($perms['canViewAuditLogs'])) {
+            SessionHelper::setFlash('error', 'Bạn không có quyền truy cập trang quản trị.');
+            $this->redirect(URL_ROOT . '/dashboard');
+            return;
+        }
         $stats = $this->eventModel->getDashboardStats();
         $events = $this->eventModel->getEventsWithDetails();
         $submissions = $this->driveModel->getSubmissionsWithDetails(10);
@@ -46,6 +53,14 @@ class AdminController extends BaseController
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             $this->redirect(URL_ROOT . '/admin/dashboard');
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canVerifyLecturer']) && empty($perms['canViewAuditLogs'])) {
+            $this->json(['success' => false, 'message' => 'Không có quyền duyệt minh chứng.'], 403);
             return;
         }
 

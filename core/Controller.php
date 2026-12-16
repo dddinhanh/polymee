@@ -41,6 +41,11 @@ abstract class Controller
      */
     public function json(array $data, int $statusCode = 200): void
     {
+        if (php_sapi_name() !== 'cli') {
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+        }
         http_response_code($statusCode);
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);

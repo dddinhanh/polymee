@@ -41,7 +41,15 @@
             headers,
             body: isFormData ? bodyObj : JSON.stringify(bodyObj)
         });
-        return res.json();
+        const rawText = await res.text();
+        try {
+            return JSON.parse(rawText);
+        } catch (e) {
+            return {
+                success: false,
+                message: 'Máy chủ trả về dữ liệu không phải JSON (HTTP ' + res.status + ').'
+            };
+        }
     }
 
     global.PolyMeeUtils = {

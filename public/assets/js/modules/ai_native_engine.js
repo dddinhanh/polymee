@@ -1,0 +1,1008 @@
+/**
+ * PolyMee AI-Native Frontend Engine
+ * - Page Context Collector (Every Page is a Context)
+ * - Schema-driven Generative UI Renderer (zero eval, strict escapeHtml)
+ * - Contextual AI Copilot Drawer (expandable, sessionStorage, Web Speech API vi-VN)
+ * - Global ⌘K Command Bar
+ * - AI Command Center & Governance Controller (Policy, Kill Switch, Approvals, Text-to-SQL, Proactive Alerts, Audit Rollback)
+ */
+(function (global) {
+    'use strict';
+
+    const CHAT_STORAGE_KEY = 'polymee_ai_copilot_history_v3';
+    const TURNS_STORAGE_KEY = 'polymee_ai_copilot_turns_v3';
+
+    function esc(str) {
+        if (global.PolyMeeUtils && typeof global.PolyMeeUtils.escapeHtml === 'function') {
+            return global.PolyMeeUtils.escapeHtml(str);
+        }
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    async function apiGet(url) {
+        const res = await fetch(url, { headers: { Accept: 'application/json' } });
+        const rawText = await res.text();
+        let json;
+        try {
+            json = JSON.parse(rawText);
+        } catch (e) {
+            throw new Error('Máy chủ trả về dữ liệu không hợp lệ (HTTP ' + res.status + ').');
+        }
+        if (!res.ok && json && json.message) {
+            throw new Error(json.message);
+        }
+        return json;
+    }
+
+    async function apiPost(url, payload) {
+        if (global.PolyMeeUtils && typeof global.PolyMeeUtils.apiPost === 'function') {
+            return global.PolyMeeUtils.apiPost(url, payload);
+        }
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': global.POLYMEE_CSRF_TOKEN || ''
+            },
+            body: JSON.stringify(payload || {})
+        });
+        return res.json();
+    }
+
+    const PAGE_LABELS = {
+        'overview-report': 'Tổng Quan',
+        'calendar': 'Lịch Hoạt Động',
+        'event-workspace': 'Chi Tiết Sự Kiện',
+        'events': 'Quản Lý Sự Kiện',
+        'ai-planner': 'Lập Kế Hoạch AI',
+        'ai-governance': 'AI Command Center',
+        'rooms-booking': 'Phòng & Cơ Sở',
+        'submissions': 'Nghiệm Thu Minh Chứng',
+        'accounting': 'Hợp Đồng & Quyết Toán',
+        'my-shifts': 'Việc Của Tôi',
+        'explore-jobs': 'Sự Kiện & Việc Mới',
+        'student-payroll-profile': 'Nhân Sự & CTV',
+        'audit-trail': 'Nhật Ký Hệ Thống',
+        'user-roles': 'Phân Quyền'
+    };
+
+    const PolyMeeAiNative = {
+        state: null,
+        copilotDrawer: null,
+        cmdModal: null,
+        expanded: false,
+        conversationHistory: [],
+
+        init() {
+            this.state = global.POLYMEE_AI_NATIVE_STATE || {
+                settings: { policy_mode: 'balanced', kill_switch: false, offline_mode: false },
+                tools: [],
+                alerts: [],
+                approvals: [],
+                workflows: []
+            };
+
+            const drawerEl = document.getElementById('aiCopilotDrawer');
+            if (drawerEl && global.bootstrap) {
+                this.copilotDrawer = new global.bootstrap.Offcanvas(drawerEl);
+            }
+            const cmdEl = document.getElementById('aiCommandBarModal');
+            if (cmdEl && global.bootstrap) {
+                this.cmdModal = new global.bootstrap.Modal(cmdEl);
+            }
+
+            this.restoreCopilotHistory();
+            this.onPageChange(typeof global.activePage === 'string' ? global.activePage : 'calendar');
+            this.bindKeyboardShortcuts();
+        },
+
+        bindKeyboardShortcuts() {
+            document.addEventListener('keydown', (e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+                    e.preventDefault();
+                    this.openCommandBar();
+                }
+            });
+        },
+
+        collectContext() {
+            const page = typeof global.activePage === 'string' ? global.activePage : 'calendar';
+            const eventId = typeof global.activeInspectorEventId === 'number' ? global.activeInspectorEventId : 0;
+            const selectedDate = typeof global.selectedDateStr === 'string' ? global.selectedDateStr : '';
+            const role = (global.userPermissions && global.userPermissions.role) ? global.userPermissions.role : 'CTV';
+            const selectedRecords = Array.from(document.querySelectorAll('input[type="checkbox"][data-ai-entity]:checked, #spaBodyContent table tbody input[type="checkbox"]:checked'))
+                .slice(0, 20)
+                .map((el) => ({
+                    entity: el.getAttribute('data-ai-entity') || page,
+                    id: el.value || el.getAttribute('data-id') || ''
+                }))
+                .filter((r) => r.id !== '');
+
+            const selBadge = document.getElementById('aiCopilotSelectionBadge');
+            if (selBadge) {
+                if (selectedRecords.length > 0) {
+                    selBadge.textContent = `Đã chọn: ${selectedRecords.length} bản ghi`;
+                    selBadge.classList.remove('d-none');
+                } else {
+                    selBadge.classList.add('d-none');
+                }
+            }
+
+            return {
+                current_page: page,
+                page_label: PAGE_LABELS[page] || page,
+                event_id: eventId,
+                selected_date: selectedDate,
+                selected_records: selectedRecords,
+                role: role
+            };
+        },
+
+        onPageChange(pageName) {
+            const badge = document.getElementById('aiCopilotContextBadge');
+            if (badge) {
+                badge.textContent = PAGE_LABELS[pageName] || pageName;
+            }
+            this.renderQuickPrompts(pageName);
+        },
+
+        getContextPrompts(pageName) {
+            const role = (global.userPermissions && global.userPermissions.role) ? global.userPermissions.role : 'CTV';
+            if (role === 'CTV' || role === 'MEDIA') {
+                return [
+                    'Tôi có ca trực nào sắp tới?',
+                    'Điểm tích cực của tôi là bao nhiêu?',
+                    'https://drive.google.com/drive/folders/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs'
+                ];
+            }
+            const byPage = {
+                'calendar': [
+                    'Phòng nào đang trống?',
+                    'Thống kê các ca trực đang thiếu CTV',
+                    'Đặt lịch sự kiện Workshop AI ngày 25/12'
+                ],
+                'event-workspace': [
+                    'Gợi ý CTV phù hợp cho ca trực',
+                    'Pre-audit minh chứng của sự kiện này',
+                    'Tổng hợp báo cáo sau sự kiện'
+                ],
+                'submissions': [
+                    'Pre-audit minh chứng sự kiện gần nhất',
+                    'Thống kê tình hình nghiệm thu và thù lao theo từng sự kiện'
+                ],
+                'accounting': [
+                    'Tổng hợp tình hình nghiệm thu và thù lao theo từng sự kiện',
+                    'Thống kê hoạt động và điểm tích cực của sinh viên CTV'
+                ],
+                'ai-governance': [
+                    'Thống kê các ca trực đang thiếu CTV',
+                    'Kiểm tra danh sách phòng và tần suất sự kiện',
+                    'Đặt lịch sự kiện Hội Thảo AI ngày 28/12'
+                ]
+            };
+            return byPage[pageName] || [
+                'Thống kê tổng quan sự kiện và tiến độ CTV',
+                'Phòng nào đang trống?',
+                'CTV nào đang rảnh?'
+            ];
+        },
+
+        renderQuickPrompts(pageName) {
+            const prompts = this.getContextPrompts(pageName);
+            const container = document.getElementById('aiCopilotQuickPrompts');
+            if (container) {
+                container.innerHTML = prompts.map((p) => {
+                    const label = p.length > 44 ? p.slice(0, 42) + '…' : p;
+                    return `<button type="button" class="btn btn-light btn-sm border rounded-pill px-2.5 py-1" style="font-size: 11px;" data-ai-prompt="${esc(p)}" onclick="PolyMeeAiNative.askCopilot(this.getAttribute('data-ai-prompt'))">${esc(label)}</button>`;
+                }).join('');
+            }
+            const cmdPresets = document.getElementById('aiCommandBarPresets');
+            if (cmdPresets) {
+                cmdPresets.innerHTML = prompts.map((p) =>
+                    `<button type="button" class="btn btn-white btn-sm border rounded-pill px-2.5 py-1 bg-white" style="font-size: 11.5px;" data-ai-prompt="${esc(p)}" onclick="PolyMeeAiNative.runCommandPreset(this.getAttribute('data-ai-prompt'))">${esc(p)}</button>`
+                ).join('');
+            }
+        },
+
+        openCopilot() {
+            this.onPageChange(typeof global.activePage === 'string' ? global.activePage : 'calendar');
+            if (this.copilotDrawer) {
+                this.copilotDrawer.show();
+                setTimeout(() => document.getElementById('aiCopilotInput')?.focus(), 220);
+            } else if (global.aiModalInstance) {
+                global.aiModalInstance.show();
+            }
+        },
+
+        openCommandBar() {
+            this.renderQuickPrompts(typeof global.activePage === 'string' ? global.activePage : 'calendar');
+            if (this.cmdModal) {
+                this.cmdModal.show();
+                setTimeout(() => document.getElementById('aiCommandBarInput')?.focus(), 220);
+            } else {
+                this.openCopilot();
+            }
+        },
+
+        toggleCopilotWidth() {
+            const drawerEl = document.getElementById('aiCopilotDrawer');
+            const btn = document.getElementById('aiCopilotExpandBtn');
+            if (!drawerEl) return;
+            this.expanded = !this.expanded;
+            drawerEl.style.width = this.expanded ? '740px' : '440px';
+            if (btn) {
+                btn.textContent = this.expanded ? '⤡ Thu gọn' : '⤢ Mở rộng';
+            }
+        },
+
+        restoreCopilotHistory() {
+            const box = document.getElementById('aiCopilotMessages');
+            if (!box) return;
+            try {
+                sessionStorage.removeItem('polymee_ai_copilot_history_v1');
+                sessionStorage.removeItem('polymee_ai_copilot_history_v2');
+                const savedTurns = sessionStorage.getItem(TURNS_STORAGE_KEY);
+                if (savedTurns) {
+                    const parsed = JSON.parse(savedTurns);
+                    if (Array.isArray(parsed)) this.conversationHistory = parsed.slice(-6);
+                }
+                const saved = sessionStorage.getItem(CHAT_STORAGE_KEY);
+                if (saved) {
+                    box.innerHTML = saved;
+                    box.scrollTop = box.scrollHeight;
+                    return;
+                }
+            } catch (_) { /* ignore storage restrictions */ }
+
+            this.renderCopilotWelcome(box);
+        },
+
+        renderCopilotWelcome(box) {
+            const userName = (global.currentUser && global.currentUser.full_name) ? global.currentUser.full_name : 'Bạn';
+            const roleName = (global.userPermissions && global.userPermissions.roleNameDisplay) ? global.userPermissions.roleNameDisplay : 'Thành viên';
+            box.innerHTML = `
+                <div class="bg-white rounded-3 p-3 border shadow-2xs" style="font-size: 12.5px;">
+                    <div class="d-flex align-items-center justify-content-between mb-1.5">
+                        <strong class="text-dark">Xin chào ${esc(userName)}</strong>
+                        <span class="badge rounded-pill bg-light text-dark border" style="font-size: 10px;">${esc(roleName)}</span>
+                    </div>
+                    <p class="text-muted mb-1.5" style="font-size: 12px;">Tôi là <strong>AI-Native Copilot</strong>, tự động nhận biết trang bạn đang mở và thực thi nghiệp vụ qua <strong>Tool Gateway</strong> có kiểm soát RBAC.</p>
+                    <div class="text-muted" style="font-size: 11px;">Nhấn <kbd>⌘K</kbd> bất cứ lúc nào để ra lệnh nhanh.</div>
+                </div>
+            `;
+        },
+
+        clearCopilotHistory() {
+            const box = document.getElementById('aiCopilotMessages');
+            if (!box) return;
+            this.conversationHistory = [];
+            try {
+                sessionStorage.removeItem(CHAT_STORAGE_KEY);
+                sessionStorage.removeItem(TURNS_STORAGE_KEY);
+            } catch (_) {}
+            this.renderCopilotWelcome(box);
+        },
+
+        saveCopilotHistory() {
+            const box = document.getElementById('aiCopilotMessages');
+            if (!box) return;
+            try {
+                sessionStorage.setItem(CHAT_STORAGE_KEY, box.innerHTML);
+                sessionStorage.setItem(TURNS_STORAGE_KEY, JSON.stringify(this.conversationHistory.slice(-6)));
+            } catch (_) {}
+        },
+
+        submitCopilot() {
+            const input = document.getElementById('aiCopilotInput');
+            if (!input) return;
+            const goal = input.value.trim();
+            if (!goal) return;
+            input.value = '';
+            this.askCopilot(goal);
+        },
+
+        async askCopilot(goal) {
+            const box = document.getElementById('aiCopilotMessages');
+            if (!box || !goal) return;
+
+            const userBubble = document.createElement('div');
+            userBubble.className = 'd-flex justify-content-end';
+            userBubble.innerHTML = `<div class="px-3 py-2 rounded-3 text-white" style="background: #111111; max-width: 86%; font-size: 12.5px;">${esc(goal)}</div>`;
+            box.appendChild(userBubble);
+
+            const loadingBubble = document.createElement('div');
+            loadingBubble.className = 'bg-white rounded-3 p-2.5 border text-muted';
+            loadingBubble.style.fontSize = '12px';
+            loadingBubble.innerHTML = '<i class="bi bi-hourglass-split me-1"></i>AI Orchestrator đang lập kế hoạch &amp; kiểm tra Policy...';
+            box.appendChild(loadingBubble);
+            box.scrollTop = box.scrollHeight;
+
+            try {
+                const ctx = this.collectContext();
+                const res = await apiPost('/aiAssistant/task', {
+                    goal: goal,
+                    message: goal,
+                    context: ctx,
+                    history: this.conversationHistory.slice(-6),
+                    source: 'copilot_drawer'
+                });
+                loadingBubble.remove();
+
+                this.conversationHistory.push({ role: 'user', content: goal });
+                this.conversationHistory.push({ role: 'assistant', content: String(res.reply || res.message || '') });
+                if (this.conversationHistory.length > 6) {
+                    this.conversationHistory = this.conversationHistory.slice(-6);
+                }
+
+                const replyEl = document.createElement('div');
+                replyEl.className = 'bg-white rounded-3 p-3 border shadow-2xs d-flex flex-column gap-2';
+                replyEl.innerHTML = this.renderTaskEnvelope(res);
+                box.appendChild(replyEl);
+                box.scrollTop = box.scrollHeight;
+                this.saveCopilotHistory();
+
+                if (res.policy_settings) {
+                    this.syncSettingsBadges(res.policy_settings);
+                }
+                if (activePage === 'ai-governance') {
+                    this.refreshGovernance(false);
+                }
+            } catch (err) {
+                loadingBubble.remove();
+                const errEl = document.createElement('div');
+                errEl.className = 'alert alert-danger py-2 px-3 mb-0';
+                errEl.style.fontSize = '12px';
+                errEl.textContent = err.message || 'Lỗi kết nối AI Orchestrator.';
+                box.appendChild(errEl);
+            }
+        },
+
+        runCommandPreset(prompt) {
+            const input = document.getElementById('aiCommandBarInput');
+            if (input) {
+                input.value = prompt;
+            }
+            this.submitCommandBar();
+        },
+
+        async submitCommandBar() {
+            const input = document.getElementById('aiCommandBarInput');
+            const outBox = document.getElementById('aiCommandBarResult');
+            if (!input || !outBox) return;
+            const goal = input.value.trim();
+            if (!goal) return;
+
+            outBox.innerHTML = '<div class="bg-white rounded-3 p-3 border text-muted" style="font-size: 12.5px;"><i class="bi bi-hourglass-split me-1"></i>Đang thực thi qua Tool Gateway...</div>';
+            try {
+                const res = await apiPost('/aiAssistant/task', {
+                    goal: goal,
+                    message: goal,
+                    context: this.collectContext(),
+                    source: 'command_bar_k'
+                });
+                outBox.innerHTML = `<div class="bg-white rounded-3 p-3 border shadow-2xs d-flex flex-column gap-2">${this.renderTaskEnvelope(res)}</div>`;
+                if (res.policy_settings) {
+                    this.syncSettingsBadges(res.policy_settings);
+                }
+            } catch (err) {
+                outBox.innerHTML = `<div class="alert alert-danger py-2 px-3 mb-0" style="font-size: 12.5px;">${esc(err.message || 'Lỗi thực thi lệnh')}</div>`;
+            }
+        },
+
+        /**
+         * Schema-driven Generative UI Renderer (zero eval)
+         */
+        renderTaskEnvelope(res) {
+            const state = String(res.state || 'COMPLETED');
+            const badgeClass = state === 'COMPLETED' ? 'bg-success-subtle text-success'
+                : (state === 'AWAITING_APPROVAL' ? 'bg-warning-subtle text-dark' : 'bg-danger-subtle text-danger');
+
+            const headerHtml = `
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-1 pb-1.5 border-bottom" style="font-size: 11px;">
+                    <div class="d-flex align-items-center gap-1.5">
+                        <span class="badge rounded-pill ${badgeClass}">${esc(state)}</span>
+                        ${res.tool_used ? `<span class="font-monospace text-muted">${esc(res.tool_used)}</span>` : ''}
+                    </div>
+                    <span class="text-muted font-monospace">${esc(res.task_id || '')}${res.duration_ms ? ` · ${Number(res.duration_ms)}ms` : ''}</span>
+                </div>
+            `;
+
+            const outputs = Array.isArray(res.outputs) && res.outputs.length > 0
+                ? res.outputs
+                : (state === 'FAILED' || res.success === false
+                    ? [{ type: 'alert', severity: 'critical', title: 'Không thể xử lý yêu cầu', message: res.message || res.reply || 'Yêu cầu thất bại.' }]
+                    : [{ type: 'text', content: res.reply || res.message || 'Hoàn tất xử lý.' }]);
+
+            const bodyHtml = outputs.map((block) => this.renderOutputBlock(block)).join('');
+            const trace = res.xray_trace || (res.data && res.data.xray_trace) || null;
+            const traceId = 'xray_' + String(res.task_id || Math.random()).replace(/[^a-zA-Z0-9_]/g, '');
+            const traceHtml = trace ? `
+                <div class="mt-1 pt-1.5 border-top">
+                    <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-muted" style="font-size: 11px;" onclick="document.getElementById('${esc(traceId)}')?.classList.toggle('d-none')">
+                        <i class="bi bi-bug me-1"></i>Xem X-Ray Trace (${esc(trace.llm_mode || 'local')} · ${esc(trace.llm_model || '')})
+                    </button>
+                    <pre id="${esc(traceId)}" class="d-none bg-light border rounded-2 p-2 mt-1 mb-0" style="font-size: 10.5px; max-height: 180px; overflow: auto;">${esc(JSON.stringify(trace, null, 2))}</pre>
+                </div>
+            ` : '';
+            return headerHtml + bodyHtml + traceHtml;
+        },
+
+        renderOutputBlock(block) {
+            if (!block || typeof block !== 'object') return '';
+            const type = block.type || 'text';
+
+            if (type === 'text') {
+                const raw = String(block.content || '');
+                const formatted = esc(raw)
+                    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+                    .replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 bg-light rounded border" style="font-size: 11px;">$1</code>')
+                    .replace(/\n/g, '<br>');
+                return `<div style="font-size: 12.5px; line-height: 1.55; color: #111827;">${formatted}</div>`;
+            }
+
+            if (type === 'kpi_grid' && Array.isArray(block.items)) {
+                const cols = block.items.map((it) => `
+                    <div class="col">
+                        <div class="p-2 rounded-3 bg-light border text-center">
+                            <div class="text-muted" style="font-size: 10.5px;">${esc(it.label)}</div>
+                            <div class="fw-bold text-dark num-tabular" style="font-size: 15px;">${esc(it.value)}</div>
+                        </div>
+                    </div>
+                `).join('');
+                return `<div class="row g-2">${cols}</div>`;
+            }
+
+            if (type === 'table' && Array.isArray(block.rows)) {
+                const cols = Array.isArray(block.columns) ? block.columns : (block.rows[0] ? Object.keys(block.rows[0]) : []);
+                if (cols.length === 0) {
+                    return `<div class="text-muted small py-1">Không có dòng dữ liệu nào.</div>`;
+                }
+                const ths = cols.map((c) => `<th class="py-1.5 px-2 text-nowrap">${esc(c)}</th>`).join('');
+                const trs = block.rows.slice(0, 25).map((r) => {
+                    const tds = cols.map((c) => `<td class="py-1.5 px-2">${esc(r[c] ?? '')}</td>`).join('');
+                    return `<tr>${tds}</tr>`;
+                }).join('');
+                return `
+                    <div class="border rounded-3 overflow-hidden bg-white">
+                        ${block.title ? `<div class="px-2.5 py-1.5 bg-light border-bottom fw-semibold" style="font-size: 11.5px;">${esc(block.title)} (${block.rows.length})</div>` : ''}
+                        <div class="table-responsive" style="max-height: 240px;">
+                            <table class="table table-sm table-hover mb-0" style="font-size: 11.5px;">
+                                <thead class="table-light"><tr>${ths}</tr></thead>
+                                <tbody>${trs}</tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (type === 'approval' && block.approval) {
+                const apr = block.approval;
+                const actionButtons = block.can_decide ? `
+                    <div class="d-flex gap-2 mt-2">
+                        <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-semibold" data-apr-id="${esc(apr.id)}" onclick="PolyMeeAiNative.decideApproval(this.getAttribute('data-apr-id'), 'approve', this)">
+                            <i class="bi bi-check2 me-1"></i>Phê duyệt &amp; Thực thi
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" data-apr-id="${esc(apr.id)}" onclick="PolyMeeAiNative.decideApproval(this.getAttribute('data-apr-id'), 'reject', this)">
+                            Từ chối
+                        </button>
+                    </div>
+                ` : `<div class="text-muted mt-1" style="font-size: 11px;">Vui lòng chờ Quản trị viên / Hành chính phê duyệt tại Approval Center.</div>`;
+
+                return `
+                    <div class="rounded-3 p-2.5 border" style="background: #FFFBEB; border-color: #FDE68A !important;">
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                            <span class="fw-bold text-dark" style="font-size: 12px;"><i class="bi bi-shield-exclamation text-warning me-1"></i>Yêu cầu phê duyệt: ${esc(apr.tool_name)}</span>
+                            <span class="badge bg-warning text-dark">${esc(apr.id)}</span>
+                        </div>
+                        <div class="text-muted" style="font-size: 11.5px;">${esc(block.reason || apr.reason)}</div>
+                        <pre class="bg-white border rounded-2 p-2 mt-1.5 mb-0" style="font-size: 10.5px; max-height: 110px; overflow: auto;">${esc(JSON.stringify(apr.arguments || {}, null, 2))}</pre>
+                        ${actionButtons}
+                    </div>
+                `;
+            }
+
+            if (type === 'alert') {
+                const sev = block.severity || 'info';
+                const cls = sev === 'critical' ? 'alert-danger' : (sev === 'warning' ? 'alert-warning' : (sev === 'success' ? 'alert-success' : 'alert-info'));
+                return `
+                    <div class="alert ${cls} py-2 px-2.5 mb-0" style="font-size: 12px;">
+                        ${block.title ? `<div class="fw-bold">${esc(block.title)}</div>` : ''}
+                        <div>${esc(block.message || '')}</div>
+                    </div>
+                `;
+            }
+
+            if (type === 'chart' && block.spec && Array.isArray(block.spec.items)) {
+                const items = block.spec.items;
+                const maxVal = Math.max(1, ...items.map((i) => Number(i.value || 0)));
+                const bars = items.map((i) => {
+                    const pct = Math.max(4, Math.round((Number(i.value || 0) / maxVal) * 100));
+                    return `
+                        <div class="mb-1.5">
+                            <div class="d-flex justify-content-between" style="font-size: 11px;">
+                                <span class="text-truncate me-2">${esc(i.label)}</span>
+                                <strong class="num-tabular">${esc(Number(i.value || 0).toLocaleString('vi-VN'))}</strong>
+                            </div>
+                            <div class="progress" style="height: 6px; background: #E2E8F0;">
+                                <div class="progress-bar" style="width: ${pct}%; background: var(--color-primary, #EA580C);"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                return `<div class="border rounded-3 p-2.5 bg-light"><div class="fw-semibold mb-2" style="font-size: 11.5px;">${esc(block.title || 'Biểu đồ')}</div>${bars}</div>`;
+            }
+
+            if (type === 'navigation' && block.page) {
+                return `
+                    <div>
+                        <button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-semibold" style="font-size: 11.5px;" data-nav-page="${esc(block.page)}" onclick="PolyMeeAiNative.navigateFromAi(this.getAttribute('data-nav-page'))">
+                            <i class="bi bi-arrow-right-circle me-1"></i>${esc(block.label || 'Mở trang')}
+                        </button>
+                    </div>
+                `;
+            }
+
+            return '';
+        },
+
+        navigateFromAi(page) {
+            if (this.cmdModal) this.cmdModal.hide();
+            if (this.copilotDrawer) this.copilotDrawer.hide();
+            if (typeof global.navigateToPage === 'function') {
+                global.navigateToPage(page);
+            }
+        },
+
+        startVoiceInput() {
+            const SpeechRec = global.SpeechRecognition || global.webkitSpeechRecognition;
+            if (!SpeechRec) {
+                if (typeof global.showToast === 'function') {
+                    global.showToast('Trình duyệt hiện tại chưa hỗ trợ Web Speech API.', 'warning');
+                }
+                return;
+            }
+            const btn = document.getElementById('aiCopilotVoiceBtn');
+            const rec = new SpeechRec();
+            rec.lang = 'vi-VN';
+            rec.interimResults = false;
+            if (btn) btn.classList.add('btn-warning');
+            rec.onresult = (event) => {
+                const transcript = event.results?.[0]?.[0]?.transcript || '';
+                const input = document.getElementById('aiCopilotInput');
+                if (input && transcript) {
+                    input.value = transcript;
+                    this.submitCopilot();
+                }
+            };
+            rec.onerror = () => { if (btn) btn.classList.remove('btn-warning'); };
+            rec.onend = () => { if (btn) btn.classList.remove('btn-warning'); };
+            rec.start();
+        },
+
+        // =========================================================
+        // AI COMMAND CENTER & GOVERNANCE CONTROLLER
+        // =========================================================
+        async refreshGovernance(showFeedback = false) {
+            try {
+                const res = await apiGet('/aiAssistant/governance');
+                if (!res.success) return;
+                this.state = res;
+                this.syncSettingsBadges(res.settings);
+                this.renderApprovals(res.approvals || []);
+                this.renderAlerts(res.alerts || []);
+                this.renderWorkflows(res.workflows || []);
+                this.renderToolRegistry(res.tools || []);
+                this.renderAuditLogs(res.audit_logs || []);
+                this.renderKnowledgeDocs(res.knowledge_docs || []);
+                this.renderMemories(res.memories || []);
+                if (showFeedback && typeof global.showToast === 'function') {
+                    global.showToast('Đã đồng bộ dữ liệu AI Command Center.', 'success');
+                }
+            } catch (err) {
+                if (showFeedback && typeof global.showToast === 'function') {
+                    global.showToast(err.message || 'Không thể tải AI Command Center.', 'danger');
+                }
+            }
+        },
+
+        syncSettingsBadges(settings) {
+            if (!settings) return;
+            this.state.settings = settings;
+            const sel = document.getElementById('aiPolicyModeSelect');
+            if (sel) sel.value = settings.policy_mode || 'balanced';
+
+            const modelSel = document.getElementById('aiActiveModelSelect');
+            if (modelSel && settings.active_model) modelSel.value = settings.active_model;
+
+            const copilotModel = document.getElementById('aiCopilotModelText');
+            if (copilotModel && settings.active_model) copilotModel.textContent = settings.active_model;
+
+            const copilotPolicy = document.getElementById('aiCopilotPolicyText');
+            if (copilotPolicy) copilotPolicy.textContent = String(settings.policy_mode || 'balanced').toUpperCase();
+
+            const ksBtn = document.getElementById('aiKillSwitchBtn');
+            const ksLabel = document.getElementById('aiKillSwitchLabel');
+            if (ksBtn && ksLabel) {
+                ksBtn.className = `btn btn-sm rounded-pill px-3 fw-semibold ${settings.kill_switch ? 'btn-danger' : 'btn-outline-danger'}`;
+                ksLabel.textContent = settings.kill_switch ? 'ĐANG KHÓA' : 'TẮT';
+            }
+
+            const offBtn = document.getElementById('aiOfflineModeBtn');
+            const offLabel = document.getElementById('aiOfflineModeLabel');
+            if (offBtn && offLabel) {
+                offBtn.className = `btn btn-sm rounded-pill px-3 fw-semibold ${settings.offline_mode ? 'btn-dark' : 'btn-outline-secondary'}`;
+                offLabel.textContent = settings.offline_mode ? 'ON' : 'OFF';
+            }
+
+            const copilotKs = document.getElementById('aiCopilotKillIndicator');
+            if (copilotKs) {
+                copilotKs.textContent = settings.kill_switch ? 'Kill Switch: ON' : 'Tool Gateway Ready';
+            }
+        },
+
+        async updateSetting(key, value) {
+            try {
+                const res = await apiPost('/aiAssistant/updateSettings', { [key]: value });
+                if (res.success && res.settings) {
+                    this.syncSettingsBadges(res.settings);
+                    this.refreshGovernance(false);
+                    if (typeof global.showToast === 'function') {
+                        global.showToast('Đã cập nhật cấu hình AI Policy.', 'success');
+                    }
+                } else if (typeof global.showToast === 'function') {
+                    global.showToast(res.message || 'Không thể cập nhật cấu hình.', 'warning');
+                }
+            } catch (err) {
+                if (typeof global.showToast === 'function') {
+                    global.showToast(err.message || 'Lỗi cập nhật cấu hình AI.', 'danger');
+                }
+            }
+        },
+
+        toggleSettingFlag(key) {
+            const cur = !!(this.state && this.state.settings && this.state.settings[key]);
+            this.updateSetting(key, !cur);
+        },
+
+        async runSqlPreset(q) {
+            const input = document.getElementById('aiSqlQuestionInput');
+            if (input) input.value = q;
+            await this.runSqlConsole();
+        },
+
+        async runSqlConsole() {
+            const input = document.getElementById('aiSqlQuestionInput');
+            const box = document.getElementById('aiSqlResultBox');
+            if (!input || !box) return;
+            const question = input.value.trim();
+            if (!question) return;
+
+            box.innerHTML = '<div class="text-muted text-center py-4" style="font-size: 12.5px;"><i class="bi bi-hourglass-split me-1"></i>Đang sinh truy vấn Read-Only SQL...</div>';
+            try {
+                const res = await apiPost('/aiAssistant/textToSql', { question: question });
+                if (!res.success || !res.result) {
+                    box.innerHTML = `<div class="alert alert-danger mb-0 py-2 px-3" style="font-size: 12.5px;">${esc(res.message || 'Truy vấn thất bại')}</div>`;
+                    return;
+                }
+                const r = res.result;
+                const tableHtml = this.renderOutputBlock({
+                    type: 'table',
+                    title: `${r.explanation} (${r.mode})`,
+                    columns: r.columns,
+                    rows: r.rows
+                });
+                box.innerHTML = `
+                    <div class="mb-2 p-2 rounded-2 bg-white border font-monospace" style="font-size: 11.5px; color: #0F172A;">${esc(r.sql)}</div>
+                    ${tableHtml}
+                `;
+            } catch (err) {
+                box.innerHTML = `<div class="alert alert-danger mb-0 py-2 px-3" style="font-size: 12.5px;">${esc(err.message || 'Lỗi Text-to-SQL')}</div>`;
+            }
+        },
+
+        renderApprovals(approvals) {
+            const container = document.getElementById('aiApprovalsListContainer');
+            const pendingCount = approvals.filter((a) => a.status === 'pending').length;
+            const b1 = document.getElementById('aiGovPendingCount');
+            const b2 = document.getElementById('aiGovTabPendingBadge');
+            if (b1) b1.textContent = String(pendingCount);
+            if (b2) b2.textContent = String(pendingCount);
+            if (!container) return;
+
+            if (approvals.length === 0) {
+                container.innerHTML = '<div class="text-muted text-center py-4" style="font-size: 12.5px;">Chưa có yêu cầu phê duyệt nào. Chuyển Policy sang <code>Safe</code> hoặc gọi thao tác rủi ro cao để kiểm thử Approval Center.</div>';
+                return;
+            }
+
+            container.innerHTML = approvals.map((apr) => {
+                const isPending = apr.status === 'pending';
+                const statusBadge = isPending
+                    ? '<span class="badge bg-warning text-dark">Chờ duyệt</span>'
+                    : (apr.status === 'approved' ? '<span class="badge bg-success">Đã duyệt</span>' : '<span class="badge bg-secondary">Đã từ chối</span>');
+                return `
+                    <div class="border rounded-3 p-3 bg-light">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                            <div class="fw-bold text-dark" style="font-size: 13px;">${esc(apr.tool_name)} <span class="text-muted fw-normal">· ${esc(apr.actor_name)} (${esc(apr.actor_role)})</span></div>
+                            <div class="d-flex align-items-center gap-2">${statusBadge}<span class="font-monospace text-muted" style="font-size: 11px;">${esc(apr.id)}</span></div>
+                        </div>
+                        <div class="text-muted mb-2" style="font-size: 12px;">${esc(apr.reason)}</div>
+                        <pre class="bg-white border rounded-2 p-2 mb-2" style="font-size: 11px; max-height: 100px; overflow: auto;">${esc(JSON.stringify(apr.arguments || {}, null, 2))}</pre>
+                        ${isPending ? `
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-semibold" data-apr-id="${esc(apr.id)}" onclick="PolyMeeAiNative.decideApproval(this.getAttribute('data-apr-id'), 'approve', this)">Phê duyệt &amp; Thực thi</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" data-apr-id="${esc(apr.id)}" onclick="PolyMeeAiNative.decideApproval(this.getAttribute('data-apr-id'), 'reject', this)">Từ chối</button>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+        },
+
+        async decideApproval(id, decision, btnEl) {
+            if (btnEl) btnEl.disabled = true;
+            try {
+                const res = await apiPost('/aiAssistant/decideApproval', { id: id, decision: decision });
+                if (res.success) {
+                    if (typeof global.showToast === 'function') {
+                        global.showToast(decision === 'approve' ? 'Đã phê duyệt và thực thi tác vụ AI!' : 'Đã từ chối yêu cầu AI.', 'success');
+                    }
+                    this.refreshGovernance(false);
+                } else {
+                    if (typeof global.showToast === 'function') global.showToast(res.message || 'Không thể xử lý phê duyệt.', 'warning');
+                    if (btnEl) btnEl.disabled = false;
+                }
+            } catch (err) {
+                if (typeof global.showToast === 'function') global.showToast(err.message || 'Lỗi xử lý phê duyệt.', 'danger');
+                if (btnEl) btnEl.disabled = false;
+            }
+        },
+
+        async scanAnomalies() {
+            try {
+                const res = await apiPost('/aiAssistant/scanAnomalies', {});
+                if (res.success) {
+                    this.renderAlerts(res.alerts || []);
+                    if (typeof global.showToast === 'function') {
+                        global.showToast(`Đã quét xong CSDL: phát hiện ${Number(res.created_count || 0)} cảnh báo mới.`, 'success');
+                    }
+                }
+            } catch (err) {
+                if (typeof global.showToast === 'function') global.showToast(err.message || 'Không thể quét bất thường.', 'danger');
+            }
+        },
+
+        async resolveAlert(id) {
+            try {
+                const res = await apiPost('/aiAssistant/resolveAlert', { id: id });
+                if (res.success) {
+                    this.refreshGovernance(false);
+                }
+            } catch (_) {}
+        },
+
+        renderAlerts(alerts) {
+            const container = document.getElementById('aiAlertsListContainer');
+            const openCount = alerts.filter((a) => (a.status || 'open') === 'open').length;
+            const badge = document.getElementById('aiGovAlertCount');
+            if (badge) badge.textContent = String(openCount);
+            if (!container) return;
+
+            if (alerts.length === 0) {
+                container.innerHTML = '<div class="text-muted text-center py-4" style="font-size: 12.5px;">Chưa có cảnh báo chủ động. Bấm <strong>Quét bất thường ngay</strong> để kiểm tra ca thiếu CTV hoặc hồ sơ thiếu CCCD/VNeID.</div>';
+                return;
+            }
+
+            container.innerHTML = alerts.map((a) => {
+                const isOpen = (a.status || 'open') === 'open';
+                const sevColor = a.severity === 'critical' ? 'border-danger' : (a.severity === 'warning' ? 'border-warning' : 'border-info');
+                return `
+                    <div class="border ${sevColor} rounded-3 p-2.5 ${isOpen ? 'bg-white' : 'bg-light opacity-75'}">
+                        <div class="d-flex align-items-start justify-content-between gap-2">
+                            <div class="fw-bold text-dark" style="font-size: 12.5px;">${esc(a.title)}</div>
+                            <span class="badge ${isOpen ? 'bg-danger-subtle text-danger' : 'bg-secondary-subtle text-secondary'}">${isOpen ? 'Đang mở' : 'Đã xử lý'}</span>
+                        </div>
+                        <div class="text-muted mt-1" style="font-size: 12px;">${esc(a.analysis)}</div>
+                        <div class="mt-1 text-primary" style="font-size: 11.5px;"><strong>Khuyến nghị:</strong> ${esc(a.recommended_action)}</div>
+                        <div class="d-flex gap-2 mt-2">
+                            ${a.target_page ? `<button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-2.5" style="font-size: 11px;" data-nav-page="${esc(a.target_page)}" onclick="PolyMeeAiNative.navigateFromAi(this.getAttribute('data-nav-page'))">Mở màn hình xử lý</button>` : ''}
+                            ${isOpen ? `<button type="button" class="btn btn-sm btn-light border rounded-pill px-2.5" style="font-size: 11px;" data-alt-id="${esc(a.id)}" onclick="PolyMeeAiNative.resolveAlert(this.getAttribute('data-alt-id'))">Đánh dấu đã xử lý</button>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        },
+
+        renderWorkflows(workflows) {
+            const container = document.getElementById('aiWorkflowsListContainer');
+            if (!container) return;
+            container.innerHTML = workflows.map((wf) => `
+                <div class="border rounded-3 p-2.5 bg-light">
+                    <div class="d-flex align-items-center justify-content-between gap-2">
+                        <span class="fw-bold text-dark" style="font-size: 12.5px;">${esc(wf.name)}</span>
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" ${Number(wf.is_enabled) === 1 ? 'checked' : ''} data-wf-id="${esc(wf.id)}" onchange="PolyMeeAiNative.toggleWorkflow(this.getAttribute('data-wf-id'), this.checked)">
+                        </div>
+                    </div>
+                    <div class="font-monospace text-muted" style="font-size: 10.5px;">Trigger: ${esc(wf.trigger_type)}</div>
+                    <div class="text-muted mt-1" style="font-size: 11.5px;">${esc(wf.action_summary)}</div>
+                </div>
+            `).join('');
+        },
+
+        async toggleWorkflow(id, enabled) {
+            try {
+                const res = await apiPost('/aiAssistant/toggleWorkflow', { id: id, is_enabled: enabled });
+                if (res.success && res.workflows) {
+                    this.renderWorkflows(res.workflows);
+                }
+            } catch (_) {}
+        },
+
+        renderToolRegistry(tools) {
+            const container = document.getElementById('aiToolRegistryContainer');
+            const badge = document.getElementById('aiGovToolCount');
+            if (badge) badge.textContent = String(tools.filter((t) => t.permitted).length);
+            if (!container) return;
+            container.innerHTML = tools.map((t) => `
+                <div class="border rounded-3 p-2 bg-light d-flex align-items-start justify-content-between gap-2">
+                    <div>
+                        <div class="fw-bold font-monospace text-dark" style="font-size: 12px;">${esc(t.name)}</div>
+                        <div class="text-muted" style="font-size: 11px;">${esc(t.description)}</div>
+                    </div>
+                    <div class="d-flex flex-column align-items-end gap-1 flex-shrink-0">
+                        <span class="badge ${t.permitted ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'}" style="font-size: 10px;">${t.permitted ? 'RBAC OK' : 'Bị ẩn'}</span>
+                        <span class="badge bg-white text-dark border" style="font-size: 10px;">Risk: ${esc(t.risk_level)}</span>
+                    </div>
+                </div>
+            `).join('');
+        },
+
+        renderAuditLogs(logs) {
+            const tbody = document.getElementById('aiAuditLogsTableBody');
+            if (!tbody) return;
+            if (logs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">Chưa có nhật ký AI Audit nào.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = logs.map((l) => {
+                const canRollback = l.rollback_status === 'available';
+                const rolledBack = l.rollback_status === 'rolled_back';
+                return `
+                    <tr>
+                        <td class="font-monospace text-muted" style="font-size: 11px;">${esc(l.created_at)}</td>
+                        <td><div class="fw-semibold">${esc(l.actor_name)}</div><div class="text-muted" style="font-size: 10.5px;">${esc(l.actor_role)}</div></td>
+                        <td class="font-monospace">${esc(l.tool_name)}</td>
+                        <td><span class="badge bg-light text-dark border">${esc(l.policy_decision)}</span></td>
+                        <td style="max-width: 220px;" class="text-truncate" title="${esc(l.result_summary || '')}">${esc(l.result_summary || '')}</td>
+                        <td class="text-end">
+                            ${canRollback ? `<button type="button" class="btn btn-sm btn-outline-warning rounded-pill px-2 py-0.5" style="font-size: 11px;" data-aud-id="${esc(l.id)}" onclick="PolyMeeAiNative.rollbackAudit(this.getAttribute('data-aud-id'))">Hoàn tác</button>` : (rolledBack ? '<span class="badge bg-secondary">Đã hoàn tác</span>' : '<span class="text-muted">-</span>')}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        },
+
+        async rollbackAudit(auditId) {
+            try {
+                const res = await apiPost('/aiAssistant/rollbackAudit', { audit_id: auditId });
+                if (res.success) {
+                    if (typeof global.showToast === 'function') {
+                        global.showToast(res.result?.message || 'Đã hoàn tác thao tác AI.', 'success');
+                    }
+                    this.refreshGovernance(false);
+                } else if (typeof global.showToast === 'function') {
+                    global.showToast(res.message || 'Không thể hoàn tác.', 'warning');
+                }
+            } catch (err) {
+                if (typeof global.showToast === 'function') global.showToast(err.message || 'Lỗi hoàn tác.', 'danger');
+            }
+        },
+
+        async createWorkflowFromPrompt() {
+            const input = document.getElementById('aiWorkflowPromptInput');
+            if (!input || !input.value.trim()) return;
+            try {
+                const res = await apiPost('/aiAssistant/createWorkflow', { prompt: input.value.trim() });
+                if (res.success && res.workflows) {
+                    input.value = '';
+                    this.renderWorkflows(res.workflows);
+                    if (typeof global.showToast === 'function') global.showToast('Đã biên dịch và lưu AI Workflow mới.', 'success');
+                }
+            } catch (err) {
+                if (typeof global.showToast === 'function') global.showToast(err.message || 'Lỗi tạo workflow.', 'danger');
+            }
+        },
+
+        renderKnowledgeDocs(docs) {
+            const box = document.getElementById('aiKnowledgeDocsContainer');
+            if (!box) return;
+            if (!docs.length) {
+                box.innerHTML = '<div class="text-muted small py-2">Không tìm thấy tài liệu quy chế phù hợp.</div>';
+                return;
+            }
+            box.innerHTML = docs.map((d) => `
+                <div class="border rounded-3 p-2.5 bg-light">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <strong class="text-dark" style="font-size: 12.5px;">${esc(d.title)}</strong>
+                        ${d.score !== undefined ? `<span class="badge bg-dark-subtle text-dark" style="font-size: 10px;">Score ${esc(d.score)}</span>` : ''}
+                    </div>
+                    <div class="text-muted mt-1" style="font-size: 12px;">${esc(d.content)}</div>
+                </div>
+            `).join('');
+        },
+
+        async searchKnowledge() {
+            const q = document.getElementById('aiRagSearchInput')?.value?.trim() || '';
+            try {
+                const res = await apiGet('/aiAssistant/knowledge?q=' + encodeURIComponent(q));
+                if (res.success) this.renderKnowledgeDocs(res.docs || []);
+            } catch (_) {}
+        },
+
+        async addKnowledgeDoc() {
+            const title = document.getElementById('aiRagNewTitle')?.value?.trim() || '';
+            const content = document.getElementById('aiRagNewContent')?.value?.trim() || '';
+            const tags = document.getElementById('aiRagNewTags')?.value?.trim() || '';
+            if (!title || !content) return;
+            try {
+                const res = await apiPost('/aiAssistant/knowledge', { action: 'add', title, content, tags });
+                if (res.success) {
+                    document.getElementById('aiRagNewTitle').value = '';
+                    document.getElementById('aiRagNewContent').value = '';
+                    document.getElementById('aiRagNewTags').value = '';
+                    this.renderKnowledgeDocs(res.docs || []);
+                    if (typeof global.showToast === 'function') global.showToast('Đã thêm tài liệu quy chế vào RAG.', 'success');
+                }
+            } catch (_) {}
+        },
+
+        renderMemories(memories) {
+            const box = document.getElementById('aiMemoriesContainer');
+            if (!box) return;
+            if (!memories.length) {
+                box.innerHTML = '<div class="text-muted small py-2">Chưa có ghi nhớ dài hạn nào.</div>';
+                return;
+            }
+            box.innerHTML = memories.map((m) => `
+                <div class="border rounded-3 p-2 bg-light d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <div class="font-monospace text-dark" style="font-size: 11px;">[${esc(m.scope_type)}] ${esc(m.mem_key)}</div>
+                        <div class="text-muted" style="font-size: 12px;">${esc(m.mem_value)}</div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-link text-danger p-0" data-mem-id="${esc(m.id)}" onclick="PolyMeeAiNative.deleteMemory(this.getAttribute('data-mem-id'))" title="Xóa ghi nhớ"><i class="bi bi-trash"></i></button>
+                </div>
+            `).join('');
+        },
+
+        async saveMemory() {
+            const scope_type = document.getElementById('aiMemScopeSelect')?.value || 'user';
+            const mem_key = document.getElementById('aiMemKeyInput')?.value?.trim() || '';
+            const mem_value = document.getElementById('aiMemValInput')?.value?.trim() || '';
+            if (!mem_key || !mem_value) return;
+            try {
+                const res = await apiPost('/aiAssistant/memory', { scope_type, mem_key, mem_value });
+                if (res.success) {
+                    document.getElementById('aiMemKeyInput').value = '';
+                    document.getElementById('aiMemValInput').value = '';
+                    this.renderMemories(res.memories || []);
+                    if (typeof global.showToast === 'function') global.showToast('Đã lưu Persistent Memory.', 'success');
+                }
+            } catch (_) {}
+        },
+
+        async deleteMemory(id) {
+            try {
+                const res = await apiPost('/aiAssistant/memory', { action: 'delete', id });
+                if (res.success) this.renderMemories(res.memories || []);
+            } catch (_) {}
+        }
+    };
+
+    global.PolyMeeAiNative = PolyMeeAiNative;
+    document.addEventListener('DOMContentLoaded', () => PolyMeeAiNative.init());
+})(window);

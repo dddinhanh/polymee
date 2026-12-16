@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/BaseController.php';
+require_once __DIR__ . '/../services/ai/AiEventBus.php';
 
 class ShiftController extends BaseController
 {
@@ -32,6 +33,9 @@ class ShiftController extends BaseController
                 $this->json(['success' => false, 'message' => 'Phương thức không được hỗ trợ.'], 405);
             }
             $this->redirect(URL_ROOT . '/');
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
             return;
         }
 
@@ -63,6 +67,13 @@ class ShiftController extends BaseController
         $freshUser = $stmtProfile->fetch(PDO::FETCH_ASSOC) ?: $this->currentUser;
         $profileGate = RolePermissionHelper::evaluateProfileCompleteness($freshUser, $permissions);
         if (!empty($profileGate['gateBlocksShift'])) {
+            try {
+                AiEventBus::emit('proof.missing_vneid', 'shift_register', [
+                    'user_id' => $userId,
+                    'full_name' => $freshUser['full_name'] ?? 'CTV',
+                    'missing_fields' => $profileGate['missingFields'] ?? [],
+                ]);
+            } catch (\Throwable $e) {}
             $msg = $profileGate['message'];
             if ($isAjax) {
                 $this->json([
@@ -96,6 +107,14 @@ class ShiftController extends BaseController
         );
 
         if ($conflictResult['has_conflict']) {
+            try {
+                AiEventBus::emit('shift.collision_detected', 'shift_register', [
+                    'user_id' => $userId,
+                    'shift_id' => $shiftId,
+                    'location_name' => $shift['location_name'] ?? 'Ca trực',
+                    'message' => $conflictResult['message'],
+                ]);
+            } catch (\Throwable $e) {}
             if ($isAjax) {
                 $this->json([
                     'success' => false,

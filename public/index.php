@@ -6,6 +6,19 @@
 
 declare(strict_types=1);
 
+// 0. Thiết lập Security Headers chuẩn & ẩn X-Powered-By
+if (php_sapi_name() !== 'cli' && !headers_sent()) {
+    @ini_set('display_errors', '0');
+    @ini_set('log_errors', '1');
+    ob_start();
+    @ini_set('expose_php', '0');
+    header_remove('X-Powered-By');
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: DENY');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header("Content-Security-Policy: default-src 'self' https: data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'none';");
+}
+
 // 1. Nạp tệp cấu hình
 require_once dirname(__DIR__) . '/config/config.php';
 require_once dirname(__DIR__) . '/config/database.php';
