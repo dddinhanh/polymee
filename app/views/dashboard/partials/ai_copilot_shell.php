@@ -27,7 +27,7 @@ $aiKillSwitch = !empty($aiNativeState['settings']['kill_switch']);
 <!-- =========================================================
      1. CONTEXTUAL AI COPILOT DRAWER (SLIDE-OVER & EXPANDABLE)
      ========================================================= -->
-<div class="offcanvas offcanvas-end border-0 shadow-lg" tabindex="-1" id="aiCopilotDrawer" aria-labelledby="aiCopilotDrawerLabel" style="width: 440px; max-width: 96vw; background: #FFFFFF;">
+<div class="offcanvas offcanvas-end border-0 shadow-lg pm-ai-drawer" tabindex="-1" id="aiCopilotDrawer" aria-labelledby="aiCopilotDrawerLabel" style="background: #FFFFFF;">
     <div class="offcanvas-header border-bottom px-3.5 py-3" style="background: #111111; color: #FFFFFF;">
         <div class="d-flex align-items-center gap-2.5 min-w-0">
             <span class="rounded-3 d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 34px; height: 34px; background: var(--color-primary); color: #FFFFFF;">
@@ -59,27 +59,28 @@ $aiKillSwitch = !empty($aiNativeState['settings']['kill_switch']);
         </div>
     </div>
 
-    <div class="offcanvas-body d-flex flex-column p-0 overflow-hidden" style="background: #F8FAFC;">
+    <div class="offcanvas-body d-flex flex-column p-0 overflow-hidden" style="background: #F3F2EE;">
         <!-- Quick Context Prompts -->
-        <div id="aiCopilotQuickPrompts" class="px-3 py-2 bg-white border-bottom d-flex flex-wrap gap-1.5 flex-shrink-0" style="border-color: var(--color-border) !important;"></div>
+        <div id="aiCopilotQuickPrompts" class="px-3 py-2 bg-white border-bottom pm-ai-quickbar flex-shrink-0" style="border-color: var(--color-border) !important;"></div>
 
         <!-- Messages Stream -->
-        <div id="aiCopilotMessages" class="flex-1 overflow-y-auto p-3 d-flex flex-column gap-2.5"></div>
+        <div id="aiCopilotMessages" class="flex-1 overflow-y-auto p-3 d-flex flex-column pm-ai-stream"></div>
 
         <!-- Composer -->
-        <form onsubmit="event.preventDefault(); PolyMeeAiNative.submitCopilot();" class="p-3 bg-white border-top flex-shrink-0" style="border-color: var(--color-border) !important;">
-            <div class="d-flex align-items-center justify-content-between mb-1.5 text-muted" style="font-size: 10.5px;">
-                <span>Ngữ cảnh trang tự động · Generative UI · ⌘K</span>
-                <span class="font-monospace">Enter để gửi</span>
-            </div>
-            <div class="d-flex align-items-end gap-2">
-                <button type="button" id="aiCopilotVoiceBtn" onclick="PolyMeeAiNative.startVoiceInput()" class="btn btn-light border flex-shrink-0 d-inline-flex align-items-center justify-content-center" style="width: 36px; height: 36px; border-radius: 10px;" title="Nhập bằng giọng nói tiếng Việt">
-                    <i class="bi bi-mic"></i>
-                </button>
-                <textarea id="aiCopilotInput" rows="2" class="form-control" style="font-size: 12.5px; resize: none; border-radius: 10px;" placeholder="Ra lệnh cho AI (VD: Thống kê ca thiếu CTV, kiểm tra phòng trống, tạo sự kiện...)..." onkeydown="if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); PolyMeeAiNative.submitCopilot(); }"></textarea>
-                <button type="submit" id="aiCopilotSendBtn" class="btn btn-dark flex-shrink-0 px-3 fw-semibold" style="height: 36px; border-radius: 10px; font-size: 12.5px;">
-                    Gửi
-                </button>
+        <form onsubmit="event.preventDefault(); PolyMeeAiNative.submitCopilot();" class="p-2.5 bg-white border-top flex-shrink-0" style="border-color: var(--color-border) !important;">
+            <div class="pm-ai-composer-box d-flex flex-column gap-1.5">
+                <textarea id="aiCopilotInput" rows="1" class="form-control" placeholder="Hỏi AI hoặc ra lệnh (VD: Thống kê ca thiếu CTV, kiểm tra thanh toán)..." oninput="PolyMeeAiNative.autoResizeInput(this)" onkeydown="if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); PolyMeeAiNative.submitCopilot(); }"></textarea>
+                <div class="d-flex align-items-center justify-content-between pt-1">
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" id="aiCopilotVoiceBtn" onclick="PolyMeeAiNative.startVoiceInput()" class="btn btn-light btn-sm border d-inline-flex align-items-center justify-content-center" style="width: 30px; height: 30px; border-radius: 8px;" title="Nhập bằng giọng nói tiếng Việt">
+                            <i class="bi bi-mic" style="font-size: 13px;"></i>
+                        </button>
+                        <span class="text-muted" style="font-size: 10.5px;">Enter gửi · Shift+Enter xuống dòng · ⌘K</span>
+                    </div>
+                    <button type="submit" id="aiCopilotSendBtn" class="btn btn-dark btn-sm px-3 fw-semibold" style="height: 30px; border-radius: 8px; font-size: 12px;">
+                        <i class="bi bi-send-fill me-1" style="font-size: 10.5px;"></i>Gửi
+                    </button>
+                </div>
             </div>
         </form>
     </div>

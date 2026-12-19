@@ -9,7 +9,7 @@
 (function (global) {
     'use strict';
 
-    const CHAT_STORAGE_KEY = 'polymee_ai_copilot_history_v3';
+    const CHAT_STORAGE_KEY = 'polymee_ai_copilot_history_v4';
     const TURNS_STORAGE_KEY = 'polymee_ai_copilot_turns_v3';
 
     function esc(str) {
@@ -234,10 +234,37 @@
             const btn = document.getElementById('aiCopilotExpandBtn');
             if (!drawerEl) return;
             this.expanded = !this.expanded;
-            drawerEl.style.width = this.expanded ? '740px' : '440px';
+            drawerEl.classList.toggle('is-expanded', this.expanded);
             if (btn) {
                 btn.textContent = this.expanded ? '⤡ Thu gọn' : '⤢ Mở rộng';
             }
+        },
+
+        autoResizeInput(el) {
+            if (!el) return;
+            el.style.height = 'auto';
+            el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+        },
+
+        copyCodeBlock(btn) {
+            const pre = btn?.closest('.pm-ai-code-block')?.querySelector('pre code');
+            if (!pre || !navigator.clipboard) return;
+            navigator.clipboard.writeText(pre.textContent || '').then(() => {
+                const orig = btn.textContent;
+                btn.textContent = 'Đã chép';
+                setTimeout(() => { btn.textContent = orig; }, 1400);
+            }).catch(() => {});
+        },
+
+        copyReplyText(btn) {
+            const card = btn?.closest('.pm-ai-card');
+            const md = card?.querySelector('.pm-ai-md');
+            const text = (md ? md.innerText : card?.innerText) || '';
+            if (!text || !navigator.clipboard) return;
+            navigator.clipboard.writeText(text.trim()).then(() => {
+                btn.innerHTML = '<i class="bi bi-check2 text-success"></i>';
+                setTimeout(() => { btn.innerHTML = '<i class="bi bi-clipboard"></i>'; }, 1400);
+            }).catch(() => {});
         },
 
         restoreCopilotHistory() {
@@ -246,6 +273,7 @@
             try {
                 sessionStorage.removeItem('polymee_ai_copilot_history_v1');
                 sessionStorage.removeItem('polymee_ai_copilot_history_v2');
+                sessionStorage.removeItem('polymee_ai_copilot_history_v3');
                 const savedTurns = sessionStorage.getItem(TURNS_STORAGE_KEY);
                 if (savedTurns) {
                     const parsed = JSON.parse(savedTurns);
@@ -303,6 +331,7 @@
             const goal = input.value.trim();
             if (!goal) return;
             input.value = '';
+            this.autoResizeInput(input);
             this.askCopilot(goal);
         },
 
@@ -312,13 +341,13 @@
 
             const userBubble = document.createElement('div');
             userBubble.className = 'd-flex justify-content-end';
-            userBubble.innerHTML = `<div class="px-3 py-2 rounded-3 text-white" style="background: #111111; max-width: 86%; font-size: 12.5px;">${esc(goal)}</div>`;
+            userBubble.innerHTML = `<div class="pm-ai-user-bubble">${esc(goal)}</div>`;
             box.appendChild(userBubble);
 
             const loadingBubble = document.createElement('div');
-            loadingBubble.className = 'bg-white rounded-3 p-2.5 border text-muted';
+            loadingBubble.className = 'pm-ai-card text-muted';
             loadingBubble.style.fontSize = '12px';
-            loadingBubble.innerHTML = '<i class="bi bi-hourglass-split me-1"></i>AI Orchestrator đang lập kế hoạch &amp; kiểm tra Policy...';
+            loadingBubble.innerHTML = '<div class="d-flex align-items-center gap-2"><span class="pm-ai-typing-dots"><span></span><span></span><span></span></span><span>AI Orchestrator đang phân tích &amp; tra cứu dữ liệu...</span></div>';
             box.appendChild(loadingBubble);
             box.scrollTop = box.scrollHeight;
 
@@ -340,7 +369,7 @@
                 }
 
                 const replyEl = document.createElement('div');
-                replyEl.className = 'bg-white rounded-3 p-3 border shadow-2xs d-flex flex-column gap-2';
+                replyEl.className = 'pm-ai-card';
                 replyEl.innerHTML = this.renderTaskEnvelope(res);
                 box.appendChild(replyEl);
                 box.scrollTop = box.scrollHeight;
@@ -408,7 +437,10 @@
                         <span class="badge rounded-pill ${badgeClass}">${esc(state)}</span>
                         ${res.tool_used ? `<span class="font-monospace text-muted">${esc(res.tool_used)}</span>` : ''}
                     </div>
-                    <span class="text-muted font-monospace">${esc(res.task_id || '')}${res.duration_ms ? ` · ${Number(res.duration_ms)}ms` : ''}</span>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="text-muted font-monospace">${esc(res.task_id || '')}${res.duration_ms ? ` · ${Number(res.duration_ms)}ms` : ''}</span>
+                        <button type="button" class="btn btn-link btn-sm p-0 text-muted" style="font-size: 12px;" onclick="PolyMeeAiNative.copyReplyText(this)" title="Sao chép nội dung"><i class="bi bi-clipboard"></i></button>
+                    </div>
                 </div>
             `;
 
@@ -432,17 +464,146 @@
             return headerHtml + bodyHtml + traceHtml;
         },
 
+        formatInlineMd(text) {
+            const safe = esc(text);
+            return safe
+                .replace(/`([^`]+)`/g, '<code>$1</code>')
+                .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+                .replace(/~~([^~]+)~~/g, '<del>$1</del>')
+                .replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1<em>$2</em>')
+                .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+        },
+
+        renderMarkdown(raw) {
+            if (!raw) return '';
+            const codeBlocks = [];
+            const normalized = String(raw).replace(/\r\n/g, '\n');
+            const withPlaceholders = normalized.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+                const idx = codeBlocks.length;
+                const safeLang = esc(lang || 'text');
+                const safeCode = esc(String(code || '').replace(/\n$/, ''));
+                codeBlocks.push(
+                    `<div class="pm-ai-code-block">` +
+                    `<div class="pm-ai-code-head"><span>${safeLang}</span><button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-white-50" style="font-size:10.5px;" onclick="PolyMeeAiNative.copyCodeBlock(this)">Sao chép</button></div>` +
+                    `<pre><code>${safeCode}</code></pre></div>`
+                );
+                return `\n@@PM_CODE_${idx}@@\n`;
+            });
+
+            const lines = withPlaceholders.split('\n');
+            const out = [];
+            let i = 0;
+
+            const isTableRow = (ln) => /^\s*\|.+\|\s*$/.test(ln);
+            const isTableSep = (ln) => /^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$/.test(ln);
+            const splitCells = (ln) => ln.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+
+            while (i < lines.length) {
+                const line = lines[i];
+                const trimmed = line.trim();
+
+                if (trimmed === '') {
+                    i++;
+                    continue;
+                }
+
+                const codeMatch = /^@@PM_CODE_(\d+)@@$/.exec(trimmed);
+                if (codeMatch) {
+                    out.push(codeBlocks[Number(codeMatch[1])] || '');
+                    i++;
+                    continue;
+                }
+
+                // GFM Table
+                if (i + 1 < lines.length && isTableRow(line) && isTableSep(lines[i + 1])) {
+                    const headers = splitCells(line);
+                    i += 2;
+                    const bodyRows = [];
+                    while (i < lines.length && isTableRow(lines[i])) {
+                        bodyRows.push(splitCells(lines[i]));
+                        i++;
+                    }
+                    const ths = headers.map((h) => `<th>${this.formatInlineMd(h)}</th>`).join('');
+                    const trs = bodyRows.map((row) => {
+                        const tds = headers.map((_, idx) => `<td>${this.formatInlineMd(row[idx] ?? '')}</td>`).join('');
+                        return `<tr>${tds}</tr>`;
+                    }).join('');
+                    out.push(`<div class="pm-ai-md-table-wrap"><table class="pm-ai-md-table"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`);
+                    continue;
+                }
+
+                // Headings
+                const hMatch = /^(#{1,4})\s+(.+)$/.exec(trimmed);
+                if (hMatch) {
+                    const lvl = hMatch[1].length;
+                    out.push(`<h${lvl}>${this.formatInlineMd(hMatch[2])}</h${lvl}>`);
+                    i++;
+                    continue;
+                }
+
+                // Horizontal rule
+                if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+                    out.push('<hr>');
+                    i++;
+                    continue;
+                }
+
+                // Blockquote
+                if (/^>\s?/.test(trimmed)) {
+                    const qLines = [];
+                    while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
+                        qLines.push(this.formatInlineMd(lines[i].trim().replace(/^>\s?/, '')));
+                        i++;
+                    }
+                    out.push(`<blockquote>${qLines.join('<br>')}</blockquote>`);
+                    continue;
+                }
+
+                // Unordered list
+                if (/^(?:[-*•])\s+/.test(trimmed)) {
+                    const items = [];
+                    while (i < lines.length && /^(?:[-*•])\s+/.test(lines[i].trim())) {
+                        items.push(`<li>${this.formatInlineMd(lines[i].trim().replace(/^(?:[-*•])\s+/, ''))}</li>`);
+                        i++;
+                    }
+                    out.push(`<ul>${items.join('')}</ul>`);
+                    continue;
+                }
+
+                // Ordered list
+                if (/^\d+[.)]\s+/.test(trimmed)) {
+                    const items = [];
+                    while (i < lines.length && /^\d+[.)]\s+/.test(lines[i].trim())) {
+                        items.push(`<li>${this.formatInlineMd(lines[i].trim().replace(/^\d+[.)]\s+/, ''))}</li>`);
+                        i++;
+                    }
+                    out.push(`<ol>${items.join('')}</ol>`);
+                    continue;
+                }
+
+                // Paragraph (merge consecutive plain lines)
+                const pLines = [];
+                while (
+                    i < lines.length &&
+                    lines[i].trim() !== '' &&
+                    !/^(?:#{1,4}\s+|>\s?|[-*•]\s+|\d+[.)]\s+|@@PM_CODE_\d+@@|(?:-{3,}|\*{3,}|_{3,})$)/.test(lines[i].trim()) &&
+                    !(i + 1 < lines.length && isTableRow(lines[i]) && isTableSep(lines[i + 1]))
+                ) {
+                    pLines.push(this.formatInlineMd(lines[i].trim()));
+                    i++;
+                }
+                out.push(`<p>${pLines.join('<br>')}</p>`);
+            }
+
+            return out.join('');
+        },
+
         renderOutputBlock(block) {
             if (!block || typeof block !== 'object') return '';
             const type = block.type || 'text';
 
             if (type === 'text') {
-                const raw = String(block.content || '');
-                const formatted = esc(raw)
-                    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-                    .replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 bg-light rounded border" style="font-size: 11px;">$1</code>')
-                    .replace(/\n/g, '<br>');
-                return `<div style="font-size: 12.5px; line-height: 1.55; color: #111827;">${formatted}</div>`;
+                return `<div class="pm-ai-md">${this.renderMarkdown(String(block.content || ''))}</div>`;
             }
 
             if (type === 'kpi_grid' && Array.isArray(block.items)) {
