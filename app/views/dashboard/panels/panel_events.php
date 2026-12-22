@@ -13,7 +13,7 @@
             ?>
             <section class="spa-panel" id="panelEvents" style="display:none !important; flex-direction: column;">
                 <!-- WORKSPACE SỰ KIỆN: DANH SÁCH TỔNG SỰ KIỆN (TRÁI) & LỊCH NHỎ TƯƠNG TÁC (PHẢI) -->
-                <div class="row g-3 flex-1 overflow-hidden" style="min-height: 0;">
+                <div class="row gx-3 gy-3 gy-lg-0 flex-1 overflow-hidden pt-2" style="min-height: 0;">
 
                     <!-- CỘT CHÍNH (8 CỘT): DANH SÁCH TỔNG CÁC SỰ KIỆN -->
                     <div class="col-12 col-lg-8 d-flex flex-column h-100 min-h-0">

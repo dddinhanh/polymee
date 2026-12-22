@@ -33,9 +33,9 @@ let currentCalendarTier = 'month';
 let activePage = 'calendar';
 window.activePage = activePage;
 window.selectedDateStr = selectedDateStr;
-window.activeInspectorEventId = activeInspectorEventId;
 let currentSidebarTab = 'activities';
 let activeInspectorEventId = 2;
+window.activeInspectorEventId = activeInspectorEventId;
 let currentDayFilter = 'all';
 
 // Mock dữ liệu 4 hoạt động ngày 18/11/2026 giải quyết bài toán trùng lịch (Chuẩn Image 10)
@@ -2075,7 +2075,9 @@ function onSelectMiniCalDay(day) {
             const topPos = matchedRow.offsetTop - scrollArea.offsetTop - 8;
             scrollArea.scrollTo({ top: Math.max(0, topPos), behavior: 'smooth' });
         }
-        document.getElementById('eventsListSectionCard')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        if (window.innerWidth < 992) {
+            document.getElementById('eventsListSectionCard')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
     } else if (targetDateStr) {
         const vnDate = `${String(selectedMiniCalDay).padStart(2, '0')}/${String(miniCalMonth + 1).padStart(2, '0')}/${miniCalYear}`;
         showToast(`Ngày ${vnDate} chưa có sự kiện nào.`, 'info');
