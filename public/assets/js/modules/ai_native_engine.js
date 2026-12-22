@@ -9,8 +9,24 @@
 (function (global) {
     'use strict';
 
-    const CHAT_STORAGE_KEY = 'polymee_ai_copilot_history_v4';
-    const TURNS_STORAGE_KEY = 'polymee_ai_copilot_turns_v3';
+    const CHAT_STORAGE_PREFIX = 'polymee_ai_copilot_history_v5';
+    const TURNS_STORAGE_PREFIX = 'polymee_ai_copilot_turns_v4';
+
+    function getStorageScope() {
+        const uid = (global.currentUser && global.currentUser.id) ? String(global.currentUser.id) : 'guest';
+        const role = (global.userPermissions && global.userPermissions.role)
+            ? String(global.userPermissions.role).toUpperCase()
+            : ((global.currentUser && global.currentUser.role_id) ? 'R' + String(global.currentUser.role_id) : 'UNKNOWN');
+        return `${uid}_${role}`;
+    }
+
+    function getChatStorageKey() {
+        return `${CHAT_STORAGE_PREFIX}:${getStorageScope()}`;
+    }
+
+    function getTurnsStorageKey() {
+        return `${TURNS_STORAGE_PREFIX}:${getStorageScope()}`;
+    }
 
     function esc(str) {
         if (global.PolyMeeUtils && typeof global.PolyMeeUtils.escapeHtml === 'function') {
@@ -270,16 +286,20 @@
         restoreCopilotHistory() {
             const box = document.getElementById('aiCopilotMessages');
             if (!box) return;
+            this.conversationHistory = [];
             try {
+                // Dọn các key cũ không tách theo tài khoản/vai trò để tránh lộ lịch sử chéo
                 sessionStorage.removeItem('polymee_ai_copilot_history_v1');
                 sessionStorage.removeItem('polymee_ai_copilot_history_v2');
                 sessionStorage.removeItem('polymee_ai_copilot_history_v3');
-                const savedTurns = sessionStorage.getItem(TURNS_STORAGE_KEY);
+                sessionStorage.removeItem('polymee_ai_copilot_history_v4');
+                sessionStorage.removeItem('polymee_ai_copilot_turns_v3');
+                const savedTurns = sessionStorage.getItem(getTurnsStorageKey());
                 if (savedTurns) {
                     const parsed = JSON.parse(savedTurns);
                     if (Array.isArray(parsed)) this.conversationHistory = parsed.slice(-6);
                 }
-                const saved = sessionStorage.getItem(CHAT_STORAGE_KEY);
+                const saved = sessionStorage.getItem(getChatStorageKey());
                 if (saved) {
                     box.innerHTML = saved;
                     box.scrollTop = box.scrollHeight;
@@ -310,8 +330,8 @@
             if (!box) return;
             this.conversationHistory = [];
             try {
-                sessionStorage.removeItem(CHAT_STORAGE_KEY);
-                sessionStorage.removeItem(TURNS_STORAGE_KEY);
+                sessionStorage.removeItem(getChatStorageKey());
+                sessionStorage.removeItem(getTurnsStorageKey());
             } catch (_) {}
             this.renderCopilotWelcome(box);
         },
@@ -320,8 +340,8 @@
             const box = document.getElementById('aiCopilotMessages');
             if (!box) return;
             try {
-                sessionStorage.setItem(CHAT_STORAGE_KEY, box.innerHTML);
-                sessionStorage.setItem(TURNS_STORAGE_KEY, JSON.stringify(this.conversationHistory.slice(-6)));
+                sessionStorage.setItem(getChatStorageKey(), box.innerHTML);
+                sessionStorage.setItem(getTurnsStorageKey(), JSON.stringify(this.conversationHistory.slice(-6)));
             } catch (_) {}
         },
 
@@ -698,6 +718,81 @@
                 return `<div class="border rounded-3 p-2.5 bg-light"><div class="fw-semibold mb-2" style="font-size: 11.5px;">${esc(block.title || 'Biểu đồ')}</div>${bars}</div>`;
             }
 
+            if (type === 'create_event_form') {
+                const defs = block.defaults || {};
+                const locs = Array.isArray(block.locations) ? block.locations : [];
+                const locOpts = locs.map((l) => {
+                    const sel = Number(l.id) === Number(defs.location_id) ? ' selected' : '';
+                    return `<option value="${esc(l.id)}"${sel}>${esc(l.name)}${l.capacity ? ' (' + esc(l.capacity) + ' chỗ)' : ''}</option>`;
+                }).join('');
+                const startH = defs.start_hour || '08:00';
+                const endH = defs.end_hour || '11:30';
+                const defaultShifts = [
+                    { name: 'Ca 1: Đón tiếp & Hậu cần', shift_type: 'FACILITY', start_hour: startH, end_hour: endH, target_qty: 3, remuneration_amount: 150000 },
+                    { name: 'Ca 2: Media Chụp ảnh & Recap', shift_type: 'MEDIA', start_hour: startH, end_hour: endH, target_qty: 2, remuneration_amount: 200000 }
+                ];
+                const shiftRowsHtml = defaultShifts.map((s) => this.buildShiftFormRowHtml(s)).join('');
+
+                return `
+                    <form class="pm-ai-event-form border rounded-3 p-3 bg-white mt-1" onsubmit="event.preventDefault(); PolyMeeAiNative.submitCreateEventForm(this);">
+                        <div class="d-flex align-items-center justify-content-between mb-2 pb-1.5 border-bottom">
+                            <span class="fw-bold text-dark" style="font-size: 12.5px;"><i class="bi bi-calendar-plus text-warning me-1.5"></i>Biểu mẫu tạo Sự kiện &amp; Ca trực</span>
+                            <span class="badge bg-light text-muted border" style="font-size: 10px;">Điền nhanh</span>
+                        </div>
+                        <div class="d-flex flex-column gap-2">
+                            <div>
+                                <label class="form-label mb-0.5 fw-semibold text-muted" style="font-size: 11px;">Tên sự kiện *</label>
+                                <input type="text" name="title" class="form-control form-control-sm" value="${esc(defs.title || '')}" placeholder="VD: Workshop AI &amp; Ứng dụng thực tế" required>
+                            </div>
+                            <div class="row g-1.5">
+                                <div class="col-5">
+                                    <label class="form-label mb-0.5 fw-semibold text-muted" style="font-size: 11px;">Ngày diễn ra *</label>
+                                    <input type="date" name="date" class="form-control form-control-sm" value="${esc(defs.date || '')}" required>
+                                </div>
+                                <div class="col-3">
+                                    <label class="form-label mb-0.5 fw-semibold text-muted" style="font-size: 11px;">Bắt đầu</label>
+                                    <input type="time" name="start_hour" class="form-control form-control-sm" value="${esc(startH)}" required>
+                                </div>
+                                <div class="col-4">
+                                    <label class="form-label mb-0.5 fw-semibold text-muted" style="font-size: 11px;">Kết thúc</label>
+                                    <input type="time" name="end_hour" class="form-control form-control-sm" value="${esc(endH)}" required>
+                                </div>
+                            </div>
+                            <div class="row g-1.5">
+                                <div class="col-7">
+                                    <label class="form-label mb-0.5 fw-semibold text-muted" style="font-size: 11px;">Địa điểm / Phòng *</label>
+                                    <select name="location_id" class="form-select form-select-sm" required>${locOpts}</select>
+                                </div>
+                                <div class="col-5">
+                                    <label class="form-label mb-0.5 fw-semibold text-muted" style="font-size: 11px;">Bộ môn / Khoa</label>
+                                    <input type="text" name="department" class="form-control form-control-sm" value="${esc(defs.department || 'Công nghệ Thông tin')}">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="form-label mb-0.5 fw-semibold text-muted" style="font-size: 11px;">Mô tả sự kiện</label>
+                                <textarea name="description" rows="2" class="form-control form-control-sm" placeholder="Mục tiêu, đối tượng sinh viên tham gia...">${esc(defs.description || '')}</textarea>
+                            </div>
+
+                            <div class="pt-1.5 border-top">
+                                <div class="d-flex align-items-center justify-content-between mb-1.5">
+                                    <span class="fw-semibold text-dark" style="font-size: 11.5px;"><i class="bi bi-people me-1 text-primary"></i>Danh sách ca trực</span>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 rounded-pill" style="font-size: 10.5px;" onclick="PolyMeeAiNative.addEventFormShiftRow(this)">+ Thêm ca trực</button>
+                                </div>
+                                <div class="pm-ai-shift-rows d-flex flex-column gap-1.5">${shiftRowsHtml}</div>
+                            </div>
+
+                            <div class="pm-ai-form-feedback d-none"></div>
+
+                            <div class="d-flex justify-content-end gap-2 pt-1">
+                                <button type="submit" class="btn btn-dark btn-sm rounded-pill px-3.5 fw-semibold" style="font-size: 11.5px;">
+                                    <i class="bi bi-check2-circle me-1"></i>Tạo sự kiện &amp; Ca trực
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                `;
+            }
+
             if (type === 'navigation' && block.page) {
                 return `
                     <div>
@@ -709,6 +804,133 @@
             }
 
             return '';
+        },
+
+        buildShiftFormRowHtml(sh = {}) {
+            const sType = (sh.shift_type || 'FACILITY').toUpperCase();
+            return `
+                <div class="pm-ai-shift-row p-2 rounded-2 bg-light border">
+                    <div class="d-flex align-items-center gap-1.5 mb-1.5">
+                        <input type="text" data-sf="name" class="form-control form-control-sm flex-grow-1" value="${esc(sh.name || '')}" placeholder="Tên ca trực *" required>
+                        <select data-sf="shift_type" class="form-select form-select-sm" style="width: 102px;">
+                            <option value="FACILITY"${sType === 'FACILITY' ? ' selected' : ''}>Hậu cần</option>
+                            <option value="MEDIA"${sType === 'MEDIA' ? ' selected' : ''}>Media</option>
+                        </select>
+                        <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1.5 border-0" onclick="PolyMeeAiNative.removeEventFormShiftRow(this)" title="Xóa ca">×</button>
+                    </div>
+                    <div class="row g-1.5">
+                        <div class="col-4">
+                            <input type="time" data-sf="start_hour" class="form-control form-control-sm" value="${esc(sh.start_hour || '08:00')}" title="Giờ bắt đầu ca">
+                        </div>
+                        <div class="col-4">
+                            <input type="time" data-sf="end_hour" class="form-control form-control-sm" value="${esc(sh.end_hour || '11:30')}" title="Giờ kết thúc ca">
+                        </div>
+                        <div class="col-2">
+                            <input type="number" data-sf="target_qty" class="form-control form-control-sm px-1.5" value="${esc(sh.target_qty ?? 3)}" min="1" max="50" title="Số lượng CTV">
+                        </div>
+                        <div class="col-2">
+                            <input type="number" data-sf="remuneration_amount" class="form-control form-control-sm px-1" value="${esc(sh.remuneration_amount ?? 150000)}" step="10000" min="0" title="Thù lao (VNĐ)">
+                        </div>
+                    </div>
+                </div>
+            `;
+        },
+
+        addEventFormShiftRow(btn) {
+            const form = btn?.closest('form');
+            const list = form?.querySelector('.pm-ai-shift-rows');
+            if (!list) return;
+            const startH = form.querySelector('input[name="start_hour"]')?.value || '08:00';
+            const endH = form.querySelector('input[name="end_hour"]')?.value || '11:30';
+            const count = list.querySelectorAll('.pm-ai-shift-row').length + 1;
+            const wrapper = document.createElement('div');
+            wrapper.innerHTML = this.buildShiftFormRowHtml({
+                name: `Ca ${count}: Hỗ trợ sự kiện`,
+                shift_type: 'FACILITY',
+                start_hour: startH,
+                end_hour: endH,
+                target_qty: 2,
+                remuneration_amount: 150000
+            });
+            if (wrapper.firstElementChild) {
+                list.appendChild(wrapper.firstElementChild);
+            }
+        },
+
+        removeEventFormShiftRow(btn) {
+            const row = btn?.closest('.pm-ai-shift-row');
+            if (row) row.remove();
+        },
+
+        async submitCreateEventForm(formEl) {
+            if (!formEl) return;
+            const submitBtn = formEl.querySelector('button[type="submit"]');
+            const feedback = formEl.querySelector('.pm-ai-form-feedback');
+            const shifts = Array.from(formEl.querySelectorAll('.pm-ai-shift-row')).map((row) => ({
+                name: row.querySelector('[data-sf="name"]')?.value?.trim() || '',
+                shift_type: row.querySelector('[data-sf="shift_type"]')?.value || 'FACILITY',
+                start_hour: row.querySelector('[data-sf="start_hour"]')?.value || '',
+                end_hour: row.querySelector('[data-sf="end_hour"]')?.value || '',
+                target_qty: Number(row.querySelector('[data-sf="target_qty"]')?.value || 3),
+                remuneration_amount: Number(row.querySelector('[data-sf="remuneration_amount"]')?.value || 150000)
+            })).filter((s) => s.name !== '');
+
+            const payload = {
+                title: formEl.querySelector('[name="title"]')?.value?.trim() || '',
+                date: formEl.querySelector('[name="date"]')?.value || '',
+                start_hour: formEl.querySelector('[name="start_hour"]')?.value || '08:00',
+                end_hour: formEl.querySelector('[name="end_hour"]')?.value || '11:30',
+                location_id: Number(formEl.querySelector('[name="location_id"]')?.value || 0),
+                department: formEl.querySelector('[name="department"]')?.value?.trim() || '',
+                description: formEl.querySelector('[name="description"]')?.value?.trim() || '',
+                shifts: shifts
+            };
+
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang tạo...';
+            }
+            if (feedback) {
+                feedback.className = 'pm-ai-form-feedback d-none';
+                feedback.innerHTML = '';
+            }
+
+            try {
+                const res = await apiPost('/aiAssistant/createEventFromForm', payload);
+                if (res && res.success) {
+                    if (feedback) {
+                        feedback.className = 'pm-ai-form-feedback alert alert-success py-2 px-2.5 mb-0 d-flex align-items-center justify-content-between gap-2';
+                        feedback.style.fontSize = '11.5px';
+                        feedback.innerHTML = `<span><i class="bi bi-check-circle-fill me-1"></i>${esc(res.message || 'Tạo sự kiện thành công!')}</span><button type="button" class="btn btn-sm btn-success rounded-pill px-2.5 py-0" style="font-size:11px;" onclick="window.location.reload()">Tải lại lịch</button>`;
+                    }
+                    formEl.querySelectorAll('input, select, textarea, button[type="submit"]').forEach((el) => { el.disabled = true; });
+                    if (submitBtn) submitBtn.innerHTML = '<i class="bi bi-check2-all me-1"></i>Đã tạo thành công';
+                    this.saveCopilotHistory();
+                    if (typeof global.showToast === 'function') {
+                        global.showToast(res.message || 'Đã tạo sự kiện & ca trực thành công!', 'success');
+                    }
+                } else {
+                    if (feedback) {
+                        feedback.className = 'pm-ai-form-feedback alert alert-danger py-2 px-2.5 mb-0';
+                        feedback.style.fontSize = '11.5px';
+                        feedback.textContent = (res && res.message) ? res.message : 'Không thể tạo sự kiện.';
+                    }
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Tạo sự kiện &amp; Ca trực';
+                    }
+                }
+            } catch (err) {
+                if (feedback) {
+                    feedback.className = 'pm-ai-form-feedback alert alert-danger py-2 px-2.5 mb-0';
+                    feedback.style.fontSize = '11.5px';
+                    feedback.textContent = err.message || 'Lỗi kết nối khi tạo sự kiện.';
+                }
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Tạo sự kiện &amp; Ca trực';
+                }
+            }
         },
 
         navigateFromAi(page) {

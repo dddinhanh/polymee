@@ -125,6 +125,158 @@ class AiAssistantController extends BaseController
     }
 
     /**
+     * POST /aiAssistant/createEventFromForm — Tạo sự kiện & danh sách ca trực trực tiếp từ biểu mẫu inline trong AI Copilot
+     */
+    public function createEventFromForm(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Yêu cầu phương thức POST'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        if (!SessionHelper::isLoggedIn() && php_sapi_name() !== 'cli') {
+            $this->json(['success' => false, 'message' => 'Vui lòng đăng nhập lại.'], 401);
+            return;
+        }
+
+        $userId = (int)($this->currentUser['id'] ?? 1);
+        $user = $this->userModel->findById($userId) ?: $this->currentUser;
+        $perms = RolePermissionHelper::getPermissions($user);
+        if (empty($perms['canCreateEvent'])) {
+            $this->json(['success' => false, 'message' => 'Vai trò của bạn không có quyền tạo sự kiện mới.'], 403);
+            return;
+        }
+
+        $input = json_decode(file_get_contents('php://input'), true) ?: [];
+        $title = mb_substr(trim((string)($input['title'] ?? '')), 0, 180, 'UTF-8');
+        $date = trim((string)($input['date'] ?? ''));
+        $startHour = trim((string)($input['start_hour'] ?? '08:00'));
+        $endHour = trim((string)($input['end_hour'] ?? '11:30'));
+        $locationId = (int)($input['location_id'] ?? 0);
+        $department = trim((string)($input['department'] ?? ($user['department'] ?? 'Công nghệ Thông tin'))) ?: 'Công nghệ Thông tin';
+        $description = trim((string)($input['description'] ?? ''));
+        $shiftsInput = is_array($input['shifts'] ?? null) ? $input['shifts'] : [];
+
+        if ($title === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            $this->json(['success' => false, 'message' => 'Vui lòng nhập đầy đủ Tên sự kiện và Ngày diễn ra hợp lệ.'], 422);
+            return;
+        }
+        if (!preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $startHour) || !preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $endHour)) {
+            $this->json(['success' => false, 'message' => 'Giờ bắt đầu và giờ kết thúc không hợp lệ.'], 422);
+            return;
+        }
+
+        $startTime = $date . ' ' . (strlen($startHour) === 5 ? $startHour . ':00' : $startHour);
+        $endTime = $date . ' ' . (strlen($endHour) === 5 ? $endHour . ':00' : $endHour);
+        if (strtotime($endTime) <= strtotime($startTime)) {
+            $this->json(['success' => false, 'message' => 'Giờ kết thúc sự kiện phải sau giờ bắt đầu.'], 422);
+            return;
+        }
+
+        $pdo = Database::getInstance()->getConnection();
+        if ($locationId <= 0) {
+            $locationId = (int)$pdo->query("SELECT id FROM locations ORDER BY capacity DESC LIMIT 1")->fetchColumn();
+        }
+
+        $collision = new CollisionService();
+        $chk = $collision->checkLocationConflict($locationId, $startTime, $endTime);
+        if (!empty($chk['has_conflict'])) {
+            $this->json(['success' => false, 'message' => $chk['message'] ?? 'Phòng đã có sự kiện trùng lịch trong khung giờ này.'], 409);
+            return;
+        }
+
+        $pdo->beginTransaction();
+        try {
+            $stmtEv = $pdo->prepare("
+                INSERT INTO events (title, description, location_id, start_time, end_time, status, created_by, department)
+                VALUES (:t, :d, :lid, :st, :et, 'Published', :uid, :dept)
+            ");
+            $stmtEv->execute([
+                ':t' => $title,
+                ':d' => $description !== '' ? $description : 'Sự kiện được tạo từ biểu mẫu AI Copilot',
+                ':lid' => $locationId,
+                ':st' => $startTime,
+                ':et' => $endTime,
+                ':uid' => $userId,
+                ':dept' => $department,
+            ]);
+            $eventId = (int)$pdo->lastInsertId();
+
+            $stmtSess = $pdo->prepare("
+                INSERT INTO event_sessions (event_id, session_code, title, session_type, location_id, start_time, end_time, status, requires_ctv, sort_order)
+                VALUES (:eid, :code, :title, 'main', :lid, :st, :et, 'Scheduled', 1, 1)
+            ");
+            $stmtSess->execute([
+                ':eid' => $eventId,
+                ':code' => "SS-{$eventId}-01",
+                ':title' => $title,
+                ':lid' => $locationId,
+                ':st' => $startTime,
+                ':et' => $endTime,
+            ]);
+            $sessionId = (int)$pdo->lastInsertId();
+
+            $stmtShift = $pdo->prepare("
+                INSERT INTO shifts (event_id, session_id, name, start_time, end_time, target_qty, approved_qty, skill_required, points, remuneration_amount, shift_type)
+                VALUES (:eid, :sid, :name, :st, :et, :qty, 0, :skill, :pts, :rem, :stype)
+            ");
+            $createdShifts = 0;
+            foreach ($shiftsInput as $sh) {
+                $sName = trim((string)($sh['name'] ?? ''));
+                if ($sName === '') {
+                    continue;
+                }
+                $sType = strtoupper(trim((string)($sh['shift_type'] ?? 'FACILITY')));
+                if (!in_array($sType, ['FACILITY', 'MEDIA'], true)) {
+                    $sType = 'FACILITY';
+                }
+                $sStartH = trim((string)($sh['start_hour'] ?? $startHour));
+                $sEndH = trim((string)($sh['end_hour'] ?? $endHour));
+                $sStart = $date . ' ' . (strlen($sStartH) === 5 ? $sStartH . ':00' : (preg_match('/^\d{2}:\d{2}:\d{2}$/', $sStartH) ? $sStartH : substr($startTime, 11)));
+                $sEnd = $date . ' ' . (strlen($sEndH) === 5 ? $sEndH . ':00' : (preg_match('/^\d{2}:\d{2}:\d{2}$/', $sEndH) ? $sEndH : substr($endTime, 11)));
+                if (strtotime($sEnd) <= strtotime($sStart)) {
+                    $sStart = $startTime;
+                    $sEnd = $endTime;
+                }
+                $qty = max(1, min(50, (int)($sh['target_qty'] ?? 3)));
+                $rem = max(0, (int)($sh['remuneration_amount'] ?? ($sType === 'MEDIA' ? 200000 : 150000)));
+                $skill = $sType === 'MEDIA' ? 'Quay chụp, Media, Recap' : 'Giao tiếp, Hậu cần, Check-in';
+                $pts = $sType === 'MEDIA' ? 20 : 15;
+
+                $stmtShift->execute([
+                    ':eid' => $eventId,
+                    ':sid' => $sessionId,
+                    ':name' => mb_substr($sName, 0, 100, 'UTF-8'),
+                    ':st' => $sStart,
+                    ':et' => $sEnd,
+                    ':qty' => $qty,
+                    ':skill' => $skill,
+                    ':pts' => $pts,
+                    ':rem' => $rem,
+                    ':stype' => $sType,
+                ]);
+                $createdShifts++;
+            }
+
+            $pdo->commit();
+            ActivityLogService::log($user, 'CREATE_EVENT', 'events', $eventId, "Tạo sự kiện '{$title}' kèm {$createdShifts} ca trực qua biểu mẫu AI Copilot");
+
+            $this->json([
+                'success' => true,
+                'event_id' => $eventId,
+                'shift_count' => $createdShifts,
+                'message' => "Đã tạo thành công sự kiện \"{$title}\" kèm {$createdShifts} ca trực!",
+            ]);
+        } catch (\Throwable $e) {
+            $pdo->rollBack();
+            error_log('[PolyMee AI CreateEventForm Error] ' . $e->getMessage());
+            $this->json(['success' => false, 'message' => 'Lỗi lưu sự kiện: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
      * POST /aiAssistant/task — Endpoint chuẩn AI-Native Goal-Driven Task
      */
     public function task(): void

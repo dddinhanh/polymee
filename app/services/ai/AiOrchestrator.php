@@ -248,8 +248,9 @@ class AiOrchestrator
             . "1. Luôn gọi các Tool được cung cấp để lấy dữ liệu THẬT từ SQLite/MySQL; tuyệt đối KHÔNG bịa số liệu, tên sự kiện hay mã ca.\n"
             . "2. Câu hỏi thống kê/thanh toán/báo cáo dữ liệu -> gọi `run_readonly_sql` hoặc `get_events_overview`.\n"
             . "3. Câu hỏi về quy chế, điểm tích cực, định mức thù lao, quy chuẩn ảnh/Drive, VNeID -> gọi `search_policy_knowledge` và trích dẫn nguồn.\n"
-            . "4. Nếu người dùng yêu cầu thao tác vượt quyền (VD: Giảng viên yêu cầu duyệt chi trả kế toán), hãy giải thích rõ quyền hạn hiện tại và hướng dẫn vai trò phù hợp.\n"
-            . "5. Trả lời bằng tiếng Việt rõ ràng, súc tích dạng Markdown.";
+            . "4. Nếu người dùng muốn tạo sự kiện mới, hỏi cần cung cấp thông tin gì để tạo sự kiện, hoặc chưa đưa đủ chi tiết để đặt lịch ngay -> gọi `open_create_event_form` để hiển thị biểu mẫu tạo sự kiện & ca trực ngay trong khung chat (điền sẵn các trường người dùng đã nhắc nếu có) và trả lời ngắn gọn mời người dùng điền form.\n"
+            . "5. Nếu người dùng yêu cầu thao tác vượt quyền (VD: Giảng viên yêu cầu duyệt chi trả kế toán), hãy giải thích rõ quyền hạn hiện tại và hướng dẫn vai trò phù hợp.\n"
+            . "6. Trả lời bằng tiếng Việt rõ ràng, súc tích dạng Markdown.";
 
         $messages = [
             ['role' => 'system', 'content' => $sysPrompt],
@@ -490,6 +491,20 @@ class AiOrchestrator
         }
 
         if (
+            (str_contains($lower, 'tạo sự kiện') || str_contains($lower, 'tạo lịch') || str_contains($lower, 'lên lịch sự kiện'))
+            && (
+                str_contains($lower, 'thông tin gì') || str_contains($lower, 'cần cung cấp')
+                || str_contains($lower, 'cách tạo') || str_contains($lower, 'mở form')
+                || str_contains($lower, 'biểu mẫu') || str_contains($lower, 'muốn tạo sự kiện')
+            )
+        ) {
+            return [
+                'tool' => 'open_create_event_form',
+                'args' => ['date' => (string)($context['selected_date'] ?? '')],
+            ];
+        }
+
+        if (
             (str_contains($lower, 'đặt lịch') || str_contains($lower, 'tạo sự kiện') || str_contains($lower, 'đặt giúp') || str_contains($lower, 'lên lịch'))
             && (str_contains($lower, 'sự kiện') || str_contains($lower, 'workshop') || str_contains($lower, 'hội thảo') || str_contains($lower, 'khách mời'))
         ) {
@@ -584,28 +599,21 @@ class AiOrchestrator
                 }
                 break;
 
+            case 'open_create_event_form':
+                $text = 'Tôi đã mở sẵn biểu mẫu tạo sự kiện kèm ca trực ngay bên dưới. Bạn chỉ cần điền thông tin và bấm **Tạo sự kiện & Ca trực**.';
+                $outputs[] = ['type' => 'text', 'content' => $text];
+                $outputs[] = [
+                    'type' => 'create_event_form',
+                    'locations' => $data['locations'] ?? [],
+                    'defaults' => $data['defaults'] ?? [],
+                ];
+                break;
+
             case 'get_events_overview':
                 $stats = $data['stats'] ?? [];
                 $events = $data['events'] ?? [];
                 $text = "Hệ thống hiện có " . ($stats['total_events'] ?? count($events)) . " sự kiện, tỷ lệ lấp đầy CTV " . ($stats['fill_rate_percent'] ?? 0) . "%.";
-                $outputs[] = [
-                    'type' => 'kpi_grid',
-                    'items' => [
-                        ['label' => 'Tổng sự kiện', 'value' => (string)($stats['total_events'] ?? count($events))],
-                        ['label' => 'Tổng ca trực', 'value' => (string)($stats['total_shifts'] ?? 0)],
-                        ['label' => 'Tỷ lệ lấp đầy CTV', 'value' => ($stats['fill_rate_percent'] ?? 0) . '%'],
-                    ],
-                ];
-                $tableRows = array_map(static fn(array $e): array => [
-                    'Sự kiện' => $e['title'] ?? '',
-                    'Địa điểm' => $e['location_name'] ?? '',
-                    'Bắt đầu' => $e['start_time'] ?? '',
-                    'CTV' => ($e['total_ctv_approved'] ?? 0) . '/' . ($e['total_ctv_target'] ?? 0),
-                ], $events);
-                if (!empty($tableRows)) {
-                    $outputs[] = ['type' => 'table', 'title' => 'Sự kiện hiện có', 'columns' => array_keys($tableRows[0]), 'rows' => $tableRows];
-                }
-                $outputs[] = ['type' => 'navigation', 'label' => 'Mở Quản Lý Sự Kiện', 'page' => 'events'];
+                $outputs[] = ['type' => 'text', 'content' => $text];
                 break;
 
             case 'check_available_rooms':

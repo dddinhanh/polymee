@@ -327,6 +327,59 @@ class AiToolRegistry
                 },
             ],
 
+            'open_create_event_form' => [
+                'name' => 'open_create_event_form',
+                'group' => 'Events',
+                'description' => 'Hiển thị biểu mẫu (form) tương tác trực tiếp ngay trong khung chat Copilot để người dùng điền thông tin tạo sự kiện mới cùng danh sách ca trực. Gọi tool này khi người dùng muốn tạo sự kiện, hỏi cần cung cấp những thông tin gì để tạo sự kiện, hoặc yêu cầu mở form tạo sự kiện.',
+                'required_capabilities' => ['canCreateEvent'],
+                'risk_level' => 'read',
+                'reversible' => false,
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'title' => ['type' => 'string', 'description' => 'Tên sự kiện gợi ý (nếu người dùng đã nêu)'],
+                        'date' => ['type' => 'string', 'description' => 'Ngày diễn ra YYYY-MM-DD'],
+                        'start_hour' => ['type' => 'string', 'description' => 'Giờ bắt đầu HH:MM'],
+                        'end_hour' => ['type' => 'string', 'description' => 'Giờ kết thúc HH:MM'],
+                        'location_id' => ['type' => 'integer', 'description' => 'ID phòng/hội trường mặc định'],
+                        'department' => ['type' => 'string', 'description' => 'Bộ môn / Khoa phụ trách'],
+                        'description' => ['type' => 'string', 'description' => 'Mô tả ngắn về sự kiện'],
+                    ],
+                ],
+                'execute' => static function (array $args, array $actor): array {
+                    $pdo = Database::getInstance()->getConnection();
+                    $locations = $pdo->query("SELECT id, name, capacity, room_type FROM locations ORDER BY capacity DESC, id ASC")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+                    $date = trim((string)($args['date'] ?? ''));
+                    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+                        $date = date('Y-m-d', strtotime('+1 day'));
+                    }
+                    $startHour = trim((string)($args['start_hour'] ?? '08:00'));
+                    if (preg_match('/^(\d{2}:\d{2})/', $startHour, $m)) {
+                        $startHour = $m[1];
+                    } else {
+                        $startHour = '08:00';
+                    }
+                    $endHour = trim((string)($args['end_hour'] ?? '11:30'));
+                    if (preg_match('/^(\d{2}:\d{2})/', $endHour, $m)) {
+                        $endHour = $m[1];
+                    } else {
+                        $endHour = '11:30';
+                    }
+                    return [
+                        'locations' => $locations,
+                        'defaults' => [
+                            'title' => trim((string)($args['title'] ?? '')),
+                            'date' => $date,
+                            'start_hour' => $startHour,
+                            'end_hour' => $endHour,
+                            'location_id' => (int)($args['location_id'] ?? ($locations[0]['id'] ?? 1)),
+                            'department' => trim((string)($args['department'] ?? ($actor['department'] ?? 'Công nghệ Thông tin'))) ?: 'Công nghệ Thông tin',
+                            'description' => trim((string)($args['description'] ?? '')),
+                        ],
+                    ];
+                },
+            ],
+
             'auto_book_event' => [
                 'name' => 'auto_book_event',
                 'group' => 'Events',

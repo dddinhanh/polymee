@@ -50,9 +50,9 @@ try {
         aiAssert("1. Bảng AI-Native '{$tbl}' đã khởi tạo", $exists);
     }
 
-    // 1b. Verify 22 tools & openAiSchemas RBAC filtering
+    // 1b. Verify 23 tools & openAiSchemas RBAC filtering
     $allTools = AiToolRegistry::all();
-    aiAssert('1b. Tool Registry có đủ 22 domain tools', count($allTools) === 22, 'Actual: ' . count($allTools));
+    aiAssert('1b. Tool Registry có đủ 23 domain tools', count($allTools) === 23, 'Actual: ' . count($allTools));
 
     // Load Admin & Student users
     $admin = $pdo->query("SELECT u.*, r.name as role_name FROM users u JOIN roles r ON u.role_id = r.id WHERE u.role_id = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
