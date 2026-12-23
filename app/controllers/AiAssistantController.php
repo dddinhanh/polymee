@@ -125,6 +125,93 @@ class AiAssistantController extends BaseController
     }
 
     /**
+     * POST /aiAssistant/confirmShiftRegistration — Xác nhận đăng ký ca trực từ thẻ xác nhận trong AI Copilot
+     */
+    public function confirmShiftRegistration(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Yêu cầu phương thức POST'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        if (!SessionHelper::isLoggedIn() && php_sapi_name() !== 'cli') {
+            $this->json(['success' => false, 'message' => 'Vui lòng đăng nhập lại.'], 401);
+            return;
+        }
+
+        $userId = (int)($this->currentUser['id'] ?? 0);
+        $input = json_decode(file_get_contents('php://input'), true) ?: [];
+        $shiftId = (int)($input['shift_id'] ?? ($_POST['shift_id'] ?? 0));
+
+        if ($shiftId <= 0 || $userId <= 0) {
+            $this->json(['success' => false, 'message' => 'Thông tin ca trực không hợp lệ.'], 400);
+            return;
+        }
+
+        $user = $this->userModel->findById($userId) ?: $this->currentUser;
+        $perms = RolePermissionHelper::getPermissions($user);
+        if (empty($perms['canRegisterShift'])) {
+            $this->json(['success' => false, 'message' => 'Chỉ Sinh viên / CTV / Media mới có quyền đăng ký ca trực.'], 403);
+            return;
+        }
+
+        $pdo = Database::getInstance()->getConnection();
+        $stmtProfile = $pdo->prepare("SELECT u.*, r.name as role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.id = :uid LIMIT 1");
+        $stmtProfile->execute([':uid' => $userId]);
+        $freshUser = $stmtProfile->fetch(PDO::FETCH_ASSOC) ?: $user;
+        $profileGate = RolePermissionHelper::evaluateProfileCompleteness($freshUser, $perms);
+        if (!empty($profileGate['gateBlocksShift'])) {
+            $this->json(['success' => false, 'message' => $profileGate['message'] ?? 'Hồ sơ CTV chưa đầy đủ.'], 422);
+            return;
+        }
+
+        $shiftModel = new ShiftModel();
+        $shift = $shiftModel->findWithEvent($shiftId);
+        if (!$shift) {
+            $this->json(['success' => false, 'message' => 'Ca trực không tồn tại.'], 404);
+            return;
+        }
+
+        if (strtotime((string)$shift['start_time']) < time()) {
+            $this->json(['success' => false, 'message' => 'Ca trực này đã qua thời gian diễn ra.'], 422);
+            return;
+        }
+
+        $collision = new CollisionService();
+        $conflict = $collision->checkStudentShiftConflict($userId, (string)$shift['start_time'], (string)$shift['end_time']);
+        if (!empty($conflict['has_conflict'])) {
+            $this->json(['success' => false, 'message' => $conflict['message'] ?? 'Bạn bị trùng lịch với một ca trực khác.'], 409);
+            return;
+        }
+
+        $result = $shiftModel->registerUserForShift($shiftId, $userId);
+        if (!empty($result['success'])) {
+            ActivityLogService::log($user, 'REGISTER_SHIFT', 'shifts', $shiftId, "Đăng ký ca trực '{$shift['name']}' (Sự kiện: {$shift['event_title']}) qua AI Copilot");
+            $this->json([
+                'success' => true,
+                'message' => "Đã đăng ký thành công ca trực \"{$shift['name']}\" thuộc sự kiện \"{$shift['event_title']}\"!",
+                'shift' => [
+                    'shift_id' => $shiftId,
+                    'event_id' => (int)($shift['event_id'] ?? 0),
+                    'event_title' => (string)($shift['event_title'] ?? ''),
+                    'name' => (string)($shift['name'] ?? ''),
+                    'start_time' => (string)($shift['start_time'] ?? ''),
+                    'end_time' => (string)($shift['end_time'] ?? ''),
+                    'location_name' => (string)($shift['location_name'] ?? ''),
+                ],
+            ]);
+            return;
+        }
+
+        $this->json([
+            'success' => false,
+            'message' => (string)($result['message'] ?? 'Không thể đăng ký ca trực này.'),
+        ], 400);
+    }
+
+    /**
      * POST /aiAssistant/createEventFromForm — Tạo sự kiện & danh sách ca trực trực tiếp từ biểu mẫu inline trong AI Copilot
      */
     public function createEventFromForm(): void

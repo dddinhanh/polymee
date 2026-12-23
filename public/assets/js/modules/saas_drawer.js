@@ -324,7 +324,7 @@ function openUserDrawer(userId) {
     if (!u) return;
 
     currentDrawerEntityId = userId;
-    const isLocked = parseInt(u.is_active || 1) === 0;
+    const isLocked = parseInt(u.is_active ?? 1, 10) === 0;
 
     const rolesList = (typeof rawRoles !== 'undefined') ? rawRoles : [
         { id: 1, name: 'Admin', description: 'Quản trị viên toàn hệ thống' },

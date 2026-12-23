@@ -11,20 +11,6 @@ $aiKillSwitch = !empty($aiNativeState['settings']['kill_switch']);
 ?>
 
 <!-- =========================================================
-     0. FLOATING AI COPILOT & ⌘K LAUNCHER (ACCESSIBLE EVERYWHERE)
-     ========================================================= -->
-<div class="position-fixed d-flex align-items-center gap-2" style="right: 20px; bottom: 20px; z-index: 1045;">
-    <button type="button" class="btn btn-white bg-white border shadow-sm rounded-pill px-3 py-2 d-none d-md-inline-flex align-items-center gap-1.5 fw-semibold" style="font-size: 12px; color: #111827;" onclick="PolyMeeAiNative.openCommandBar()" title="Mở AI Command Bar (⌘K / Ctrl+K)">
-        <i class="bi bi-command"></i>
-        <span>⌘K</span>
-    </button>
-    <button type="button" class="btn btn-dark shadow-sm rounded-pill px-3.5 py-2 d-inline-flex align-items-center gap-2 fw-semibold" style="font-size: 12.5px; background: #111111;" onclick="PolyMeeAiNative.openCopilot()" title="Mở AI Copilot theo ngữ cảnh">
-        <i class="bi bi-stars" style="color: #FB923C;"></i>
-        <span>AI Copilot</span>
-    </button>
-</div>
-
-<!-- =========================================================
      1. CONTEXTUAL AI COPILOT DRAWER (SLIDE-OVER & EXPANDABLE)
      ========================================================= -->
 <div class="offcanvas offcanvas-end border-0 shadow-lg pm-ai-drawer" tabindex="-1" id="aiCopilotDrawer" aria-labelledby="aiCopilotDrawerLabel" style="background: #FFFFFF;">

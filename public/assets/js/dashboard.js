@@ -293,11 +293,14 @@ function navigateToPage(pageName) {
     activePage = pageName;
     window.activePage = activePage;
 
-    // Chỉ hiển thị cụm Tạo lịch / Trợ lý AI / Thông báo ở trang Dashboard (calendar / overview-report)
+    // Luôn hiển thị cụm ⌘K / Trợ lý AI / Thông báo trên header; chỉ hiển thị nút Tạo lịch ở trang Lịch Hoạt Động
     const topbarActions = document.getElementById('topbarActionCluster');
     if (topbarActions) {
-        const isDashboardPage = (pageName === 'calendar' || pageName === 'overview-report');
-        topbarActions.style.setProperty('display', isDashboardPage ? 'flex' : 'none', 'important');
+        topbarActions.style.setProperty('display', 'flex', 'important');
+    }
+    const createScheduleWrap = document.getElementById('topbarCreateScheduleWrap');
+    if (createScheduleWrap) {
+        createScheduleWrap.style.setProperty('display', pageName === 'calendar' ? 'inline-flex' : 'none', 'important');
     }
 
     // Tự động cuộn workspace lên đầu khi chuyển tab
@@ -379,7 +382,7 @@ function navigateToPage(pageName) {
         'my-contracts': { id: 'panelContractDossier', display: 'flex', title: 'Hợp Đồng Của Tôi', breadcrumb: 'Hợp Đồng Của Tôi' },
         'event-reports': { id: 'panelReports', display: 'flex', title: 'Báo Cáo Sự Kiện', breadcrumb: 'Báo Cáo Sự Kiện' },
         'staff-reports': { id: 'panelReports', display: 'flex', title: 'Báo Cáo Vận Hành', breadcrumb: 'Báo Cáo Vận Hành' },
-        'explore-jobs': { id: 'panelExploreJobs', display: 'flex', title: 'Khám Phá Công Việc', breadcrumb: 'Khám Phá Công Việc' },
+        'explore-jobs': { id: 'panelExploreJobs', display: 'flex', title: 'Khám Phá Công Việc', breadcrumb: 'Khám Phá Công Việc', onShow: () => { if (typeof renderExploreJobs === 'function') renderExploreJobs(); if (typeof syncCalendarRealtime === 'function') syncCalendarRealtime(true); } },
         'my-shifts': { id: 'panelMyShifts', display: 'flex', title: 'Công Việc Của Tôi', breadcrumb: 'Công Việc Của Tôi', onShow: () => renderMyShiftsTable() },
         'my-proof-submission': { id: 'panelMyProofSubmission', display: 'flex', title: 'Chi Tiết Nghiệm Thu', breadcrumb: 'Nghiệm Thu & Chi Trả' },
         'my-verification-status': { id: 'panelMyProofSubmission', display: 'flex', title: 'Chi Tiết Nghiệm Thu', breadcrumb: 'Nghiệm Thu & Chi Trả' },
@@ -2705,19 +2708,133 @@ function renderMyShiftsTable() {
     }
 }
 
+let currentExploreJobCategory = 'all';
+
+function classifyExploreShift(s) {
+    const shiftType = String(s.shift_type || 'FACILITY').toUpperCase();
+    const haystack = `${s.name || ''} ${s.skill_required || ''} ${s.event_title || ''}`.toLowerCase();
+    if (shiftType === 'MEDIA' || /media|quay|chụp|ảnh|phim|truyền thông|recap|livestream/.test(haystack)) {
+        return { cat: 'media', label: 'Media / Truyền thông', bg: '#F3E8FF', color: '#9333EA' };
+    }
+    if (/kỹ thuật|âm thanh|ánh sáng|lab|trình chiếu|micro|\bit\b|mạng|máy chiếu|pitching/.test(haystack)) {
+        return { cat: 'tech', label: 'Kỹ thuật / CSVC', bg: '#EFF6FF', color: '#2563EB' };
+    }
+    if (/lễ tân|đón tiếp|đón khách|hướng dẫn|check-in|checkin|khách mời|ngoại giao/.test(haystack)) {
+        return { cat: 'reception', label: 'Lễ tân & Đón tiếp', bg: '#DCFCE7', color: '#15803D' };
+    }
+    return { cat: 'logistics', label: 'Hậu cần sự kiện', bg: '#FFF7ED', color: '#C2410C' };
+}
+
+function getUpcomingExploreShifts() {
+    if (typeof rawShifts === 'undefined' || !Array.isArray(rawShifts)) return [];
+    const nowMs = Date.now();
+    return rawShifts
+        .filter(s => {
+            if (!s || !s.start_time) return false;
+            const startMs = Date.parse(String(s.start_time).replace(' ', 'T'));
+            if (Number.isNaN(startMs) || startMs < nowMs) return false;
+            if (String(s.shift_type || '').toUpperCase() === 'NONE') return false;
+            const evStatus = String(s.event_status || '');
+            if (evStatus === 'Cancelled' || evStatus === 'Completed') return false;
+            return true;
+        })
+        .sort((a, b) => String(a.start_time || '').localeCompare(String(b.start_time || '')));
+}
+
+function renderExploreJobs(cat) {
+    if (typeof cat === 'string') {
+        currentExploreJobCategory = cat;
+    }
+    const activeCat = currentExploreJobCategory || 'all';
+    const container = document.getElementById('exploreJobCardsContainer');
+    const badge = document.getElementById('exploreJobsCountBadge');
+    if (!container) return;
+
+    const esc = (v) => (window.PolyMeeUtils && window.PolyMeeUtils.escapeHtml)
+        ? window.PolyMeeUtils.escapeHtml(v)
+        : String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+    const allUpcoming = getUpcomingExploreShifts();
+    const filtered = activeCat === 'all'
+        ? allUpcoming
+        : allUpcoming.filter(s => classifyExploreShift(s).cat === activeCat);
+
+    if (badge) {
+        badge.innerHTML = `<i class="bi bi-briefcase-fill me-1"></i>${filtered.length} ca trực sắp tới`;
+    }
+
+    if (filtered.length === 0) {
+        container.innerHTML = `
+            <div class="saas-job-card w-100 text-center py-5" style="grid-column: 1 / -1; align-items: center; justify-content: center;">
+                <i class="bi bi-calendar-check text-muted mb-2" style="font-size: 28px;"></i>
+                <div class="fw-bold text-dark mb-1">Không có ca trực sắp diễn ra</div>
+                <div class="text-muted small">Các sự kiện và ca trực mới tạo chưa diễn ra sẽ tự động hiển thị tại đây.</div>
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = filtered.map(s => {
+        const meta = classifyExploreShift(s);
+        const shiftId = Number(s.id);
+        const approvedQty = Number(s.approved_qty || 0);
+        const targetQty = Math.max(1, Number(s.target_qty || 1));
+        const pct = Math.min(100, Math.round((approvedQty / targetQty) * 100));
+        const isFull = approvedQty >= targetQty;
+        const isMine = Number(s.is_registered_by_me || 0) > 0;
+        const remunVal = Number(s.remuneration_amount || 150000).toLocaleString('vi-VN');
+        const startRaw = String(s.start_time || '');
+        const endRaw = String(s.end_time || '');
+        const dateParts = startRaw.substring(0, 10).split('-');
+        const dateLabel = dateParts.length === 3 ? `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}` : startRaw.substring(0, 10);
+        const timeLabel = `${startRaw.substring(11, 16) || '08:00'} – ${endRaw.substring(11, 16) || '12:00'}`;
+        const locLabel = s.session_location_name || s.location_name || 'Cơ sở FPT Polytechnic';
+        const progressText = approvedQty === 0
+            ? `0/${targetQty} CTV (Đang tuyển gấp)`
+            : (isFull ? `Đã đủ ${approvedQty}/${targetQty} CTV` : `Đã duyệt ${approvedQty}/${targetQty} CTV`);
+        const barClass = approvedQty === 0 ? 'bg-warning' : (isFull ? 'bg-success' : 'bg-primary');
+        const barWidth = approvedQty === 0 ? 12 : pct;
+        const actionBtn = isMine
+            ? `<button type="button" class="btn btn-sm btn-success rounded-pill flex-1 fw-semibold" onclick="navigateToPage('my-shifts')" style="height: 32px; font-size: 12px;"><i class="bi bi-check2 me-1"></i>Đã đăng ký</button>`
+            : `<button type="button" class="btn btn-sm btn-studio-obsidian rounded-pill flex-1 fw-semibold" onclick="registerShiftFromWorkspace(${shiftId})" style="height: 32px; font-size: 12px;">${isFull ? 'Đăng ký dự phòng' : 'Đăng ký ca'}</button>`;
+
+        return `
+            <div class="saas-job-card" data-category="${esc(meta.cat)}" data-shift-id="${shiftId}">
+                <div>
+                    <div class="d-flex align-items-center justify-content-between mb-2 gap-2">
+                        <span class="job-card-tag" style="background: ${meta.bg}; color: ${meta.color};">${esc(meta.label)}</span>
+                        <span class="job-card-remun">${esc(remunVal)} đ/ca</span>
+                    </div>
+                    <h6 class="fw-bold text-dark mb-1" style="font-size: 14.5px;">${esc(s.name || 'Ca trực')}</h6>
+                    <div class="text-primary small fw-semibold mb-2" style="font-size: 12px;"><i class="bi bi-calendar-event me-1"></i>${esc(s.event_title || 'Sự kiện FPT Polytechnic')}</div>
+                    <div class="d-flex flex-column gap-1 text-muted small mb-3" style="font-size: 12px;">
+                        <div><i class="bi bi-clock me-1.5 text-muted"></i>${esc(dateLabel)} • ${esc(timeLabel)}</div>
+                        <div><i class="bi bi-geo-alt me-1.5 text-muted"></i>${esc(locLabel)}</div>
+                    </div>
+                </div>
+                <div>
+                    <div class="d-flex align-items-center justify-content-between text-muted small mb-1.5" style="font-size: 11px;">
+                        <span>Tiến độ nhận ca:</span>
+                        <span class="fw-bold text-dark">${esc(progressText)}</span>
+                    </div>
+                    <div class="progress mb-3" style="height: 5px; border-radius: 4px;">
+                        <div class="progress-bar ${barClass}" role="progressbar" style="width: ${barWidth}%;"></div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-sm btn-light border rounded-pill flex-1 fw-medium" onclick="openShiftDrawer(${shiftId})" style="font-size: 12px;">Chi tiết</button>
+                        ${actionBtn}
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
 function filterExploreJobs(cat, btn) {
     const group = document.getElementById('exploreCategoryFilters');
     if (group) group.querySelectorAll('.cal-view-btn').forEach(b => b.classList.remove('active'));
     if (btn) btn.classList.add('active');
-
-    const cards = document.querySelectorAll('.saas-job-card');
-    cards.forEach(c => {
-        if (cat === 'all' || c.getAttribute('data-category') === cat) {
-            c.style.display = 'flex';
-        } else {
-            c.style.display = 'none';
-        }
-    });
+    renderExploreJobs(cat);
 }
 
 
@@ -4126,7 +4243,7 @@ function openCtvEyeModal(ctv) {
     `;
 
     const ctvIdx = (window.ctvRosterData || []).findIndex(item => item && Number(item.id) === Number(ctv.id));
-    const canManage = typeof userPermissions !== 'undefined' && userPermissions.canManageCtvProfiles;
+    const canManage = typeof userPermissions !== 'undefined' && (userPermissions.canManageCtvProfiles || userPermissions.canDeleteCtvProfile);
     const footerHtml = `
         <button type="button" class="btn btn-sm btn-light border px-3" style="border-radius: 8px; height: 34px;" onclick="closeSaasDrawer()">Đóng</button>
         ${(canManage && ctvIdx >= 0) ? `
@@ -4285,7 +4402,7 @@ async function deleteCtvProfileByIndex(idx) {
 
     const fd = new FormData();
     fd.append('ctv_user_id', ctv.id);
-    fd.append('csrf_token', window.POLYMEE_WORKSPACE_DATA?.csrfToken || '');
+    fd.append('csrf_token', window.POLYMEE_CSRF_TOKEN || window.POLYMEE_WORKSPACE_DATA?.csrfToken || '');
 
     try {
         const res = await fetch('/dashboard/deleteCtvProfile', {
@@ -7920,6 +8037,9 @@ async function syncCalendarRealtime(force = false) {
             }
             if (activePage === 'events' && typeof initEventsPage === 'function') {
                 initEventsPage();
+            }
+            if (typeof renderExploreJobs === 'function') {
+                renderExploreJobs();
             }
         }
         if (dot) dot.style.background = '#059669';

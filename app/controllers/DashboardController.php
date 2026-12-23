@@ -48,6 +48,7 @@ class DashboardController extends BaseController
         // 2. Lấy toàn bộ ca trực kèm thông tin sự kiện, bộ môn & giảng viên đặt lịch
         $sql = "SELECT s.*, 
                        e.title as event_title, 
+                       e.status as event_status,
                        e.banner_url, 
                        e.department as event_department,
                        e.created_by as event_created_by,
@@ -1296,8 +1297,12 @@ class DashboardController extends BaseController
             $this->json(["success" => false, "message" => "Phương thức không hợp lệ."], 405);
             return;
         }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
 
-        if (empty($this->perms["canDeleteCtvProfile"]) && empty($this->perms["canManageCtvProfiles"])) {
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms["canDeleteCtvProfile"]) && empty($perms["canManageCtvProfiles"])) {
             $this->json(["success" => false, "message" => "Bạn không có quyền xóa hồ sơ CTV."], 403);
             return;
         }
@@ -1318,7 +1323,7 @@ class DashboardController extends BaseController
             return;
         }
 
-        $isCtvTarget = in_array((int)($target["role_id"] ?? 0), [4, 6], true) || in_array($target["role_name"] ?? "", ["Student", "Media"], true);
+        $isCtvTarget = in_array((int)($target["role_id"] ?? 0), [4, 5, 6], true) || in_array($target["role_name"] ?? "", ["Student", "Media"], true);
         if (!$isCtvTarget) {
             $this->json(["success" => false, "message" => "Chỉ được phép xóa hồ sơ tài khoản CTV / Sinh viên."], 403);
             return;
@@ -2418,6 +2423,7 @@ class DashboardController extends BaseController
 
         $sql = "SELECT s.*, 
                        e.title as event_title, 
+                       e.status as event_status,
                        e.banner_url, 
                        e.department as event_department,
                        e.created_by as event_created_by,

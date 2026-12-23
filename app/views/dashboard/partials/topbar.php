@@ -7,9 +7,9 @@
             <!-- Right: Apple-inspired Minimal Action Cluster (4 clean controls) -->
             <div class="d-flex align-items-center gap-2 ms-auto flex-nowrap flex-shrink-0" id="topbarActionCluster">
 
-                <!-- 1. Unified Primary Action: Tạo lịch (+ Dropdown cho Đặt Lịch Ca / Ghi Chú theo role) -->
+                <!-- 1. Unified Primary Action: Tạo lịch (chỉ hiển thị ở trang Lịch Hoạt Động) -->
                 <?php if (!empty($perms['canCreateShift']) || !empty($perms['canCreateNote'])): ?>
-                <div class="dropdown">
+                <div class="dropdown" id="topbarCreateScheduleWrap">
                     <button type="button" class="btn btn-studio-obsidian d-inline-flex align-items-center gap-1.5 dropdown-toggle" id="btnCreateCalendarSchedule" data-bs-toggle="dropdown" aria-expanded="false" style="height: 36px; padding: 0 14px !important; font-size: 12.5px !important;">
                         <i class="bi bi-plus-lg"></i>
                         <span>Tạo lịch</span>
@@ -40,6 +40,12 @@
                     </ul>
                 </div>
                 <?php endif; ?>
+
+                <!-- 1.5. Lệnh nhanh ⌘K (AI Command Bar) -->
+                <button type="button" class="btn d-none d-md-inline-flex align-items-center gap-1.5 flex-shrink-0" id="btnTopbarCommandBar" onclick="PolyMeeAiNative.openCommandBar()" title="Mở AI Command Bar (⌘K / Ctrl+K)" style="height: 36px; padding: 0 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid rgba(15, 23, 42, 0.1); color: #1D1D1F; font-size: 12.5px; font-weight: 600;">
+                    <i class="bi bi-command" style="font-size: 12.5px;"></i>
+                    <span>⌘K</span>
+                </button>
 
                 <!-- 2. Trợ lý AI (Quiet Minimal Pill) -->
                 <button type="button" class="btn btn-topbar-ai d-inline-flex align-items-center gap-1.5 flex-shrink-0" onclick="toggleAiModal()" title="Trợ lý AI PolyMee" style="height: 36px; padding: 0 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid rgba(15, 23, 42, 0.1); color: #1D1D1F; font-size: 12.5px; font-weight: 600;">
@@ -87,17 +93,63 @@
                     }
                     $topbarNotifItems = array_slice($topbarNotifItems, 0, 6);
                 } else {
-                    foreach (array_slice($activityLogs ?? [], 0, 5) as $notif) {
+                    $nowNotifTs = time();
+                    // 1. Minh chứng CTV đã nộp đang chờ nghiệm thu
+                    foreach (($accountingList ?? []) as $ac) {
+                        $hasProof = !empty($ac['proof_image_url']) || !empty($ac['proof_drive_url']);
+                        if ($hasProof && empty($ac['lecturer_verified'])) {
+                            $topbarNotifItems[] = [
+                                'title' => 'Minh chứng chờ nghiệm thu',
+                                'desc' => ($ac['full_name'] ?? 'CTV') . ' • ' . ($ac['shift_name'] ?? 'Ca trực') . (!empty($ac['event_title']) ? ' (' . $ac['event_title'] . ')' : ''),
+                                'time' => !empty($ac['proof_submitted_at']) ? date('d/m/Y H:i', strtotime((string)$ac['proof_submitted_at'])) : 'Chờ duyệt',
+                                'icon' => 'bi-clipboard-check text-warning',
+                                'onclick' => "navigateToPage('submissions')",
+                            ];
+                        } elseif (!empty($perms['canApproveAccounting']) && !empty($ac['lecturer_verified']) && ($ac['school_status'] ?? '') !== 'Signed_Paid' && ($ac['accounting_status'] ?? '') !== 'Paid') {
+                            $topbarNotifItems[] = [
+                                'title' => 'Hồ sơ chờ duyệt chi trả',
+                                'desc' => ($ac['full_name'] ?? 'CTV') . ' • ' . ($ac['event_title'] ?? ''),
+                                'time' => !empty($ac['contract_code']) ? ('HĐ: ' . $ac['contract_code']) : 'Chờ ký duyệt',
+                                'icon' => 'bi-cash-coin text-success',
+                                'onclick' => "navigateToPage('accounting')",
+                            ];
+                        }
+                        if (count($topbarNotifItems) >= 6) break;
+                    }
+
+                    // 2. Các ca trực sắp tới còn thiếu CTV
+                    foreach (($shifts ?? []) as $sh) {
+                        if (count($topbarNotifItems) >= 8) break;
+                        $shStartTs = !empty($sh['start_time']) ? strtotime((string)$sh['start_time']) : false;
+                        if ($shStartTs === false || $shStartTs < $nowNotifTs) continue;
+                        if (strtoupper((string)($sh['shift_type'] ?? 'FACILITY')) === 'NONE') continue;
+                        $approvedQ = (int)($sh['approved_qty'] ?? 0);
+                        $targetQ = max(1, (int)($sh['target_qty'] ?? 1));
+                        if ($approvedQ < $targetQ) {
+                            $shEvId = (int)($sh['event_id'] ?? 0);
+                            $topbarNotifItems[] = [
+                                'title' => 'Ca trực sắp tới còn thiếu CTV',
+                                'desc' => ($sh['name'] ?? 'Ca trực') . ' • ' . ($sh['event_title'] ?? '') . " ({$approvedQ}/{$targetQ} CTV)",
+                                'time' => date('d/m/Y H:i', $shStartTs),
+                                'icon' => 'bi-people-fill text-primary',
+                                'onclick' => "openEventWorkspace({$shEvId}, 2)",
+                            ];
+                        }
+                    }
+
+                    // 3. Nhật ký kiểm toán gần nhất (nếu có quyền Admin)
+                    foreach (array_slice($activityLogs ?? [], 0, 4) as $notif) {
+                        if (count($topbarNotifItems) >= 10) break;
                         $topbarNotifItems[] = [
                             'title' => $notif['action'] ?? 'Hoạt động',
                             'desc' => $notif['description'] ?? 'Ghi nhận hệ thống',
                             'time' => $notif['created_at'] ?? 'Vừa xong',
-                            'icon' => 'bi-dot',
-                            'onclick' => '',
+                            'icon' => 'bi-clock-history text-secondary',
+                            'onclick' => !empty($perms['canViewAuditLogs']) ? "navigateToPage('audit-trail')" : '',
                         ];
                     }
                 }
-                $topbarNotifCount = $isCtvPortalUser ? count($topbarNotifItems) : count($accountingList ?? []);
+                $topbarNotifCount = count($topbarNotifItems);
                 ?>
                 <div class="dropdown">
                     <button class="btn-topbar-bell position-relative d-inline-flex align-items-center justify-content-center" type="button" id="topbarNotificationBtn" data-bs-toggle="dropdown" aria-expanded="false" title="Thông báo hệ thống" style="width: 36px; height: 36px; border-radius: 10px; background: #FFFFFF; border: 1px solid rgba(15, 23, 42, 0.1); color: #1D1D1F;">

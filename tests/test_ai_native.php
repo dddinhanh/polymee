@@ -43,16 +43,23 @@ $pdo = Database::getInstance()->getConnection();
 $origSettings = AiPolicyEngine::getSettings();
 
 try {
-    // 1. Verify all 9 AI-Native tables
+    // 1. Verify all 9 AI-Native tables (compatible with both MySQL and SQLite)
     $aiTables = ['ai_settings', 'ai_tasks', 'ai_approvals', 'ai_audit_logs', 'system_events', 'ai_alerts', 'ai_workflows', 'ai_knowledge_docs', 'ai_memories'];
+    $driver = (string)$pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
     foreach ($aiTables as $tbl) {
-        $exists = (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='{$tbl}'")->fetchColumn();
+        if ($driver === 'mysql') {
+            $stmtChk = $pdo->prepare("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :tbl");
+            $stmtChk->execute([':tbl' => $tbl]);
+            $exists = (bool)$stmtChk->fetchColumn();
+        } else {
+            $exists = (bool)$pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='{$tbl}'")->fetchColumn();
+        }
         aiAssert("1. Bảng AI-Native '{$tbl}' đã khởi tạo", $exists);
     }
 
-    // 1b. Verify 23 tools & openAiSchemas RBAC filtering
+    // 1b. Verify 24 tools & openAiSchemas RBAC filtering
     $allTools = AiToolRegistry::all();
-    aiAssert('1b. Tool Registry có đủ 23 domain tools', count($allTools) === 23, 'Actual: ' . count($allTools));
+    aiAssert('1b. Tool Registry có đủ 24 domain tools', count($allTools) === 24, 'Actual: ' . count($allTools));
 
     // Load Admin & Student users
     $admin = $pdo->query("SELECT u.*, r.name as role_name FROM users u JOIN roles r ON u.role_id = r.id WHERE u.role_id = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC);

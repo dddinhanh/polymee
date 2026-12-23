@@ -181,7 +181,8 @@ $hasBankAcc = !empty($ctvUser['bank_account_number']) || !empty($ctvUser['id_car
 assertTest("Cộng tác viên ({$ctvUser['full_name']} - {$ctvUser['role_name']}) có thông tin CCCD/STK nhận thù lao", $hasBankAcc);
 
 // 7.4. Mô phỏng ghi log phân quyền Admin cấp quyền thành công
-$stmtInsertLog = $db->prepare("INSERT INTO activity_logs (user_id, user_name, user_role, action, target_type, target_id, details, ip_address, created_at) VALUES (:uid, :uname, :urole, 'GRANT_ROLE', 'USER', :tid, :details, '127.0.0.1', datetime('now', 'localtime'))");
+$nowExpr = Database::nowExpr($db);
+$stmtInsertLog = $db->prepare("INSERT INTO activity_logs (user_id, user_name, user_role, action, target_type, target_id, details, ip_address, created_at) VALUES (:uid, :uname, :urole, 'GRANT_ROLE', 'USER', :tid, :details, '127.0.0.1', {$nowExpr})");
 $stmtInsertLog->execute([
     ':uid' => $adminUser['id'],
     ':uname' => $adminUser['full_name'],
@@ -194,7 +195,7 @@ assertTest("Ghi nhận sự kiện GRANT_ROLE vào Audit Trail thành công", (i
 // 7.5. Mô phỏng chức năng CTV xóa tài khoản cá nhân (is_active = 0 & audit log)
 $tempCtvEmail = "test_delete_" . time() . "@fpt.edu.vn";
 $tempStudentCode = 'PI' . substr((string)(time() . rand(100, 999)), -5);
-$db->prepare("INSERT INTO users (role_id, student_code, full_name, email, password_hash, is_active, created_at) VALUES (4, :code, 'CTV Test Xóa', :email, 'hash', 1, datetime('now', 'localtime'))")->execute([':code' => $tempStudentCode, ':email' => $tempCtvEmail]);
+$db->prepare("INSERT INTO users (role_id, student_code, full_name, email, password_hash, is_active, created_at) VALUES (4, :code, 'CTV Test Xóa', :email, 'hash', 1, {$nowExpr})")->execute([':code' => $tempStudentCode, ':email' => $tempCtvEmail]);
 $tempUid = (int)$db->lastInsertId();
 
 $stmtDel = $db->prepare("UPDATE users SET is_active = 0 WHERE id = :uid");
@@ -204,12 +205,12 @@ $stmtCheckDel = $db->prepare("SELECT is_active FROM users WHERE id = :uid");
 $stmtCheckDel->execute([':uid' => $tempUid]);
 $delStatus = (int)$stmtCheckDel->fetchColumn();
 
-$db->prepare("INSERT INTO activity_logs (user_id, user_name, user_role, action, target_type, target_id, details, ip_address, created_at) VALUES (:uid, 'CTV Test Xóa', 'Student', 'DELETE_ACCOUNT', 'USER', :uid, 'Xóa tài khoản cá nhân CTV thành công', '127.0.0.1', datetime('now', 'localtime'))")->execute([':uid' => $tempUid]);
+$db->prepare("INSERT INTO activity_logs (user_id, user_name, user_role, action, target_type, target_id, details, ip_address, created_at) VALUES (:uid1, 'CTV Test Xóa', 'Student', 'DELETE_ACCOUNT', 'USER', :uid2, 'Xóa tài khoản cá nhân CTV thành công', '127.0.0.1', {$nowExpr})")->execute([':uid1' => $tempUid, ':uid2' => $tempUid]);
 
 assertTest("Xóa tài khoản cá nhân CTV thành công (Vô hiệu hóa is_active=0 và lưu log DELETE_ACCOUNT)", $delStatus === 0);
 
 // 7.6. Giảng viên gửi email nhắc nhở nộp minh chứng cho CTV chưa nộp
-$db->prepare("INSERT INTO activity_logs (user_id, user_name, user_role, action, target_type, target_id, details, ip_address, created_at) VALUES (2, 'Thầy Phan Hoàng Khải', 'Organizer', 'REMIND_PROOF', 'ASSIGNMENT', 1, 'Giảng viên gửi email tự động nhắc nhở CTV nộp minh chứng ca trực', '127.0.0.1', datetime('now', 'localtime'))")->execute();
+$db->prepare("INSERT INTO activity_logs (user_id, user_name, user_role, action, target_type, target_id, details, ip_address, created_at) VALUES (2, 'Thầy Phan Hoàng Khải', 'Organizer', 'REMIND_PROOF', 'ASSIGNMENT', 1, 'Giảng viên gửi email tự động nhắc nhở CTV nộp minh chứng ca trực', '127.0.0.1', {$nowExpr})")->execute();
 $remindLogId = (int)$db->lastInsertId();
 assertTest("Giảng viên gửi email nhắc nhở CTV nộp minh chứng (Ghi vết REMIND_PROOF vào Audit Trail)", $remindLogId > 0);
 echo "\n";

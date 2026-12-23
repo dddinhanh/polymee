@@ -26,37 +26,139 @@ class AiToolRegistry
             'get_events_overview' => [
                 'name' => 'get_events_overview',
                 'group' => 'Events',
-                'description' => 'Lấy danh sách các sự kiện đang mở và sắp diễn ra kèm địa điểm, số ca trực và tỷ lệ lấp đầy CTV.',
+                'description' => 'Lấy danh sách các sự kiện kèm địa điểm, thời gian, số ca trực và số slot CTV/Media còn trống. Mặc định chỉ lấy sự kiện sắp diễn ra (start_time >= hiện tại). Hỗ trợ lọc chỉ lấy sự kiện còn slot trống (only_open_slots=true) và theo loại ca (shift_type: ALL, FACILITY, MEDIA).',
                 'required_capabilities' => [],
                 'risk_level' => 'read',
                 'reversible' => false,
                 'parameters' => [
                     'type' => 'object',
                     'properties' => [
-                        'keyword' => ['type' => 'string'],
+                        'keyword' => ['type' => 'string', 'description' => 'Từ khóa tìm theo tên/mô tả sự kiện (tùy chọn)'],
+                        'upcoming_only' => ['type' => 'boolean', 'description' => 'true (mặc định): chỉ lấy sự kiện sắp diễn ra từ thời điểm hiện tại trở đi; false: lấy cả sự kiện đã qua'],
+                        'only_open_slots' => ['type' => 'boolean', 'description' => 'true: chỉ lấy sự kiện còn ít nhất 1 vị trí/slot chưa đủ chỉ tiêu'],
+                        'shift_type' => ['type' => 'string', 'enum' => ['ALL', 'FACILITY', 'MEDIA'], 'description' => 'Lọc theo loại ca tuyển: MEDIA (CTV Media), FACILITY (CTV Hậu cần/Thường), hoặc ALL'],
                     ],
                 ],
                 'execute' => static function (array $args): array {
                     $eventModel = new EventModel();
+                    $pdo = Database::getInstance()->getConnection();
                     $kw = isset($args['keyword']) ? trim((string)$args['keyword']) : null;
+                    $upcomingOnly = array_key_exists('upcoming_only', $args) ? (bool)$args['upcoming_only'] : true;
+                    $onlyOpenSlots = !empty($args['only_open_slots']);
+                    $shiftTypeFilter = strtoupper(trim((string)($args['shift_type'] ?? 'ALL')));
+                    if (!in_array($shiftTypeFilter, ['ALL', 'FACILITY', 'MEDIA'], true)) {
+                        $shiftTypeFilter = 'ALL';
+                    }
+
+                    $nowTs = time();
+                    $nowStr = date('Y-m-d H:i:s', $nowTs);
                     $events = $eventModel->getEventsWithDetails($kw ?: null);
-                    $compact = array_map(static fn(array $e): array => [
-                        'id' => (int)($e['id'] ?? 0),
-                        'title' => (string)($e['title'] ?? ''),
-                        'department' => (string)($e['department'] ?? ''),
-                        'location_name' => (string)($e['location_name'] ?? ''),
-                        'start_time' => (string)($e['start_time'] ?? ''),
-                        'end_time' => (string)($e['end_time'] ?? ''),
-                        'status' => (string)($e['status'] ?? ''),
-                        'total_shifts' => (int)($e['total_shifts'] ?? 0),
-                        'total_ctv_approved' => (int)($e['total_ctv_approved'] ?? 0),
-                        'total_ctv_target' => (int)($e['total_ctv_target'] ?? 0),
-                        'verified_assignments' => (int)($e['verified_assignments'] ?? 0),
-                        'total_assignments' => (int)($e['total_assignments'] ?? 0),
-                        'estimated_budget' => (int)($e['estimated_budget'] ?? 0),
-                        'paid_budget' => (int)($e['paid_budget'] ?? 0),
-                    ], array_slice($events, 0, 12));
+
+                    // Nạp chi tiết ca trực theo sự kiện để tính chính xác slot còn trống theo FACILITY / MEDIA
+                    $shiftsRows = $pdo->query("
+                        SELECT id, event_id, name, shift_type, start_time, end_time, target_qty, approved_qty, remuneration_amount
+                        FROM shifts
+                        ORDER BY start_time ASC
+                    ")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+                    $shiftsByEvent = [];
+                    foreach ($shiftsRows as $s) {
+                        $eid = (int)$s['event_id'];
+                        $shiftsByEvent[$eid][] = $s;
+                    }
+
+                    $compact = [];
+                    foreach ($events as $e) {
+                        $eid = (int)($e['id'] ?? 0);
+                        $status = (string)($e['status'] ?? '');
+                        $startStr = (string)($e['start_time'] ?? '');
+                        $startTs = $startStr !== '' ? strtotime($startStr) : false;
+
+                        if ($upcomingOnly) {
+                            if (in_array($status, ['Cancelled', 'Completed'], true)) {
+                                continue;
+                            }
+                            if ($startTs === false || $startTs < $nowTs) {
+                                continue;
+                            }
+                        }
+
+                        $evShifts = $shiftsByEvent[$eid] ?? [];
+                        $facTarget = 0; $facApproved = 0; $facOpen = 0;
+                        $medTarget = 0; $medApproved = 0; $medOpen = 0;
+                        $matchingOpenShifts = [];
+
+                        foreach ($evShifts as $sh) {
+                            $st = strtoupper(trim((string)($sh['shift_type'] ?? 'FACILITY')));
+                            $tq = max(0, (int)($sh['target_qty'] ?? 0));
+                            $aq = max(0, (int)($sh['approved_qty'] ?? 0));
+                            $open = max(0, $tq - $aq);
+
+                            if ($st === 'MEDIA') {
+                                $medTarget += $tq;
+                                $medApproved += $aq;
+                                $medOpen += $open;
+                            } elseif ($st === 'FACILITY') {
+                                $facTarget += $tq;
+                                $facApproved += $aq;
+                                $facOpen += $open;
+                            }
+
+                            $typeMatches = ($shiftTypeFilter === 'ALL') || ($st === $shiftTypeFilter);
+                            if ($typeMatches && (!$onlyOpenSlots || $open > 0)) {
+                                $matchingOpenShifts[] = [
+                                    'shift_id' => (int)$sh['id'],
+                                    'name' => (string)$sh['name'],
+                                    'shift_type' => $st,
+                                    'start_time' => (string)$sh['start_time'],
+                                    'end_time' => (string)$sh['end_time'],
+                                    'approved_qty' => $aq,
+                                    'target_qty' => $tq,
+                                    'open_slots' => $open,
+                                    'remuneration_amount' => (int)($sh['remuneration_amount'] ?? 0),
+                                ];
+                            }
+                        }
+
+                        $totalOpen = $facOpen + $medOpen;
+                        if ($shiftTypeFilter === 'MEDIA') {
+                            if ($medTarget <= 0) continue;
+                            if ($onlyOpenSlots && $medOpen <= 0) continue;
+                        } elseif ($shiftTypeFilter === 'FACILITY') {
+                            if ($facTarget <= 0) continue;
+                            if ($onlyOpenSlots && $facOpen <= 0) continue;
+                        } elseif ($onlyOpenSlots && $totalOpen <= 0) {
+                            continue;
+                        }
+
+                        $compact[] = [
+                            'id' => $eid,
+                            'title' => (string)($e['title'] ?? ''),
+                            'department' => (string)($e['department'] ?? ''),
+                            'location_name' => (string)($e['location_name'] ?? ''),
+                            'start_time' => $startStr,
+                            'end_time' => (string)($e['end_time'] ?? ''),
+                            'status' => $status,
+                            'total_shifts' => (int)($e['total_shifts'] ?? 0),
+                            'total_ctv_approved' => (int)($e['total_ctv_approved'] ?? 0),
+                            'total_ctv_target' => (int)($e['total_ctv_target'] ?? 0),
+                            'total_open_slots' => $totalOpen,
+                            'facility_slots' => ['approved' => $facApproved, 'target' => $facTarget, 'open' => $facOpen],
+                            'media_slots' => ['approved' => $medApproved, 'target' => $medTarget, 'open' => $medOpen],
+                            'matching_shifts' => $matchingOpenShifts,
+                        ];
+
+                        if (count($compact) >= 12) {
+                            break;
+                        }
+                    }
+
                     return [
+                        'current_time' => $nowStr,
+                        'filters_applied' => [
+                            'upcoming_only' => $upcomingOnly,
+                            'only_open_slots' => $onlyOpenSlots,
+                            'shift_type' => $shiftTypeFilter,
+                        ],
                         'stats' => $eventModel->getDashboardStats(),
                         'events' => $compact,
                     ];
@@ -87,6 +189,143 @@ class AiToolRegistry
                         $bookings = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
                     }
                     return ['rooms' => $rooms, 'bookings' => $bookings, 'date' => $date];
+                },
+            ],
+
+            'prepare_shift_registration' => [
+                'name' => 'prepare_shift_registration',
+                'group' => 'CTV',
+                'description' => 'Chuẩn bị thẻ xác nhận đăng ký ca trực cho sinh viên/CTV/Media trước khi ghi CSDL. Gọi tool này khi người dùng nhờ đăng ký vào một sự kiện hoặc ca trực cụ thể.',
+                'required_capabilities' => ['canRegisterShift'],
+                'risk_level' => 'read',
+                'reversible' => false,
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'shift_id' => ['type' => 'integer', 'description' => 'ID ca trực cụ thể (nếu biết)'],
+                        'event_id' => ['type' => 'integer', 'description' => 'ID sự kiện muốn đăng ký'],
+                        'event_title' => ['type' => 'string', 'description' => 'Tên sự kiện muốn đăng ký (nếu chưa rõ ID)'],
+                    ],
+                ],
+                'execute' => static function (array $args, array $actor): array {
+                    $pdo = Database::getInstance()->getConnection();
+                    $userId = (int)($actor['id'] ?? 0);
+                    $perms = RolePermissionHelper::getPermissions($actor);
+                    $preferredType = (($perms['role'] ?? '') === 'MEDIA') ? 'MEDIA' : 'FACILITY';
+
+                    // Kiểm tra hồ sơ định danh trước
+                    $stmtProfile = $pdo->prepare("SELECT u.*, r.name as role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.id = :uid LIMIT 1");
+                    $stmtProfile->execute([':uid' => $userId]);
+                    $freshUser = $stmtProfile->fetch(PDO::FETCH_ASSOC) ?: $actor;
+                    $profileGate = RolePermissionHelper::evaluateProfileCompleteness($freshUser, $perms);
+                    if (!empty($profileGate['gateBlocksShift'])) {
+                        return ['ready' => false, 'error' => $profileGate['message'] ?? 'Hồ sơ CTV chưa hoàn thiện (CCCD/VNeID/Ngân hàng).'];
+                    }
+
+                    $shiftId = (int)($args['shift_id'] ?? 0);
+                    $eventId = (int)($args['event_id'] ?? 0);
+                    $eventTitle = trim((string)($args['event_title'] ?? ''));
+
+                    $shift = null;
+                    if ($shiftId > 0) {
+                        $stmt = $pdo->prepare("
+                            SELECT s.*, e.title AS event_title, e.status AS event_status, l.name AS location_name
+                            FROM shifts s
+                            INNER JOIN events e ON s.event_id = e.id
+                            LEFT JOIN locations l ON e.location_id = l.id
+                            WHERE s.id = :sid LIMIT 1
+                        ");
+                        $stmt->execute([':sid' => $shiftId]);
+                        $shift = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+                    } else {
+                        if ($eventId <= 0 && $eventTitle !== '') {
+                            $stmtEv = $pdo->prepare("
+                                SELECT id FROM events
+                                WHERE status NOT IN ('Cancelled', 'Completed')
+                                  AND LOWER(title) LIKE :kw
+                                ORDER BY start_time ASC LIMIT 1
+                            ");
+                            $stmtEv->execute([':kw' => '%' . mb_strtolower($eventTitle, 'UTF-8') . '%']);
+                            $eventId = (int)$stmtEv->fetchColumn();
+                        }
+
+                        if ($eventId > 0) {
+                            $stmt = $pdo->prepare("
+                                SELECT s.*, e.title AS event_title, e.status AS event_status, l.name AS location_name
+                                FROM shifts s
+                                INNER JOIN events e ON s.event_id = e.id
+                                LEFT JOIN locations l ON e.location_id = l.id
+                                WHERE s.event_id = :eid
+                                ORDER BY CASE WHEN UPPER(s.shift_type) = :pref THEN 0 ELSE 1 END, s.start_time ASC
+                            ");
+                            $stmt->execute([':eid' => $eventId, ':pref' => $preferredType]);
+                            $candidates = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+                            foreach ($candidates as $cand) {
+                                $open = max(0, (int)$cand['target_qty'] - (int)$cand['approved_qty']);
+                                if ($open > 0 && strtoupper((string)$cand['shift_type']) === $preferredType) {
+                                    $shift = $cand;
+                                    break;
+                                }
+                            }
+                            if (!$shift) {
+                                foreach ($candidates as $cand) {
+                                    if (max(0, (int)$cand['target_qty'] - (int)$cand['approved_qty']) > 0) {
+                                        $shift = $cand;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (!$shift && !empty($candidates)) {
+                                $shift = $candidates[0];
+                            }
+                        }
+                    }
+
+                    if (!$shift) {
+                        return ['ready' => false, 'error' => 'Không tìm thấy sự kiện hoặc ca trực phù hợp để đăng ký. Bạn hãy nêu rõ tên sự kiện hoặc ca trực nhé.'];
+                    }
+
+                    if (strtotime((string)$shift['start_time']) < time()) {
+                        return ['ready' => false, 'error' => "Ca trực \"{$shift['name']}\" của sự kiện \"{$shift['event_title']}\" đã qua thời gian diễn ra."];
+                    }
+
+                    $openSlots = max(0, (int)$shift['target_qty'] - (int)$shift['approved_qty']);
+                    if ($openSlots <= 0) {
+                        return ['ready' => false, 'error' => "Ca trực \"{$shift['name']}\" của sự kiện \"{$shift['event_title']}\" hiện đã đủ chỉ tiêu ({$shift['approved_qty']}/{$shift['target_qty']})."];
+                    }
+
+                    // Kiểm tra đã đăng ký chưa
+                    $stmtDup = $pdo->prepare("SELECT id FROM shift_assignments WHERE shift_id = :sid AND user_id = :uid LIMIT 1");
+                    $stmtDup->execute([':sid' => (int)$shift['id'], ':uid' => $userId]);
+                    if ($stmtDup->fetchColumn()) {
+                        return ['ready' => false, 'error' => "Bạn đã đăng ký ca trực \"{$shift['name']}\" của sự kiện \"{$shift['event_title']}\" rồi."];
+                    }
+
+                    // Kiểm tra xung đột lịch
+                    $collision = new CollisionService();
+                    $chk = $collision->checkStudentShiftConflict($userId, (string)$shift['start_time'], (string)$shift['end_time']);
+                    if (!empty($chk['has_conflict'])) {
+                        return ['ready' => false, 'error' => $chk['message'] ?? 'Ca trực này bị trùng lịch với ca bạn đã đăng ký trước đó.'];
+                    }
+
+                    return [
+                        'ready' => true,
+                        'shift' => [
+                            'shift_id' => (int)$shift['id'],
+                            'event_id' => (int)$shift['event_id'],
+                            'event_title' => (string)$shift['event_title'],
+                            'name' => (string)$shift['name'],
+                            'shift_type' => strtoupper((string)($shift['shift_type'] ?? 'FACILITY')),
+                            'start_time' => (string)$shift['start_time'],
+                            'end_time' => (string)$shift['end_time'],
+                            'location_name' => (string)($shift['location_name'] ?? 'FPT Polytechnic'),
+                            'approved_qty' => (int)$shift['approved_qty'],
+                            'target_qty' => (int)$shift['target_qty'],
+                            'open_slots' => $openSlots,
+                            'remuneration_amount' => (int)($shift['remuneration_amount'] ?? 0),
+                            'points' => (int)($shift['points'] ?? 10),
+                        ],
+                    ];
                 },
             ],
 

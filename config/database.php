@@ -6,8 +6,21 @@
 
 declare(strict_types=1);
 
-// Chế độ CSDL: 'sqlite' (chạy ngay không cần cài đặt MySQL), 'mysql', hoặc 'sqlsrv'
-define('DB_CONNECTION', getenv('DB_CONNECTION') ?: 'sqlite');
+// Chế độ CSDL ưu tiên: 'mysql' (Docker MySQL), tự động dự phòng sang 'sqlite' nếu không kết nối được MySQL.
+// Vẫn hỗ trợ ép buộc qua biến môi trường DB_CONNECTION ('mysql', 'sqlite', hoặc 'sqlsrv').
+define('DB_CONNECTION', getenv('DB_CONNECTION') ?: 'mysql');
+
+// Tự động chuyển sang SQLite dự phòng nếu MySQL không khả dụng (Docker chưa chạy)
+define(
+    'DB_FALLBACK_TO_SQLITE',
+    filter_var(
+        getenv('DB_FALLBACK_TO_SQLITE') !== false ? getenv('DB_FALLBACK_TO_SQLITE') : 'true',
+        FILTER_VALIDATE_BOOLEAN
+    )
+);
+
+// Thời gian chờ tối đa (giây) khi thử kết nối MySQL trước khi chuyển sang SQLite
+define('DB_MYSQL_TIMEOUT', (int)(getenv('DB_MYSQL_TIMEOUT') ?: 2));
 
 // Cấu hình SQLite (tệp lưu trong thư mục database)
 define('DB_SQLITE_PATH', APP_ROOT . '/database/polymee.sqlite');

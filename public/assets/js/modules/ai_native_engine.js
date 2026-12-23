@@ -718,6 +718,39 @@
                 return `<div class="border rounded-3 p-2.5 bg-light"><div class="fw-semibold mb-2" style="font-size: 11.5px;">${esc(block.title || 'Biểu đồ')}</div>${bars}</div>`;
             }
 
+            if (type === 'confirm_shift_register' && block.shift) {
+                const sh = block.shift;
+                const typeLabel = (String(sh.shift_type || '').toUpperCase() === 'MEDIA') ? 'CTV Media' : 'CTV Hậu cần';
+                const remText = Number(sh.remuneration_amount || 0).toLocaleString('vi-VN') + 'đ';
+                return `
+                    <div class="pm-ai-confirm-shift rounded-3 p-3 border mt-1" style="background: #FFFBEB; border-color: #FDE68A !important;">
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-1.5">
+                            <span class="fw-bold text-dark" style="font-size: 12.5px;"><i class="bi bi-calendar-check text-warning me-1.5"></i>Xác nhận đăng ký ca trực</span>
+                            <span class="badge rounded-pill bg-white text-dark border" style="font-size: 10.5px;">${esc(typeLabel)}</span>
+                        </div>
+                        <div class="bg-white rounded-2 p-2.5 border mb-2" style="font-size: 12px;">
+                            <div class="fw-bold text-dark mb-1">${esc(sh.event_title || '')}</div>
+                            <div class="text-muted mb-0.5"><i class="bi bi-briefcase me-1"></i><strong>${esc(sh.name || '')}</strong></div>
+                            <div class="text-muted mb-0.5"><i class="bi bi-clock me-1"></i>${esc(sh.start_time || '')} → ${esc(sh.end_time || '')}</div>
+                            <div class="text-muted mb-0.5"><i class="bi bi-geo-alt me-1"></i>${esc(sh.location_name || '')}</div>
+                            <div class="d-flex flex-wrap gap-2 mt-1.5">
+                                <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 10.5px;">Còn ${esc(sh.open_slots)}/${esc(sh.target_qty)} slot</span>
+                                <span class="badge bg-light text-dark border" style="font-size: 10.5px;">Thù lao: ${esc(remText)}</span>
+                                <span class="badge bg-light text-dark border" style="font-size: 10.5px;">+${esc(sh.points || 10)} điểm tích cực</span>
+                            </div>
+                        </div>
+                        <div class="pm-ai-confirm-actions d-flex align-items-center gap-2">
+                            <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-semibold" style="font-size: 11.5px;" data-shift-id="${esc(sh.shift_id)}" onclick="PolyMeeAiNative.confirmShiftRegister(this.getAttribute('data-shift-id'), this)">
+                                <i class="bi bi-check2-circle me-1"></i>Xác nhận đăng ký
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" style="font-size: 11.5px;" onclick="PolyMeeAiNative.cancelShiftRegister(this)">
+                                Hủy
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
             if (type === 'create_event_form') {
                 const defs = block.defaults || {};
                 const locs = Array.isArray(block.locations) ? block.locations : [];
@@ -804,6 +837,65 @@
             }
 
             return '';
+        },
+
+        cancelShiftRegister(btn) {
+            const card = btn?.closest('.pm-ai-confirm-shift');
+            const actions = card?.querySelector('.pm-ai-confirm-actions');
+            if (actions) {
+                actions.innerHTML = '<span class="text-muted" style="font-size: 11.5px;"><i class="bi bi-x-circle me-1"></i>Đã hủy yêu cầu đăng ký.</span>';
+            }
+            this.saveCopilotHistory();
+        },
+
+        async confirmShiftRegister(shiftId, btn) {
+            const card = btn?.closest('.pm-ai-confirm-shift');
+            const actions = card?.querySelector('.pm-ai-confirm-actions');
+            const box = document.getElementById('aiCopilotMessages');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang đăng ký...';
+            }
+
+            try {
+                const res = await apiPost('/aiAssistant/confirmShiftRegistration', { shift_id: Number(shiftId) });
+                if (res && res.success) {
+                    if (actions) {
+                        actions.innerHTML = '<span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5" style="font-size: 11px;"><i class="bi bi-check-circle-fill me-1"></i>Đã xác nhận &amp; đăng ký thành công</span>';
+                    }
+                    if (box) {
+                        const sh = res.shift || {};
+                        const replyCard = document.createElement('div');
+                        replyCard.className = 'pm-ai-card';
+                        replyCard.innerHTML = `
+                            <div class="pm-ai-md">
+                                <p><strong>Đăng ký thành công!</strong> ${esc(res.message || 'Bạn đã đăng ký ca trực thành công.')}</p>
+                                ${sh.start_time ? `<p class="text-muted mb-1" style="font-size: 11.5px;"><i class="bi bi-clock me-1"></i>${esc(sh.start_time)} → ${esc(sh.end_time || '')} · ${esc(sh.location_name || '')}</p>` : ''}
+                            </div>
+                            <div class="d-flex gap-2 mt-1">
+                                <button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-semibold" style="font-size: 11.5px;" onclick="PolyMeeAiNative.navigateFromAi('my-shifts')"><i class="bi bi-arrow-right-circle me-1"></i>Mở Việc Của Tôi</button>
+                                <button type="button" class="btn btn-sm btn-light border rounded-pill px-2.5" style="font-size: 11.5px;" onclick="window.location.reload()">Tải lại lịch</button>
+                            </div>
+                        `;
+                        box.appendChild(replyCard);
+                        box.scrollTop = box.scrollHeight;
+                    }
+                    this.conversationHistory.push({ role: 'assistant', content: String(res.message || 'Đã đăng ký ca trực thành công.') });
+                    this.saveCopilotHistory();
+                    if (typeof global.showToast === 'function') {
+                        global.showToast(res.message || 'Đăng ký ca trực thành công!', 'success');
+                    }
+                } else {
+                    if (actions) {
+                        actions.innerHTML = `<div class="alert alert-danger py-1.5 px-2.5 mb-0 w-100" style="font-size: 11.5px;">${esc((res && res.message) || 'Không thể đăng ký ca trực.')}</div>`;
+                    }
+                    this.saveCopilotHistory();
+                }
+            } catch (err) {
+                if (actions) {
+                    actions.innerHTML = `<div class="alert alert-danger py-1.5 px-2.5 mb-0 w-100" style="font-size: 11.5px;">${esc(err.message || 'Lỗi kết nối khi đăng ký ca trực.')}</div>`;
+                }
+            }
         },
 
         buildShiftFormRowHtml(sh = {}) {

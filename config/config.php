@@ -28,7 +28,7 @@ if (is_file($envFile) && is_readable($envFile)) {
         }
         [$envKey, $envVal] = array_map('trim', explode('=', $envLine, 2));
         $envVal = trim($envVal, "\"'");
-        if ($envKey !== '' && getenv($envKey) === false) {
+        if ($envKey !== '' && (getenv($envKey) === false || getenv($envKey) === '')) {
             putenv("{$envKey}={$envVal}");
             $_ENV[$envKey] = $envVal;
         }

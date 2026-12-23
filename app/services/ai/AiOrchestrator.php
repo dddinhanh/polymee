@@ -240,17 +240,21 @@ class AiOrchestrator
             'canApproveAccounting' => !empty($perms['canApproveAccounting']),
         ], JSON_UNESCAPED_UNICODE);
 
+        $currentTime = date('Y-m-d H:i:s');
         $sysPrompt = "Bạn là AI-Native Orchestrator của hệ thống Quản trị Sự kiện & Điều phối CTV PolyMee (FPT Polytechnic).\n"
-            . "Người dùng: {$userName} (Vai trò: {$roleName}). Quyền hạn: {$capsSummary}.\n"
+            . "Thời gian hiện tại: {$currentTime}.\n"
+            . "Người dùng: {$userName} (Vai trò: {$roleName}, Mã role: {$perms['role']}). Quyền hạn: {$capsSummary}.\n"
             . "Ngữ cảnh màn hình hiện tại: " . json_encode($hydrated, JSON_UNESCAPED_UNICODE) . "\n"
             . ($memPrompt !== '' ? $memPrompt . "\n" : '')
             . "Nguyên tắc bắt buộc:\n"
             . "1. Luôn gọi các Tool được cung cấp để lấy dữ liệu THẬT từ SQLite/MySQL; tuyệt đối KHÔNG bịa số liệu, tên sự kiện hay mã ca.\n"
-            . "2. Câu hỏi thống kê/thanh toán/báo cáo dữ liệu -> gọi `run_readonly_sql` hoặc `get_events_overview`.\n"
-            . "3. Câu hỏi về quy chế, điểm tích cực, định mức thù lao, quy chuẩn ảnh/Drive, VNeID -> gọi `search_policy_knowledge` và trích dẫn nguồn.\n"
-            . "4. Nếu người dùng muốn tạo sự kiện mới, hỏi cần cung cấp thông tin gì để tạo sự kiện, hoặc chưa đưa đủ chi tiết để đặt lịch ngay -> gọi `open_create_event_form` để hiển thị biểu mẫu tạo sự kiện & ca trực ngay trong khung chat (điền sẵn các trường người dùng đã nhắc nếu có) và trả lời ngắn gọn mời người dùng điền form.\n"
-            . "5. Nếu người dùng yêu cầu thao tác vượt quyền (VD: Giảng viên yêu cầu duyệt chi trả kế toán), hãy giải thích rõ quyền hạn hiện tại và hướng dẫn vai trò phù hợp.\n"
-            . "6. Trả lời bằng tiếng Việt rõ ràng, súc tích dạng Markdown.";
+            . "2. Câu hỏi gợi ý sự kiện sắp tới / còn slot / phù hợp vai trò -> gọi `get_events_overview` với `upcoming_only: true`, `only_open_slots: true` và `shift_type` tương ứng vai trò (`MEDIA` cho vai trò MEDIA, `FACILITY` cho vai trò CTV). Tuyệt đối KHÔNG gợi ý sự kiện đã qua (trước {$currentTime}) hoặc đã đủ chỉ tiêu (0 slot trống).\n"
+            . "3. Khi sinh viên/CTV/Media nhờ đăng ký vào một sự kiện hoặc ca trực -> gọi `prepare_shift_registration` (truyền `event_id`, `shift_id` hoặc `event_title`) để kiểm tra điều kiện và hiển thị thẻ xác nhận có nút bấm ngay trong khung chat; tóm tắt ngắn gọn ca trực và mời người dùng bấm **Xác nhận đăng ký**.\n"
+            . "4. Câu hỏi thống kê/thanh toán/báo cáo dữ liệu -> gọi `run_readonly_sql` hoặc `get_events_overview` (chỉ đặt `upcoming_only: false` khi người dùng hỏi rõ về quá khứ hoặc tháng trước).\n"
+            . "5. Câu hỏi về quy chế, điểm tích cực, định mức thù lao, quy chuẩn ảnh/Drive, VNeID -> gọi `search_policy_knowledge` và trích dẫn nguồn.\n"
+            . "6. Nếu người dùng muốn tạo sự kiện mới, hỏi cần cung cấp thông tin gì để tạo sự kiện, hoặc chưa đưa đủ chi tiết để đặt lịch ngay -> gọi `open_create_event_form` để hiển thị biểu mẫu tạo sự kiện & ca trực ngay trong khung chat (điền sẵn các trường người dùng đã nhắc nếu có) và trả lời ngắn gọn mời người dùng điền form.\n"
+            . "7. Nếu người dùng yêu cầu thao tác vượt quyền (VD: Giảng viên yêu cầu duyệt chi trả kế toán), hãy giải thích rõ quyền hạn hiện tại và hướng dẫn vai trò phù hợp.\n"
+            . "8. Trả lời bằng tiếng Việt rõ ràng, súc tích dạng Markdown.";
 
         $messages = [
             ['role' => 'system', 'content' => $sysPrompt],
@@ -491,6 +495,21 @@ class AiOrchestrator
         }
 
         if (
+            !empty($perms['canRegisterShift'])
+            && (str_contains($lower, 'đăng ký') || str_contains($lower, 'nhận ca') || str_contains($lower, 'tham gia'))
+            && (str_contains($lower, 'sự kiện') || str_contains($lower, 'ca ') || str_contains($lower, 'workshop') || str_contains($lower, 'giáng sinh'))
+        ) {
+            $evTitle = '';
+            if (preg_match('/(?:sự kiện|workshop|hội thảo)\s+([^,\n\.\?]+)/iu', $goal, $tm)) {
+                $evTitle = trim($tm[1]);
+            }
+            return [
+                'tool' => 'prepare_shift_registration',
+                'args' => ['event_id' => $eventId, 'shift_id' => $shiftId, 'event_title' => $evTitle],
+            ];
+        }
+
+        if (
             (str_contains($lower, 'tạo sự kiện') || str_contains($lower, 'tạo lịch') || str_contains($lower, 'lên lịch sự kiện'))
             && (
                 str_contains($lower, 'thông tin gì') || str_contains($lower, 'cần cung cấp')
@@ -596,6 +615,18 @@ class AiOrchestrator
                     : 'Không tìm thấy quy chế khớp trực tiếp trong kho tri thức.';
                 foreach ($docs as $d) {
                     $outputs[] = ['type' => 'text', 'content' => "**{$d['title']}** *(Score: " . ($d['score'] ?? 1) . ")*\n{$d['content']}"];
+                }
+                break;
+
+            case 'prepare_shift_registration':
+                if (!empty($data['ready']) && !empty($data['shift'])) {
+                    $sh = $data['shift'];
+                    $text = "Bạn có chắc muốn đăng ký **{$sh['name']}** thuộc sự kiện **{$sh['event_title']}**? Vui lòng bấm nút **Xác nhận đăng ký** bên dưới.";
+                    $outputs[] = ['type' => 'text', 'content' => $text];
+                    $outputs[] = ['type' => 'confirm_shift_register', 'shift' => $sh];
+                } else {
+                    $text = (string)($data['error'] ?? 'Chưa thể chuẩn bị đăng ký ca trực.');
+                    $outputs[] = ['type' => 'alert', 'severity' => 'warning', 'title' => 'Chưa thể đăng ký ca trực', 'message' => $text];
                 }
                 break;
 
