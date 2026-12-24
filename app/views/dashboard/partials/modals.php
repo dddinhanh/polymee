@@ -255,39 +255,29 @@
                             </div>
                         </div>
 
-                        <!-- Gallery Ảnh minh chứng (Gọn: 4 ảnh mặc định + nút xem thêm) -->
+                        <!-- Gallery Ảnh / Link minh chứng (Nạp động 100% từ dữ liệu thực) -->
                         <div>
                             <div class="d-flex align-items-center justify-content-between mb-2">
-                                <span class="fw-semibold text-dark" style="font-size: 13px;">Ảnh minh chứng (<span id="vfPhotoCount">8</span>)</span>
-                                <div class="d-flex align-items-center gap-1.5">
-                                    <button type="button" class="btn btn-sm btn-light border px-2 py-1" id="vfToggleGalleryBtn" onclick="toggleVfGalleryExpand()" style="font-size: 11.5px; border-radius: 7px;">
-                                        Xem tất cả (8)
+                                <span class="fw-semibold text-dark" style="font-size: 13px;">Minh chứng đã nộp (<span id="vfPhotoCount">0</span>)</span>
+                                <div class="d-flex align-items-center gap-1.5" id="vfGalleryActionBar">
+                                    <button type="button" class="btn btn-sm btn-light border px-2 py-1 d-none" id="vfToggleGalleryBtn" onclick="toggleVfGalleryExpand()" style="font-size: 11.5px; border-radius: 7px;">
+                                        Xem tất cả
                                     </button>
-                                    <button type="button" class="btn btn-sm btn-light border px-2 py-1" onclick="downloadAllProofPhotos()" title="Tải xuống tất cả" style="font-size: 11.5px; border-radius: 7px;">
-                                        <i class="bi bi-download"></i>
-                                    </button>
-                                    <button type="button" class="btn btn-sm btn-light border px-2 py-1" onclick="expandProofFullscreen()" title="Xem toàn màn hình" style="font-size: 11.5px; border-radius: 7px;">
+                                    <button type="button" class="btn btn-sm btn-light border px-2 py-1 d-none" id="vfFullscreenBtn" onclick="expandProofFullscreen()" title="Xem phóng to" style="font-size: 11.5px; border-radius: 7px;">
                                         <i class="bi bi-arrows-fullscreen"></i>
                                     </button>
                                 </div>
                             </div>
                             <div class="proof-photo-grid is-compact" id="vfPhotoGrid">
-                                <div class="proof-photo-item" onclick="openProofZoomModal(0)"><img src="https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=600&auto=format&fit=crop&q=80" alt="Kỹ thuật âm thanh"></div>
-                                <div class="proof-photo-item" onclick="openProofZoomModal(1)"><img src="https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=600&auto=format&fit=crop&q=80" alt="Đèn spotlight"></div>
-                                <div class="proof-photo-item" onclick="openProofZoomModal(2)"><img src="https://images.unsplash.com/photo-1475721027785-f74eccf877e2?w=600&auto=format&fit=crop&q=80" alt="Sân khấu Chung kết"></div>
-                                <div class="proof-photo-item" onclick="openProofZoomModal(3)"><img src="https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=600&auto=format&fit=crop&q=80" alt="Laptop điều khiển"></div>
-                                <div class="proof-photo-item" onclick="openProofZoomModal(4)"><img src="https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=600&auto=format&fit=crop&q=80" alt="Server rack"></div>
-                                <div class="proof-photo-item" onclick="openProofZoomModal(5)"><img src="https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&auto=format&fit=crop&q=80" alt="Bàn mixer âm thanh"></div>
-                                <div class="proof-photo-item" onclick="openProofZoomModal(6)"><img src="https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&auto=format&fit=crop&q=80" alt="Setup hội trường"></div>
-                                <div class="proof-photo-item" onclick="openProofZoomModal(7)"><img src="https://images.unsplash.com/photo-1511578314322-379afb476865?w=600&auto=format&fit=crop&q=80" alt="Khán phòng"></div>
+                                <!-- Nạp động qua openFacilityProofModal() -->
                             </div>
                         </div>
 
-                        <!-- Mô tả công việc gọn (Neutral hairline surface, không nền xanh) -->
+                        <!-- Mô tả công việc gọn -->
                         <div class="pt-2.5 border-top" style="border-color: var(--fpt-slate-border) !important;">
                             <div class="fw-semibold text-muted mb-1" style="font-size: 11.5px;">Mô tả công việc từ CTV</div>
                             <p class="mb-0 text-dark" id="vfProofDescription" style="font-size: 12.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
-                                Hỗ trợ lắp đặt, vận hành hệ thống âm thanh và trình chiếu cho chương trình. Có mặt từ 12:30, kiểm tra thiết bị, điều chỉnh âm lượng trong suốt thời gian diễn ra sự kiện và thu dọn sau chương trình.
+                                Chưa có mô tả công việc.
                             </p>
                         </div>
                     </div>

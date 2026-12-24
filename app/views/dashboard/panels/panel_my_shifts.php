@@ -7,8 +7,19 @@ $myShiftRows = $isVerifier
     : array_values(array_filter($allRows, static fn($r) => (int)($r['user_id'] ?? 0) === $myUid));
 
 $kpiTotal = count($myShiftRows);
-$kpiVerified = count(array_filter($myShiftRows, static fn($r) => (int)($r['lecturer_verified'] ?? 0) === 1));
-$kpiPending = $kpiTotal - $kpiVerified;
+$kpiVerified = 0;
+$kpiWaitingReview = 0;
+$kpiUnsubmitted = 0;
+foreach ($myShiftRows as $r) {
+    $rProof = trim((string)(($r['proof_drive_url'] ?? '') ?: ($r['proof_image_url'] ?? '')));
+    if ((int)($r['lecturer_verified'] ?? 0) === 1) {
+        $kpiVerified++;
+    } elseif ($rProof !== '') {
+        $kpiWaitingReview++;
+    } else {
+        $kpiUnsubmitted++;
+    }
+}
 $kpiTotalPay = array_reduce($myShiftRows, static fn($sum, $r) => $sum + (int)($r['remuneration_amount'] ?? 150000), 0);
 $firstRow = $myShiftRows[0] ?? null;
 ?>
@@ -39,7 +50,7 @@ $firstRow = $myShiftRows[0] ?? null;
                                 <i class="bi bi-layers fs-5"></i>
                             </div>
                             <div>
-                                <div class="saas-kpi-val num-tabular"><?= $kpiPending ?></div>
+                                <div class="saas-kpi-val num-tabular"><?= $kpiWaitingReview ?></div>
                                 <div class="saas-kpi-title">Chờ nghiệm thu</div>
                             </div>
                         </div>
@@ -80,12 +91,14 @@ $firstRow = $myShiftRows[0] ?? null;
                                     <span>Tất cả</span><span class="pm-tab-count num-tabular"><?= $kpiTotal ?></span>
                                 </button>
                                 <button type="button" class="cal-view-btn" onclick="filterMyShifts('upcoming', this)">
-                                    <span>Chưa nộp</span><span class="pm-tab-count num-tabular"><?= $kpiPending ?></span>
+                                    <span>Chưa nộp</span><span class="pm-tab-count num-tabular"><?= $kpiUnsubmitted ?></span>
                                 </button>
                                 <button type="button" class="cal-view-btn" onclick="filterMyShifts('pending', this)">
-                                    Chờ nghiệm thu <span class="badge rounded-pill bg-warning text-dark ms-1 num-tabular" style="font-size: 10px;"><?= $kpiPending ?></span>
+                                    <span>Chờ nghiệm thu</span><span class="badge rounded-pill bg-warning text-dark ms-1 num-tabular" style="font-size: 10px;"><?= $kpiWaitingReview ?></span>
                                 </button>
-                                <button type="button" class="cal-view-btn" onclick="filterMyShifts('completed', this)">Đã hoàn thành</button>
+                                <button type="button" class="cal-view-btn" onclick="filterMyShifts('completed', this)">
+                                    <span>Đã hoàn thành</span><span class="pm-tab-count num-tabular"><?= $kpiVerified ?></span>
+                                </button>
                             </div>
                         </div>
 
@@ -183,13 +196,14 @@ $firstRow = $myShiftRows[0] ?? null;
                         <?php
                             $fTitle = (string)($firstRow['event_title'] ?? 'Chưa có sự kiện');
                             $fShift = (string)($firstRow['shift_name'] ?? 'Chưa có ca trực');
-                            $fDate = !empty($firstRow['shift_start']) ? date('d/m/Y', strtotime((string)$firstRow['shift_start'])) : '—';
-                            $fProof = trim((string)($firstRow['proof_drive_url'] ?? ($firstRow['proof_image_url'] ?? '')));
+                            $fStartRaw = (string)($firstRow['shift_start'] ?? $firstRow['start_time'] ?? '');
+                            $fDate = $fStartRaw !== '' ? date('d/m/Y', strtotime($fStartRaw)) : '—';
+                            $fProof = trim((string)(($firstRow['proof_drive_url'] ?? '') ?: ($firstRow['proof_image_url'] ?? '')));
                             $fVerified = (int)($firstRow['lecturer_verified'] ?? 0) === 1;
                             $fAid = (int)($firstRow['assignment_id'] ?? $firstRow['id'] ?? 0);
                             $fEventId = (int)($firstRow['event_id'] ?? 0);
                             $fIsMedia = strtoupper((string)($firstRow['shift_type'] ?? '')) === 'MEDIA';
-                            $fTime = (string)($firstRow['shift_start'] ?? '');
+                            $fTime = $fStartRaw;
                         ?>
 
                         <!-- Card Tóm Tắt Sự Kiện -->
@@ -242,7 +256,7 @@ $firstRow = $myShiftRows[0] ?? null;
                         <div class="d-flex align-items-center gap-2 pt-3 border-top mt-3" id="drawerFooterActions" style="border-color: #F1F5F9 !important;">
                             <?php if ($firstRow): ?>
                                 <?php if ($isVerifier): ?>
-                                    <button type="button" class="btn btn-light border flex-1 rounded-pill fw-medium py-2 text-muted" onclick="verifyAssignmentFromWorkspace(<?= $fAid ?>, 'reject')" style="font-size: 12.5px;">
+                                    <button type="button" class="btn btn-light border flex-1 rounded-pill fw-medium py-2 text-muted" onclick="verifyAssignmentFromWorkspace(<?= $fAid ?>, 'request_more')" style="font-size: 12.5px;">
                                         <i class="bi bi-file-earmark-text me-1"></i> Yêu cầu bổ sung
                                     </button>
                                     <button type="button" class="btn btn-studio-obsidian flex-1 rounded-pill fw-semibold py-2" onclick="verifyAssignmentFromWorkspace(<?= $fAid ?>, 'approve')" style="height: 36px; font-size: 12.5px;">
@@ -253,7 +267,7 @@ $firstRow = $myShiftRows[0] ?? null;
                                         <i class="bi bi-upload me-1"></i> <?= $fProof !== '' ? 'Bổ sung minh chứng' : 'Nộp minh chứng' ?>
                                     </button>
                                     <?php if ($fVerified): ?>
-                                    <button type="button" class="btn btn-light border rounded-pill fw-medium py-2 px-3" onclick="if(typeof openContractModalById==='function'){openContractModalById(<?= $fAid ?>);}" style="font-size: 12.5px;">
+                                    <button type="button" class="btn btn-light border rounded-pill fw-medium py-2 px-3" onclick="openContractModal(<?= $fAid ?>)" style="font-size: 12.5px;">
                                         Xem hợp đồng
                                     </button>
                                     <?php elseif ($fEventId > 0): ?>

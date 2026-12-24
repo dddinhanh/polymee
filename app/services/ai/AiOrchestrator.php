@@ -250,11 +250,12 @@ class AiOrchestrator
             . "1. Luôn gọi các Tool được cung cấp để lấy dữ liệu THẬT từ SQLite/MySQL; tuyệt đối KHÔNG bịa số liệu, tên sự kiện hay mã ca.\n"
             . "2. Câu hỏi gợi ý sự kiện sắp tới / còn slot / phù hợp vai trò -> gọi `get_events_overview` với `upcoming_only: true`, `only_open_slots: true` và `shift_type` tương ứng vai trò (`MEDIA` cho vai trò MEDIA, `FACILITY` cho vai trò CTV). Tuyệt đối KHÔNG gợi ý sự kiện đã qua (trước {$currentTime}) hoặc đã đủ chỉ tiêu (0 slot trống).\n"
             . "3. Khi sinh viên/CTV/Media nhờ đăng ký vào một sự kiện hoặc ca trực -> gọi `prepare_shift_registration` (truyền `event_id`, `shift_id` hoặc `event_title`) để kiểm tra điều kiện và hiển thị thẻ xác nhận có nút bấm ngay trong khung chat; tóm tắt ngắn gọn ca trực và mời người dùng bấm **Xác nhận đăng ký**.\n"
-            . "4. Câu hỏi thống kê/thanh toán/báo cáo dữ liệu -> gọi `run_readonly_sql` hoặc `get_events_overview` (chỉ đặt `upcoming_only: false` khi người dùng hỏi rõ về quá khứ hoặc tháng trước).\n"
-            . "5. Câu hỏi về quy chế, điểm tích cực, định mức thù lao, quy chuẩn ảnh/Drive, VNeID -> gọi `search_policy_knowledge` và trích dẫn nguồn.\n"
-            . "6. Nếu người dùng muốn tạo sự kiện mới, hỏi cần cung cấp thông tin gì để tạo sự kiện, hoặc chưa đưa đủ chi tiết để đặt lịch ngay -> gọi `open_create_event_form` để hiển thị biểu mẫu tạo sự kiện & ca trực ngay trong khung chat (điền sẵn các trường người dùng đã nhắc nếu có) và trả lời ngắn gọn mời người dùng điền form.\n"
-            . "7. Nếu người dùng yêu cầu thao tác vượt quyền (VD: Giảng viên yêu cầu duyệt chi trả kế toán), hãy giải thích rõ quyền hạn hiện tại và hướng dẫn vai trò phù hợp.\n"
-            . "8. Trả lời bằng tiếng Việt rõ ràng, súc tích dạng Markdown.";
+            . "4. Khi sinh viên/CTV/Media gửi link Google Drive minh chứng -> gọi `submit_drive_proof` (truyền `drive_url`, kèm `event_title`/`date` nếu có) để mở thẻ chọn đúng sự kiện & ca trực ngay trong khung chat; KHÔNG nói là đã nộp xong mà mời người dùng chọn đúng ca trực và bấm **Xác nhận nộp minh chứng**.\n"
+            . "5. Câu hỏi thống kê/thanh toán/báo cáo dữ liệu -> gọi `run_readonly_sql` hoặc `get_events_overview` (chỉ đặt `upcoming_only: false` khi người dùng hỏi rõ về quá khứ hoặc tháng trước).\n"
+            . "6. Câu hỏi về quy chế, điểm tích cực, định mức thù lao, quy chuẩn ảnh/Drive, VNeID -> gọi `search_policy_knowledge` và trích dẫn nguồn.\n"
+            . "7. Nếu người dùng muốn tạo sự kiện mới, hỏi cần cung cấp thông tin gì để tạo sự kiện, hoặc chưa đưa đủ chi tiết để đặt lịch ngay -> gọi `open_create_event_form` để hiển thị biểu mẫu tạo sự kiện & ca trực ngay trong khung chat (điền sẵn các trường người dùng đã nhắc nếu có) và trả lời ngắn gọn mời người dùng điền form.\n"
+            . "8. Nếu người dùng yêu cầu thao tác vượt quyền (VD: Giảng viên yêu cầu duyệt chi trả kế toán), hãy giải thích rõ quyền hạn hiện tại và hướng dẫn vai trò phù hợp.\n"
+            . "9. Trả lời bằng tiếng Việt rõ ràng, súc tích dạng Markdown.";
 
         $messages = [
             ['role' => 'system', 'content' => $sysPrompt],
@@ -484,7 +485,17 @@ class AiOrchestrator
         $shiftId = (int)($context['shift_id'] ?? 0);
 
         if (preg_match('/https:\/\/(?:drive|docs)\.google\.com\/[^\s]+/i', $goal, $m)) {
-            return ['tool' => 'submit_drive_proof', 'args' => ['drive_url' => $m[0], 'summary' => $goal]];
+            $driveArgs = ['drive_url' => $m[0], 'summary' => $goal];
+            if (preg_match('/\b(\d{4}-\d{2}-\d{2})\b/', $goal, $dm)) {
+                $driveArgs['date'] = $dm[1];
+            } elseif (preg_match('/\b(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{4}))?\b/', $goal, $dm)) {
+                $yr = !empty($dm[3]) ? $dm[3] : date('Y');
+                $driveArgs['date'] = sprintf('%04d-%02d-%02d', (int)$yr, (int)$dm[2], (int)$dm[1]);
+            }
+            if (preg_match('/(?:sự kiện|workshop|hội thảo|chương trình)\s+([^,\n\.\?]+?)(?:\s+ngày|\s+https?:|$)/iu', $goal, $tm)) {
+                $driveArgs['event_title'] = trim($tm[1]);
+            }
+            return ['tool' => 'submit_drive_proof', 'args' => $driveArgs];
         }
 
         if (
@@ -767,6 +778,16 @@ class AiOrchestrator
                 if (!empty($data['error'])) {
                     $text = (string)$data['error'];
                     $outputs[] = ['type' => 'alert', 'severity' => 'warning', 'title' => 'Chưa thể nộp link Drive', 'message' => $text];
+                } elseif (!empty($data['needs_selection']) && !empty($data['assignments'])) {
+                    $text = 'Vui lòng chọn đúng **sự kiện & ca trực** bạn muốn gắn link Google Drive bên dưới rồi bấm **Xác nhận nộp minh chứng**.';
+                    $outputs[] = ['type' => 'text', 'content' => $text];
+                    $outputs[] = [
+                        'type' => 'select_drive_shift',
+                        'drive_url' => (string)($data['drive_url'] ?? ''),
+                        'summary' => (string)($data['summary'] ?? ''),
+                        'suggested_assignment_id' => (int)($data['suggested_assignment_id'] ?? 0),
+                        'assignments' => $data['assignments'],
+                    ];
                 } else {
                     $text = "Đã ghi nhận link Google Drive cho ca '{$data['shift_name']}' ({$data['event_title']}).";
                     $outputs[] = ['type' => 'alert', 'severity' => 'success', 'title' => 'Nộp link minh chứng thành công', 'message' => $text];

@@ -718,6 +718,65 @@
                 return `<div class="border rounded-3 p-2.5 bg-light"><div class="fw-semibold mb-2" style="font-size: 11.5px;">${esc(block.title || 'Biểu đồ')}</div>${bars}</div>`;
             }
 
+            if (type === 'select_drive_shift' && Array.isArray(block.assignments)) {
+                const url = String(block.drive_url || '');
+                const suggestedId = Number(block.suggested_assignment_id || 0);
+                const placeholderOpt = `<option value=""${suggestedId === 0 ? ' selected' : ''}>-- Chọn ngày, tên sự kiện &amp; ca trực --</option>`;
+                const opts = placeholderOpt + block.assignments.map((a) => {
+                    const sel = (suggestedId > 0 && Number(a.assignment_id) === suggestedId) ? ' selected' : '';
+                    const dateVn = String(a.date_vn || String(a.start_time || '').slice(0, 10));
+                    const dateIso = String(a.date_iso || String(a.start_time || '').slice(0, 10));
+                    const timeRange = String(a.time_range || String(a.start_time || '').slice(11, 16));
+                    const statusTag = a.lecturer_verified ? 'Đã duyệt' : (a.has_proof ? 'Đã nộp, ghi đè' : 'Chưa nộp');
+                    const label = `[${dateVn}${timeRange ? ' · ' + timeRange : ''}] ${a.event_title} — ${a.shift_name} (${statusTag})`;
+                    const searchKey = `${dateVn} ${dateIso} ${a.event_title || ''} ${a.shift_name || ''}`.toLowerCase();
+                    return `<option value="${esc(a.assignment_id)}" data-date="${esc(dateIso)}" data-search="${esc(searchKey)}"${sel}>${esc(label)}</option>`;
+                }).join('');
+
+                const filterRow = block.assignments.length > 1 ? `
+                            <div class="row g-1.5">
+                                <div class="col-7">
+                                    <label class="form-label mb-0.5 fw-semibold text-muted" style="font-size: 10.5px;">Tìm nhanh tên sự kiện</label>
+                                    <input type="text" class="form-control form-control-sm pm-drive-filter-text" placeholder="Nhập tên sự kiện..." oninput="PolyMeeAiNative.filterDriveShiftOptions(this)">
+                                </div>
+                                <div class="col-5">
+                                    <label class="form-label mb-0.5 fw-semibold text-muted" style="font-size: 10.5px;">Lọc theo ngày</label>
+                                    <input type="date" class="form-control form-control-sm pm-drive-filter-date" onchange="PolyMeeAiNative.filterDriveShiftOptions(this)">
+                                </div>
+                            </div>` : '';
+
+                return `
+                    <form class="pm-ai-drive-form rounded-3 p-3 border mt-1" style="background: #F0F9FF; border-color: #BAE6FD !important;" onsubmit="event.preventDefault(); PolyMeeAiNative.confirmDriveSubmission(this);">
+                        <input type="hidden" name="drive_url" value="${esc(url)}">
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-1.5">
+                            <span class="fw-bold text-dark" style="font-size: 12.5px;"><i class="bi bi-cloud-upload text-primary me-1.5"></i>Chọn ngày, sự kiện &amp; ca trực nộp Google Drive</span>
+                        </div>
+                        <div class="bg-white rounded-2 p-2.5 border mb-2 d-flex flex-column gap-2" style="font-size: 12px;">
+                            <div class="text-truncate text-muted" style="font-size: 11px;" title="${esc(url)}">
+                                <i class="bi bi-link-45deg me-1 text-primary"></i><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>
+                            </div>
+                            ${filterRow}
+                            <div>
+                                <label class="form-label mb-0.5 fw-semibold text-muted" style="font-size: 11px;">Sự kiện &amp; ca trực cần nộp *</label>
+                                <select name="assignment_id" class="form-select form-select-sm pm-drive-shift-select" required>${opts}</select>
+                            </div>
+                            <div>
+                                <label class="form-label mb-0.5 fw-semibold text-muted" style="font-size: 11px;">Ghi chú bàn giao (tùy chọn)</label>
+                                <input type="text" name="summary" class="form-control form-control-sm" value="${esc(block.summary || '')}" placeholder="VD: Đã chọn lọc ảnh sáng rõ và gắn logo FPT">
+                            </div>
+                        </div>
+                        <div class="pm-ai-drive-actions d-flex align-items-center gap-2">
+                            <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold" style="font-size: 11.5px;">
+                                <i class="bi bi-check2-circle me-1"></i>Xác nhận nộp minh chứng
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" style="font-size: 11.5px;" onclick="PolyMeeAiNative.cancelDriveSubmission(this)">
+                                Hủy
+                            </button>
+                        </div>
+                    </form>
+                `;
+            }
+
             if (type === 'confirm_shift_register' && block.shift) {
                 const sh = block.shift;
                 const typeLabel = (String(sh.shift_type || '').toUpperCase() === 'MEDIA') ? 'CTV Media' : 'CTV Hậu cần';
@@ -839,6 +898,102 @@
             return '';
         },
 
+        filterDriveShiftOptions(el) {
+            const form = el?.closest('.pm-ai-drive-form');
+            if (!form) return;
+            const kw = (form.querySelector('.pm-drive-filter-text')?.value || '').trim().toLowerCase();
+            const dt = (form.querySelector('.pm-drive-filter-date')?.value || '').trim();
+            const select = form.querySelector('.pm-drive-shift-select');
+            if (!select) return;
+            let visibleCount = 0;
+            Array.from(select.options).forEach((opt) => {
+                if (!opt.value) {
+                    opt.hidden = false;
+                    return;
+                }
+                const search = (opt.getAttribute('data-search') || '').toLowerCase();
+                const optDate = opt.getAttribute('data-date') || '';
+                const okKw = !kw || search.includes(kw);
+                const okDt = !dt || optDate === dt;
+                const match = okKw && okDt;
+                opt.hidden = !match;
+                if (match) visibleCount++;
+            });
+            if (select.selectedOptions[0]?.hidden) {
+                select.value = '';
+            }
+            if (visibleCount === 1 && (kw || dt)) {
+                const onlyOpt = Array.from(select.options).find((o) => o.value && !o.hidden);
+                if (onlyOpt) select.value = onlyOpt.value;
+            }
+        },
+
+        cancelDriveSubmission(btn) {
+            const form = btn?.closest('.pm-ai-drive-form');
+            const actions = form?.querySelector('.pm-ai-drive-actions');
+            if (form) form.querySelectorAll('select, input').forEach((el) => { el.disabled = true; });
+            if (actions) {
+                actions.innerHTML = '<span class="text-muted" style="font-size: 11.5px;"><i class="bi bi-x-circle me-1"></i>Đã hủy nộp link Google Drive.</span>';
+            }
+            this.saveCopilotHistory();
+        },
+
+        async confirmDriveSubmission(formEl) {
+            if (!formEl) return;
+            const actions = formEl.querySelector('.pm-ai-drive-actions');
+            const submitBtn = formEl.querySelector('button[type="submit"]');
+            const box = document.getElementById('aiCopilotMessages');
+            const payload = {
+                assignment_id: Number(formEl.querySelector('[name="assignment_id"]')?.value || 0),
+                drive_url: formEl.querySelector('[name="drive_url"]')?.value || '',
+                summary: formEl.querySelector('[name="summary"]')?.value?.trim() || ''
+            };
+
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang nộp...';
+            }
+
+            try {
+                const res = await apiPost('/aiAssistant/confirmDriveSubmission', payload);
+                if (res && res.success) {
+                    formEl.querySelectorAll('select, input').forEach((el) => { el.disabled = true; });
+                    if (actions) {
+                        actions.innerHTML = '<span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5" style="font-size: 11px;"><i class="bi bi-check-circle-fill me-1"></i>Đã nộp minh chứng thành công</span>';
+                    }
+                    if (box) {
+                        const a = res.assignment || {};
+                        const replyCard = document.createElement('div');
+                        replyCard.className = 'pm-ai-card';
+                        replyCard.innerHTML = `
+                            <div class="pm-ai-md">
+                                <p><strong>Nộp minh chứng thành công!</strong> ${esc(res.message || '')}</p>
+                                ${a.start_time ? `<p class="text-muted mb-1" style="font-size: 11.5px;"><i class="bi bi-clock me-1"></i>${esc(a.start_time)} → ${esc(a.end_time || '')}</p>` : ''}
+                            </div>
+                            <div class="d-flex gap-2 mt-1">
+                                <button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-semibold" style="font-size: 11.5px;" onclick="PolyMeeAiNative.navigateFromAi('my-shifts', true)"><i class="bi bi-arrow-right-circle me-1"></i>Mở Việc Của Tôi</button>
+                            </div>
+                        `;
+                        box.appendChild(replyCard);
+                        box.scrollTop = box.scrollHeight;
+                    }
+                    this.conversationHistory.push({ role: 'assistant', content: String(res.message || 'Đã nộp link Google Drive thành công.') });
+                    this.saveCopilotHistory();
+                    if (typeof global.showToast === 'function') {
+                        global.showToast(res.message || 'Đã nộp minh chứng thành công!', 'success');
+                    }
+                } else {
+                    if (actions) {
+                        actions.innerHTML = `<div class="alert alert-danger py-1.5 px-2.5 mb-0 w-100" style="font-size: 11.5px;">${esc((res && res.message) || 'Không thể nộp minh chứng.')}</div>`;
+                    }
+                }
+            } catch (err) {
+                if (actions) {
+                    actions.innerHTML = `<div class="alert alert-danger py-1.5 px-2.5 mb-0 w-100" style="font-size: 11.5px;">${esc(err.message || 'Lỗi kết nối khi nộp minh chứng.')}</div>`;
+                }
+            }
+        },
+
         cancelShiftRegister(btn) {
             const card = btn?.closest('.pm-ai-confirm-shift');
             const actions = card?.querySelector('.pm-ai-confirm-actions');
@@ -873,7 +1028,7 @@
                                 ${sh.start_time ? `<p class="text-muted mb-1" style="font-size: 11.5px;"><i class="bi bi-clock me-1"></i>${esc(sh.start_time)} → ${esc(sh.end_time || '')} · ${esc(sh.location_name || '')}</p>` : ''}
                             </div>
                             <div class="d-flex gap-2 mt-1">
-                                <button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-semibold" style="font-size: 11.5px;" onclick="PolyMeeAiNative.navigateFromAi('my-shifts')"><i class="bi bi-arrow-right-circle me-1"></i>Mở Việc Của Tôi</button>
+                                <button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-semibold" style="font-size: 11.5px;" onclick="PolyMeeAiNative.navigateFromAi('my-shifts', true)"><i class="bi bi-arrow-right-circle me-1"></i>Mở Việc Của Tôi</button>
                                 <button type="button" class="btn btn-sm btn-light border rounded-pill px-2.5" style="font-size: 11.5px;" onclick="window.location.reload()">Tải lại lịch</button>
                             </div>
                         `;
@@ -1025,9 +1180,16 @@
             }
         },
 
-        navigateFromAi(page) {
+        navigateFromAi(page, forceReload = false) {
             if (this.cmdModal) this.cmdModal.hide();
             if (this.copilotDrawer) this.copilotDrawer.hide();
+            if (forceReload) {
+                const url = new URL(window.location.href);
+                url.searchParams.set('tab', page);
+                url.searchParams.set('_r', String(Date.now()));
+                window.location.href = url.toString();
+                return;
+            }
             if (typeof global.navigateToPage === 'function') {
                 global.navigateToPage(page);
             }

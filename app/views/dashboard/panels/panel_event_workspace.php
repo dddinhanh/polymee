@@ -160,7 +160,7 @@ $wsPayload = [
                                     <label class="form-label fw-medium text-dark mb-0 ws-field-label">Mô tả sự kiện</label>
                                     <span class="text-muted num-tabular ws-field-hint" id="wsEditDescCount">0 / 10.000</span>
                                 </div>
-                                <textarea name="description" id="wsEditDescription" class="form-control ws-field-control ws-compact-textarea" rows="7" maxlength="10000" oninput="updateWorkspaceDescCount()"></textarea>
+                                <textarea name="description" id="wsEditDescription" class="form-control ws-field-control ws-compact-textarea" rows="4" maxlength="10000" oninput="updateWorkspaceDescCount()"></textarea>
                             </div>
                         </div>
                         <div class="d-flex flex-wrap flex-md-nowrap justify-content-between align-items-center gap-2 mt-2.5 pt-2.5 border-top ws-crud-actions" style="border-color: rgba(17,17,17,0.06) !important;" id="wsEventCrudActions">

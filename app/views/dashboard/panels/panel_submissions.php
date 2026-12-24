@@ -6,12 +6,12 @@
             $subApprovedCount = 0;
             $subUnsubmittedCount = 0;
             foreach ($subAllRows as $r) {
-                $hasPr = !empty($r['proof_image_url']);
+                $hasPr = !empty($r['proof_image_url']) || !empty($r['proof_drive_url']);
                 $isVer = (int)($r['lecturer_verified'] ?? 0) === 1;
-                $st = strtolower((string)($r['status'] ?? ''));
+                $st = strtolower((string)($r['accounting_status'] ?? '') . ' ' . (string)($r['status'] ?? ''));
                 if ($isVer) {
                     $subApprovedCount++;
-                } elseif (str_contains($st, 'reject') || str_contains($st, 'supplement') || str_contains($st, 'needs')) {
+                } elseif (str_contains($st, 'revision') || str_contains($st, 'reject') || str_contains($st, 'supplement') || str_contains($st, 'needs')) {
                     $subNeedsMoreCount++;
                 } elseif ($hasPr) {
                     $subPendingCount++;

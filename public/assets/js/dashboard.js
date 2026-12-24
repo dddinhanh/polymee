@@ -517,6 +517,7 @@ async function executeToggleUser() {
         const fd = new FormData();
         fd.append('user_id', pendingUserToggle.userId);
         fd.append('is_active', pendingUserToggle.targetStatus);
+        fd.append('csrf_token', window.POLYMEE_CSRF_TOKEN || '');
 
         const res = await fetch('/dashboard/toggleUserStatus', {
             method: 'POST',
@@ -532,7 +533,7 @@ async function executeToggleUser() {
                 if (inst) inst.hide();
             }
             closeSaasDrawer();
-            setTimeout(() => location.reload(), 600);
+            setTimeout(() => { window.location.href = '/dashboard?tab=user-roles'; }, 500);
         } else {
             showToast(data.message || 'Lỗi khi cập nhật trạng thái', 'danger');
         }
@@ -857,19 +858,77 @@ function getDayActivities(dateStr) {
     return activities;
 }
 
+let calPopoverHideTimer = null;
+
+function cancelCloseCalendarDayPopover() {
+    if (calPopoverHideTimer) {
+        clearTimeout(calPopoverHideTimer);
+        calPopoverHideTimer = null;
+    }
+}
+
+function scheduleCloseCalendarDayPopover() {
+    cancelCloseCalendarDayPopover();
+    calPopoverHideTimer = setTimeout(() => {
+        closeCalendarDayPopover();
+    }, 160);
+}
+
+function selectCalendarPopoverActivity(dateStr, activityType, activityId) {
+    closeCalendarDayPopover();
+    selectedDateStr = dateStr;
+
+    document.querySelectorAll('.month-day-cell').forEach(c => {
+        const isMatch = c.dataset.date === dateStr;
+        c.classList.toggle('is-selected', isMatch);
+        const badge = c.querySelector('.day-number-pill');
+        if (badge) badge.classList.toggle('selected-badge', isMatch);
+    });
+
+    currentCalSidebarMode = 'day';
+    currentDayFilter = activityType || 'all';
+    renderCalendarSidebarDayDetail(dateStr);
+
+    if (typeof syncCalendarShiftEventDropdown === 'function') {
+        syncCalendarShiftEventDropdown(dateStr);
+    }
+
+    if (activityId) {
+        const contentEl = document.getElementById('calSelectedDayContent');
+        const targetCard = contentEl ? Array.from(contentEl.querySelectorAll('.cal-detail-entry-card')).find(el => el.dataset.activityId === activityId) : null;
+        if (targetCard) {
+            targetCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            targetCard.style.boxShadow = '0 0 0 2px rgba(234, 88, 12, 0.35)';
+            setTimeout(() => { targetCard.style.boxShadow = ''; }, 1400);
+        }
+    }
+}
+
 /**
- * Hiển thị Contextual Popover tại ô ngày khi nhấp vào (Apple Calendar Style, không bị cắt viền)
+ * Hiển thị Contextual Popover khi di chuột vào ô ngày có ca trực / sự kiện
  */
 function showCalendarDayPopover(triggerEl, dateStr) {
     const popover = document.getElementById('calDayPopover');
     const container = document.getElementById('tierMonthView');
     if (!popover || !container || !triggerEl) return;
 
+    cancelCloseCalendarDayPopover();
+
+    if (!popover.dataset.hoverBound) {
+        popover.addEventListener('mouseenter', cancelCloseCalendarDayPopover);
+        popover.addEventListener('mouseleave', scheduleCloseCalendarDayPopover);
+        popover.dataset.hoverBound = '1';
+    }
+
     const acts = getDayActivities(dateStr);
     if (!acts || acts.length === 0) {
-        popover.style.display = 'none';
+        closeCalendarDayPopover();
         return;
     }
+
+    const esc = (v) => (window.PolyMeeUtils && window.PolyMeeUtils.escapeHtml)
+        ? window.PolyMeeUtils.escapeHtml(v)
+        : String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 
     const cell = triggerEl.closest('.month-day-cell') || triggerEl;
     const cellRect = cell.getBoundingClientRect();
@@ -884,17 +943,17 @@ function showCalendarDayPopover(triggerEl, dateStr) {
     popover.innerHTML = `
         <div class="d-flex align-items-center justify-content-between mb-1 pb-1">
             <div>
-                <div class="fw-bold text-dark" style="font-size: 13.5px; line-height: 1.2;">${dateFormatted}</div>
+                <div class="fw-bold text-dark" style="font-size: 13.5px; line-height: 1.2;">${esc(dateFormatted)}</div>
                 <div class="text-muted" style="font-size: 11px;">${acts.length} hoạt động trong ngày</div>
             </div>
             <button type="button" class="btn-close ms-auto" style="font-size: 8.5px;" onclick="closeCalendarDayPopover(event)"></button>
         </div>
         <div class="d-flex flex-column gap-1 pt-1 border-top" style="border-color: #F1F5F9 !important;">
             ${acts.slice(0, 5).map(item => `
-                <div class="cal-popover-item" onclick="filterDayDetailTab('${item.type}'); openEventDrawer(${item.eventId});">
-                    <span class="text-muted font-monospace" style="font-size: 10.5px; min-width: 78px;">${item.time}</span>
-                    <span class="rounded-circle d-inline-block" style="width: 6px; height: 6px; background: ${item.borderColor}; flex-shrink: 0;"></span>
-                    <span class="fw-semibold text-dark text-truncate" style="font-size: 12px;">${item.title}</span>
+                <div class="cal-popover-item" onclick="event.stopPropagation(); selectCalendarPopoverActivity('${esc(dateStr)}', '${esc(item.type)}', '${esc(item.id)}');">
+                    <span class="text-muted font-monospace" style="font-size: 10.5px; min-width: 78px;">${esc(item.time)}</span>
+                    <span class="rounded-circle d-inline-block" style="width: 6px; height: 6px; background: ${esc(item.borderColor)}; flex-shrink: 0;"></span>
+                    <span class="fw-semibold text-dark text-truncate" style="font-size: 12px;">${esc(item.title)}</span>
                 </div>
             `).join('')}
             ${acts.length > 5 ? `<div class="text-muted text-center pt-1" style="font-size: 11px;">+${acts.length - 5} hoạt động nữa (xem ở cột bên phải)</div>` : ''}
@@ -904,20 +963,17 @@ function showCalendarDayPopover(triggerEl, dateStr) {
     popover.style.display = 'block';
     popover.classList.add('is-open');
 
-    // Thuật toán định vị thông minh: Giới hạn popover luôn nằm trọn trong #tierMonthView, không bị cắt chân
     const popoverWidth = 300;
     const popoverHeight = popover.offsetHeight || (55 + Math.min(acts.length, 5) * 32);
 
     let top = (cellRect.top - parentRect.top) + 8;
     let left = (cellRect.right - parentRect.left) + 8;
 
-    // Giới hạn theo chiều dọc
     if (top + popoverHeight > parentRect.height - 12) {
         top = Math.max(10, parentRect.height - popoverHeight - 12);
     }
     if (top < 10) top = 10;
 
-    // Giới hạn theo chiều ngang
     if (left + popoverWidth > parentRect.width - 12) {
         left = Math.max(10, (cellRect.left - parentRect.left) - popoverWidth - 8);
     }
@@ -928,6 +984,7 @@ function showCalendarDayPopover(triggerEl, dateStr) {
 
 function closeCalendarDayPopover(e) {
     if (e) e.stopPropagation();
+    cancelCloseCalendarDayPopover();
     const popover = document.getElementById('calDayPopover');
     if (popover) {
         popover.style.display = 'none';
@@ -1052,6 +1109,7 @@ function renderMonthGrid(year, month) {
 
         const cell = document.createElement('div');
         cell.className = 'month-day-cell';
+        cell.dataset.date = dateStr;
         if (isToday) cell.classList.add('is-today');
         if (isSelected) cell.classList.add('is-selected');
 
@@ -1096,6 +1154,16 @@ function renderMonthGrid(year, month) {
             <div class="d-flex flex-column gap-1" style="overflow: hidden; min-width: 0;">${previewHtml}</div>
         `;
 
+        if (dayActs.length > 0) {
+            cell.addEventListener('mouseenter', () => {
+                cancelCloseCalendarDayPopover();
+                showCalendarDayPopover(cell, dateStr);
+            });
+            cell.addEventListener('mouseleave', () => {
+                scheduleCloseCalendarDayPopover();
+            });
+        }
+
         cell.addEventListener('click', (e) => {
             e.stopPropagation();
             selectedDateStr = dateStr;
@@ -1108,18 +1176,13 @@ function renderMonthGrid(year, month) {
             const badge = cell.querySelector('.day-number-pill');
             if (badge) badge.classList.add('selected-badge');
 
+            currentDayFilter = 'all';
             setCalSidebarMode('day');
             renderCalendarSidebarDayDetail(dateStr);
             if (typeof syncCalendarShiftEventDropdown === 'function') {
                 syncCalendarShiftEventDropdown(dateStr);
             }
-
-            const acts = getDayActivities(dateStr);
-            if (acts.length >= 2) {
-                showCalendarDayPopover(cell, dateStr);
-            } else {
-                closeCalendarDayPopover();
-            }
+            closeCalendarDayPopover();
         });
 
         container.appendChild(cell);
@@ -1144,18 +1207,7 @@ function renderMonthGrid(year, month) {
         renderCalendarUpcomingScheduleInContent();
     }
 
-    // Hiển thị Popover cho ngày được chọn nếu có từ 2 hoạt động trở lên
-    const activeActs = getDayActivities(selectedDateStr);
-    if (activeActs.length >= 2) {
-        setTimeout(() => {
-            const activeCell = container.querySelector('.month-day-cell.is-selected');
-            if (activeCell) {
-                showCalendarDayPopover(activeCell, selectedDateStr);
-            }
-        }, 60);
-    } else {
-        closeCalendarDayPopover();
-    }
+    closeCalendarDayPopover();
 }
 
 /**
@@ -1309,7 +1361,7 @@ function renderCalendarSidebarDayDetail(dateStr) {
             }
 
             html += `
-                <div class="cal-detail-entry-card" style="border-left: 3.5px solid ${item.borderColor}; cursor: pointer; overflow: hidden;" onclick="${item.type === 'event' ? `openQuickEventDrawer(${item.eventId})` : `openEventWorkspace(${item.eventId}, 2)`}">
+                <div class="cal-detail-entry-card" data-activity-id="${item.id}" style="border-left: 3.5px solid ${item.borderColor}; cursor: pointer; overflow: hidden;" onclick="${item.type === 'event' ? `openQuickEventDrawer(${item.eventId})` : `openEventWorkspace(${item.eventId}, 2)`}">
                     <div class="d-flex align-items-center justify-content-between gap-2 mb-1" style="min-width: 0;">
                         <div class="d-flex align-items-center gap-2" style="flex: 1 1 0%; min-width: 0;">
                             <i class="bi ${item.icon}" style="color: ${item.iconColor}; font-size: 14px; flex-shrink: 0;"></i>
@@ -1472,18 +1524,37 @@ function renderCalendarUpcomingSchedule() {
     renderCalendarUpcomingScheduleInContent();
 }
 
-// 2. Render Lịch Tuần (Week View) - iPadOS 7-Day Grid
+// 2. Render Lịch Tuần (Week View) - Dạng hàng ngang theo từng ngày, cuộn ngang khi nhiều ca trực
 function renderWeekView(targetDateStr) {
     const container = document.getElementById('weekColumnsContainer');
+    if (!container) return;
     container.innerHTML = '';
 
-    const targetDate = new Date(targetDateStr);
+    const esc = (v) => (window.PolyMeeUtils && window.PolyMeeUtils.escapeHtml)
+        ? window.PolyMeeUtils.escapeHtml(v)
+        : String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+    const targetDate = new Date((targetDateStr || selectedDateStr || new Date().toISOString().slice(0, 10)).replace(/-/g, '/'));
     const dayOfWeek = targetDate.getDay();
     const mondayOffset = (dayOfWeek === 0) ? -6 : 1 - dayOfWeek;
 
     const monday = new Date(targetDate);
     monday.setDate(targetDate.getDate() + mondayOffset);
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
 
+    const weekLabelEl = document.getElementById('weekRangeLabel');
+    if (weekLabelEl) {
+        const mD = String(monday.getDate()).padStart(2, '0');
+        const mM = String(monday.getMonth() + 1).padStart(2, '0');
+        const sD = String(sunday.getDate()).padStart(2, '0');
+        const sM = String(sunday.getMonth() + 1).padStart(2, '0');
+        const sY = sunday.getFullYear();
+        weekLabelEl.textContent = `Tuần ${mD}/${mM} – ${sD}/${sM}/${sY}`;
+    }
+
+    const nowObj = new Date();
+    const realTodayStr = `${nowObj.getFullYear()}-${String(nowObj.getMonth() + 1).padStart(2, '0')}-${String(nowObj.getDate()).padStart(2, '0')}`;
     const dayNames = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ Nhật'];
 
     for (let i = 0; i < 7; i++) {
@@ -1494,10 +1565,12 @@ function renderWeekView(targetDateStr) {
         const d = String(colDate.getDate()).padStart(2, '0');
         const dateStr = `${y}-${m}-${d}`;
 
-        const colShifts = rawShifts.filter(s => s.start_time.startsWith(dateStr));
+        const colShifts = (rawShifts || []).filter(s => s.start_time && s.start_time.startsWith(dateStr));
         const colNotes = (rawCalendarNotes || []).filter(n => (n.date || n.target_date) === dateStr);
         const col = document.createElement('div');
         col.className = 'week-column';
+        if (dateStr === selectedDateStr) col.classList.add('is-selected');
+        if (dateStr === realTodayStr) col.classList.add('is-today');
 
         let notesHtml = '';
         if (colNotes.length > 0) {
@@ -1506,14 +1579,14 @@ function renderWeekView(targetDateStr) {
                 const noteTitle = n.title || n.content || '';
                 const noteColor = n.color || '#EA580C';
                 notesHtml += `
-                    <div class="memo-chip mb-2 d-flex justify-content-between align-items-center" style="border-left: 2.5px solid ${noteColor} !important; background: ${noteColor}18 !important; color: ${noteColor} !important;" title="${noteType}: ${noteTitle}">
-                        <div class="d-flex align-items-center gap-1 overflow-hidden min-w-0">
-                            <i class="fa-solid fa-bookmark me-1 flex-shrink-0" style="font-size:9px; color:${noteColor};"></i>
-                            <span class="text-truncate" style="color:${noteColor}; font-weight:600;">${noteTitle}</span>
+                    <div class="week-card-note" style="border-left: 3px solid ${esc(noteColor)}; background: ${esc(noteColor)}14; color: ${esc(noteColor)};" title="${esc(noteType)}: ${esc(noteTitle)}">
+                        <div class="d-flex justify-content-between align-items-center gap-1 mb-1">
+                            <span class="fw-bold text-truncate" style="font-size: 11px;"><i class="fa-solid fa-bookmark me-1"></i>${esc(noteType)}</span>
+                            <button type="button" class="btn p-0 text-danger border-0 flex-shrink-0 opacity-75" style="font-size:11px; line-height:1;" onclick="event.stopPropagation(); deleteCalendarNote(${Number(n.id)});" title="Xóa ghi chú này">
+                                <i class="bi bi-x-circle-fill"></i>
+                            </button>
                         </div>
-                        <button type="button" class="btn p-0 text-danger border-0 flex-shrink-0 ms-1 opacity-75 hover-opacity-100" style="font-size:10px; line-height:1;" onclick="event.stopPropagation(); deleteCalendarNote(${n.id});" title="Xóa lịch hẹn này">
-                            <i class="bi bi-x-circle-fill"></i>
-                        </button>
+                        <div class="fw-semibold text-truncate" style="font-size: 12px; color: #1E293B;">${esc(noteTitle)}</div>
                     </div>
                 `;
             });
@@ -1521,37 +1594,39 @@ function renderWeekView(targetDateStr) {
 
         let shiftsHtml = '';
         if (colShifts.length === 0 && colNotes.length === 0) {
-            shiftsHtml = `<div class="text-center text-muted my-auto py-4" style="font-size:12px;">Không có ca trực</div>`;
+            shiftsHtml = `<div class="d-flex align-items-center text-muted px-2" style="font-size: 12.5px;">Không có ca trực</div>`;
         } else {
             colShifts.forEach(s => {
                 const startTime = s.start_time.substring(11, 16);
-                const endTime = s.end_time.substring(11, 16);
+                const endTime = s.end_time ? s.end_time.substring(11, 16) : '';
                 const isMine = parseInt(s.is_registered_by_me) > 0;
                 const isFull = parseInt(s.approved_qty) >= parseInt(s.target_qty);
                 const dotClass = isMine ? 'status-dot-emerald' : (isFull ? 'status-dot-red' : 'status-dot-orange');
+                const borderColor = isMine ? '#16A34A' : (isFull ? '#DC2626' : '#EA580C');
                 shiftsHtml += `
-                    <div class="week-card-shift" onclick="openShiftDetail(${s.id})">
-                        <div class="d-flex justify-content-between text-muted small fw-bold mb-1">
-                            <span class="num-tabular"><i class="bi bi-clock me-1 text-primary"></i>${startTime} - ${endTime}</span>
-                            <span class="badge bg-light text-dark border num-tabular">${s.approved_qty}/${s.target_qty}</span>
+                    <div class="week-card-shift" style="border-left-color: ${borderColor};" onclick="event.stopPropagation(); selectedDateStr='${dateStr}'; renderCalendarSidebarDayDetail('${dateStr}'); openShiftDetail(${Number(s.id)})">
+                        <div class="d-flex justify-content-between align-items-center gap-2 text-muted small fw-semibold mb-1">
+                            <span class="num-tabular text-nowrap" style="font-size: 11.5px;"><i class="bi bi-clock me-1 text-primary"></i>${esc(startTime)}${endTime ? ' – ' + esc(endTime) : ''}</span>
+                            <span class="badge bg-light text-dark border num-tabular flex-shrink-0" style="font-size: 10.5px;">${Number(s.approved_qty || 0)}/${Number(s.target_qty || 0)} CTV</span>
                         </div>
-                        <div class="fw-bold text-dark text-truncate mb-1 d-flex align-items-center gap-1.5" style="font-size:12.5px;">
-                            <span class="status-dot ${dotClass}"></span>
-                            <span class="text-truncate">${s.name}</span>
+                        <div class="fw-bold text-dark text-truncate mb-1 d-flex align-items-center gap-1.5" style="font-size: 13px;" title="${esc(s.name)}">
+                            <span class="status-dot ${dotClass} flex-shrink-0"></span>
+                            <span class="text-truncate">${esc(s.name)}</span>
                         </div>
-                        <div class="text-muted text-truncate" style="font-size:11px;">
-                            <i class="bi bi-geo-alt me-1 text-danger"></i>${s.location_name || 'Hội trường'}
+                        <div class="text-muted text-truncate" style="font-size: 11.5px;" title="${esc(s.event_title || '')}">
+                            <i class="bi bi-geo-alt me-1 text-danger"></i>${esc(s.location_name || 'Hội trường')}${s.event_title ? ' • ' + esc(s.event_title) : ''}
                         </div>
                     </div>
                 `;
             });
         }
 
+        const isSunday = (i === 6);
         col.innerHTML = `
-            <div class="week-col-header" onclick="selectedDateStr='${dateStr}'; changeCalendarView('day');" title="Nhấp xem chi tiết ngày ${d}/${m}">
-                <div class="text-muted fw-bold" style="font-size:11.5px;">${dayNames[i]}</div>
-                <div class="col-date h6 fw-bolder mb-0 num-tabular">${d}/${m}</div>
-                ${colNotes.length > 0 ? `<span class="badge rounded-pill bg-white text-dark border num-tabular mt-1" style="font-size:9px;"><i class="fa-solid fa-bookmark me-1 text-warning"></i>${colNotes.length} Lưu ý</span>` : ''}
+            <div class="week-col-header" onclick="selectedDateStr='${dateStr}'; document.querySelectorAll('#weekColumnsContainer .week-column').forEach(el => el.classList.remove('is-selected')); this.parentElement.classList.add('is-selected'); renderCalendarSidebarDayDetail('${dateStr}');" ondblclick="selectedDateStr='${dateStr}'; changeCalendarView('day');" title="Nhấp để xem chi tiết ngày ${d}/${m} (Nhấp đúp mở chế độ danh sách)">
+                <div class="fw-bold ${isSunday ? 'text-danger' : 'text-muted'}" style="font-size:11.5px;">${dayNames[i]}</div>
+                <div class="col-date week-col-date-pill fw-bolder mb-0 num-tabular ${isSunday ? 'text-danger' : 'text-dark'}" style="font-size: 15px;">${d}/${m}</div>
+                ${colShifts.length > 0 ? `<span class="badge rounded-pill bg-light text-dark border num-tabular mt-0.5" style="font-size:10px;">${colShifts.length} ca</span>` : ''}
             </div>
             <div class="week-col-body">${notesHtml}${shiftsHtml}</div>
         `;
@@ -2999,35 +3074,51 @@ function previewProofModal(name, shiftName, imgUrl, note) {
     previewProofModalInstance.show();
 }
 
-let currentFacilityAssignmentId = 8;
+let currentFacilityAssignmentId = 0;
 let currentProofDecision = 'approve';
+let currentVfProofMedia = [];
 
-const sampleVfCtvs = [
-    { id: 8, name: 'Hoàng Minh Luận', code: 'PI03015', email: 'hoangminhluan@fpt.edu.vn', avatar: 'H', bg: '#FFEDD5', color: '#C2410C', event: 'Chung kết Cuộc thi Khởi nghiệp trẻ', shift: 'Ca 2: Kỹ thuật trình chiếu & Micro', time: '18/11/2026, 13:00 – 17:00', note: 'Hỗ trợ lắp đặt, vận hành hệ thống âm thanh và trình chiếu cho chương trình. Có mặt từ 12:30, kiểm tra thiết bị, điều chỉnh âm lượng trong suốt thời gian diễn ra sự kiện và thu dọn sau chương trình.' },
-    { id: 9, name: 'Nguyễn Thư Kỳ', code: 'PI03028', email: 'nguyenthuky@fpt.edu.vn', avatar: 'N', bg: '#E0E7FF', color: '#4338CA', event: 'FPoly TechDay 2026', shift: 'Ca 1: Lễ tân & Đón tiếp VIP', time: '15/11/2026, 07:30 – 11:30', note: 'Đón tiếp khách mời VIP tại sảnh Tòa T, phát thẻ khách và tài liệu hội thảo, hướng dẫn vào hội trường đúng sơ đồ ghế ngồi.' },
-    { id: 10, name: 'Trần Gia Bảo', code: 'PI03102', email: 'trangiabao@fpt.edu.vn', avatar: 'T', bg: '#FEE2E2', color: '#B91C1C', event: 'Giải Thể Thao Sinh Viên FPoly', shift: 'Ca 1: Hậu cần & Trọng tài', time: '20/11/2026, 08:00 – 12:00', note: 'Chuẩn bị sân bóng, cờ biên, bóng thi đấu và nước uống cho 8 đội tham gia, hỗ trợ trọng tài ghi chép biên bản trận đấu.' },
-    { id: 11, name: 'Lê Minh Tâm', code: 'PI03077', email: 'leminhtam@fpt.edu.vn', avatar: 'L', bg: '#FEF3C7', color: '#B45309', event: 'Hội Thảo Đổi Mới Đào Tạo AI', shift: 'Ca 2: Điều phối khán phòng', time: '22/11/2026, 13:30 – 17:30', note: 'Điều phối micro lưu động cho khán giả đặt câu hỏi giao lưu với diễn giả, hỗ trợ kỹ thuật máy chiếu và chụp ảnh hậu trường.' }
-];
+function getVfAccountingRows() {
+    return (typeof rawAccountingList !== 'undefined' && Array.isArray(rawAccountingList)) ? rawAccountingList : [];
+}
 
 function renderVfCtvList(filter = '') {
     const container = document.getElementById('vfCtvListContainer');
     if (!container) return;
 
-    const list = sampleVfCtvs.filter(c =>
-        !filter || c.name.toLowerCase().includes(filter.toLowerCase()) || c.code.toLowerCase().includes(filter.toLowerCase())
-    );
+    const q = String(filter || '').trim().toLowerCase();
+    const list = getVfAccountingRows().filter(a => {
+        if (!q) return true;
+        const hay = `${a.full_name || ''} ${a.student_code || ''} ${a.event_title || ''} ${a.shift_name || ''}`.toLowerCase();
+        return hay.includes(q);
+    });
 
-    container.innerHTML = list.map(c => `
-        <div class="vf-ctv-item ${c.id === currentFacilityAssignmentId ? 'active' : ''}" onclick="selectVfCtv(${c.id})">
-            <div class="vf-ctv-avatar" style="background: ${c.bg}; color: ${c.color};">
-                ${c.avatar}
+    if (list.length === 0) {
+        container.innerHTML = `<div class="text-center text-muted py-4" style="font-size: 12px;">Không tìm thấy hồ sơ CTV phù hợp.</div>`;
+        return;
+    }
+
+    container.innerHTML = list.map(a => {
+        const aid = Number(a.assignment_id);
+        const initial = escapeHtmlSafe((a.full_name || 'C').charAt(0).toUpperCase());
+        const isVer = Number(a.lecturer_verified || 0) === 1;
+        const isRev = String(a.accounting_status || '').toLowerCase().includes('revision');
+        const hasProof = !!(a.proof_image_url || a.proof_drive_url);
+        const statusDot = isVer ? '#16A34A' : (isRev ? '#2563EB' : (hasProof ? '#D97706' : '#94A3B8'));
+        const statusLabel = isVer ? 'Đã duyệt' : (isRev ? 'Cần bổ sung' : (hasProof ? 'Chờ duyệt' : 'Chưa nộp'));
+
+        return `
+            <div class="vf-ctv-item ${aid === Number(currentFacilityAssignmentId) ? 'active' : ''}" onclick="selectVfCtv(${aid})">
+                <div class="vf-ctv-avatar" style="background: #F4F4F5; color: #111827;">
+                    ${initial}
+                </div>
+                <div class="flex-grow-1 overflow-hidden" style="line-height: 1.25;">
+                    <div class="fw-semibold text-dark text-truncate" style="font-size: 12.5px;">${escapeHtmlSafe(a.full_name || 'CTV')}</div>
+                    <div class="text-muted text-truncate" style="font-size: 11px;">${escapeHtmlSafe(a.student_code || '')} • <span style="color: ${statusDot}; font-weight: 600;">${statusLabel}</span></div>
+                </div>
             </div>
-            <div class="flex-grow-1 overflow-hidden" style="line-height: 1.25;">
-                <div class="fw-bold text-dark text-truncate" style="font-size: 13px;">${c.name}</div>
-                <div class="text-muted text-truncate" style="font-size: 11px;">${c.code}</div>
-            </div>
-        </div>
-    `).join('');
+        `;
+    }).join('');
 }
 
 function inferJobCategory(shiftName) {
@@ -3107,23 +3198,112 @@ function toggleVfGalleryExpand() {
     const btn = document.getElementById('vfToggleGalleryBtn');
     if (!grid || !btn) return;
     const isCompact = grid.classList.toggle('is-compact');
-    btn.textContent = isCompact ? 'Xem tất cả (8)' : 'Thu gọn (4)';
+    btn.textContent = isCompact ? `Xem tất cả (${currentVfProofMedia.length})` : 'Thu gọn';
 }
 
-function selectVfCtv(ctvId) {
-    currentFacilityAssignmentId = ctvId;
-    const ctv = sampleVfCtvs.find(c => c.id === ctvId);
-    if (!ctv) return;
+function renderVfProofMedia(acc) {
+    const grid = document.getElementById('vfPhotoGrid');
+    const countEl = document.getElementById('vfPhotoCount');
+    const toggleBtn = document.getElementById('vfToggleGalleryBtn');
+    const fullBtn = document.getElementById('vfFullscreenBtn');
+    if (!grid) return;
 
-    document.getElementById('vfCtvName').textContent = ctv.name;
-    document.getElementById('vfCtvAvatar').textContent = ctv.avatar;
-    document.getElementById('vfCtvMeta').textContent = `${ctv.code} • ${ctv.email}`;
-    document.getElementById('vfEventTitle').textContent = ctv.event;
-    document.getElementById('vfShiftName').textContent = ctv.shift;
-    document.getElementById('vfShiftTime').textContent = ctv.time;
-    document.getElementById('vfProofDescription').textContent = ctv.note;
-    renderVfJobCriteria(ctv.shift);
+    const items = [];
+    const imgRaw = String(acc?.proof_image_url || '').trim();
+    const driveRaw = String(acc?.proof_drive_url || '').trim();
+    const isDriveUrl = (u) => u.includes('drive.google.com') || u.includes('docs.google.com');
 
+    if (imgRaw) {
+        items.push({ url: imgRaw, isDrive: isDriveUrl(imgRaw), title: `Minh chứng ca ${acc?.shift_name || ''}` });
+    }
+    if (driveRaw && driveRaw !== imgRaw) {
+        items.push({ url: driveRaw, isDrive: true, title: `Link Drive ca ${acc?.shift_name || ''}` });
+    }
+
+    currentVfProofMedia = items;
+    if (countEl) countEl.textContent = String(items.length);
+    if (toggleBtn) toggleBtn.classList.toggle('d-none', items.length <= 4);
+    if (fullBtn) fullBtn.classList.toggle('d-none', !items.some(i => !i.isDrive));
+
+    if (items.length === 0) {
+        grid.classList.remove('is-compact');
+        grid.innerHTML = `
+            <div class="p-3 rounded-3 border bg-light text-muted text-center" style="grid-column: 1 / -1; font-size: 12px;">
+                <i class="bi bi-image d-block mb-1" style="font-size: 20px; color: #94A3B8;"></i>
+                CTV chưa nộp ảnh hoặc link minh chứng cho ca trực này.
+            </div>
+        `;
+        return;
+    }
+
+    grid.innerHTML = items.map((item, idx) => {
+        if (item.isDrive) {
+            return `
+                <a href="${escapeHtmlSafe(item.url)}" target="_blank" rel="noopener noreferrer" class="p-3 rounded-3 border bg-light text-decoration-none text-dark d-flex align-items-center justify-content-between gap-2" style="grid-column: 1 / -1; font-size: 12.5px;">
+                    <span class="text-truncate"><i class="bi bi-folder2-open me-2 text-success"></i>${escapeHtmlSafe(item.url)}</span>
+                    <span class="badge bg-white text-dark border flex-shrink-0">Mở link <i class="bi bi-box-arrow-up-right ms-1"></i></span>
+                </a>
+            `;
+        }
+        return `
+            <div class="proof-photo-item" onclick="openProofZoomModal(${idx})" title="Bấm để phóng to">
+                <img src="${escapeHtmlSafe(item.url)}" alt="${escapeHtmlSafe(item.title)}" onerror="this.parentElement.innerHTML='<div class=&quot;p-2 text-muted small text-center&quot;>Không tải được ảnh</div>'">
+            </div>
+        `;
+    }).join('');
+}
+
+function populateVfModalWithRecord(acc) {
+    if (!acc) return;
+    currentFacilityAssignmentId = Number(acc.assignment_id);
+
+    const nameEl = document.getElementById('vfCtvName');
+    const avatarEl = document.getElementById('vfCtvAvatar');
+    const metaEl = document.getElementById('vfCtvMeta');
+    const eventEl = document.getElementById('vfEventTitle');
+    const shiftEl = document.getElementById('vfShiftName');
+    const timeEl = document.getElementById('vfShiftTime');
+    const descEl = document.getElementById('vfProofDescription');
+
+    if (nameEl) nameEl.textContent = acc.full_name || 'CTV';
+    if (avatarEl) avatarEl.textContent = acc.full_name ? acc.full_name.charAt(0).toUpperCase() : 'C';
+    if (metaEl) metaEl.textContent = `${acc.student_code || '—'} • ${acc.email || 'Chưa cập nhật email'}`;
+    if (eventEl) eventEl.textContent = acc.event_title || 'Sự kiện PolyMee';
+    if (shiftEl) shiftEl.textContent = acc.shift_name || 'Ca trực';
+
+    let timeStr = '—';
+    if (acc.start_time) {
+        const d = acc.start_time.substring(8, 10) + '/' + acc.start_time.substring(5, 7) + '/' + acc.start_time.substring(0, 4);
+        const s = acc.start_time.substring(11, 16);
+        const e = acc.end_time ? acc.end_time.substring(11, 16) : '';
+        timeStr = e ? `${d}, ${s} – ${e}` : `${d}, ${s}`;
+    }
+    if (timeEl) timeEl.textContent = timeStr;
+    if (descEl) {
+        const noteText = String(acc.proof_note || '').trim();
+        descEl.textContent = noteText || 'CTV chưa nhập mô tả công việc cho ca trực này.';
+    }
+
+    renderVfProofMedia(acc);
+    renderVfJobCriteria(acc.shift_name || '');
+
+    const noteArea = document.getElementById('vfDecisionNote');
+    if (noteArea) noteArea.value = acc.accounting_note || '';
+    updateDecisionNoteCounter();
+
+    const isRev = String(acc.accounting_status || '').toLowerCase().includes('revision');
+    selectProofDecision(isRev ? 'request_more' : 'approve');
+
+    const hintEl = document.getElementById('vfFooterHint');
+    if (hintEl && Number(acc.lecturer_verified || 0) === 1 && acc.lecturer_name) {
+        hintEl.textContent = `Đã duyệt bởi ${acc.lecturer_name}${acc.contract_code ? ' • ' + acc.contract_code : ''}`;
+    }
+}
+
+function selectVfCtv(assignmentId) {
+    const acc = getVfAccountingRows().find(a => Number(a.assignment_id) === Number(assignmentId));
+    if (!acc) return;
+    populateVfModalWithRecord(acc);
     renderVfCtvList(document.getElementById('vfCtvSearchInput')?.value || '');
 }
 
@@ -3131,64 +3311,19 @@ function filterVfCtvList(val) {
     renderVfCtvList(val);
 }
 
-const sampleFacilityPhotos = [
-    { url: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&auto=format&fit=crop&q=80', title: 'Kỹ thuật viên âm thanh tác nghiệp tại bàn điều khiển' },
-    { url: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=800&auto=format&fit=crop&q=80', title: 'Kiểm tra và cân chỉnh đèn spotlight sân khấu' },
-    { url: 'https://images.unsplash.com/photo-1475721027785-f74eccf877e2?w=800&auto=format&fit=crop&q=80', title: 'Toàn cảnh sân khấu Chung kết Cuộc thi Khởi nghiệp trẻ' },
-    { url: 'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=800&auto=format&fit=crop&q=80', title: 'Điều phối slide pitching và laptop kỹ thuật của BTC' },
-    { url: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800&auto=format&fit=crop&q=80', title: 'Kiểm tra đấu nối dây tín hiệu tủ rack server âm thanh' },
-    { url: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&auto=format&fit=crop&q=80', title: 'Cân chỉnh Equalizer trên bàn mixer kỹ thuật số đa kênh' },
-    { url: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=800&auto=format&fit=crop&q=80', title: 'Đội hậu cần phối hợp sắp xếp bàn ghế ban giám khảo' },
-    { url: 'https://images.unsplash.com/photo-1511578314322-379afb476865?w=800&auto=format&fit=crop&q=80', title: 'Hội trường Trịnh Văn Bô sẵn sàng trước giờ khai mạc' }
-];
-
-function openFacilityProofModal(assignmentId = 8) {
-    currentFacilityAssignmentId = parseInt(assignmentId) || 8;
-    const acc = (typeof rawAccountingList !== 'undefined')
-        ? rawAccountingList.find(a => parseInt(a.assignment_id) === currentFacilityAssignmentId)
-        : null;
-
-    if (acc) {
-        document.getElementById('vfCtvName').textContent = acc.full_name || 'Hoàng Minh Luận';
-        document.getElementById('vfCtvAvatar').textContent = (acc.full_name ? acc.full_name.charAt(0).toUpperCase() : 'H');
-        document.getElementById('vfCtvMeta').textContent = (acc.student_code || 'PI03015') + ' • ' + (acc.email || 'hoangminhluan@fpt.edu.vn');
-        document.getElementById('vfEventTitle').textContent = acc.event_title || 'Chung kết Cuộc thi Khởi nghiệp trẻ';
-        document.getElementById('vfShiftName').textContent = acc.shift_name || 'Ca 2: Kỹ thuật trình chiếu & Micro';
-
-        let timeStr = '18/11/2026, 13:00 – 17:00';
-        if (acc.start_time && acc.end_time) {
-            const d = acc.start_time.substring(8, 10) + '/' + acc.start_time.substring(5, 7) + '/' + acc.start_time.substring(0, 4);
-            const s = acc.start_time.substring(11, 16);
-            const e = acc.end_time.substring(11, 16);
-            timeStr = `${d}, ${s} – ${e}`;
-        }
-        document.getElementById('vfShiftTime').textContent = timeStr;
-        document.getElementById('vfProofDescription').textContent = acc.proof_note || 'Hoàn thành nhiệm vụ theo đúng phân công ca trực và bàn giao đầy đủ minh chứng.';
-        renderVfJobCriteria(acc.shift_name || '');
-    } else {
-        const ctv = sampleVfCtvs.find(c => c.id === currentFacilityAssignmentId) || sampleVfCtvs[0];
-        document.getElementById('vfCtvName').textContent = ctv.name;
-        document.getElementById('vfCtvAvatar').textContent = ctv.avatar;
-        document.getElementById('vfCtvMeta').textContent = `${ctv.code} • ${ctv.email}`;
-        document.getElementById('vfEventTitle').textContent = ctv.event;
-        document.getElementById('vfShiftName').textContent = ctv.shift;
-        document.getElementById('vfShiftTime').textContent = ctv.time;
-        document.getElementById('vfProofDescription').textContent = ctv.note;
-        renderVfJobCriteria(ctv.shift);
+function openFacilityProofModal(assignmentId) {
+    const rows = getVfAccountingRows();
+    const targetId = Number(assignmentId || 0);
+    const acc = rows.find(a => Number(a.assignment_id) === targetId) || rows[0] || null;
+    if (!acc) {
+        showToast('Chưa có hồ sơ nghiệm thu nào trong hệ thống.', 'info');
+        return;
     }
 
-    const grid = document.getElementById('vfPhotoGrid');
-    const toggleBtn = document.getElementById('vfToggleGalleryBtn');
-    if (grid) grid.classList.add('is-compact');
-    if (toggleBtn) toggleBtn.textContent = 'Xem tất cả (8)';
-
-    renderVfCtvList();
-
-    // Reset decision to approve
-    selectProofDecision('approve');
-    const noteArea = document.getElementById('vfDecisionNote');
-    if (noteArea) noteArea.value = '';
-    updateDecisionNoteCounter();
+    populateVfModalWithRecord(acc);
+    const searchInput = document.getElementById('vfCtvSearchInput');
+    if (searchInput) searchInput.value = '';
+    renderVfCtvList('');
 
     const modalEl = document.getElementById('modalVerifyFacilityProof');
     if (modalEl) {
@@ -3216,7 +3351,11 @@ function selectProofDecision(decision) {
 
     if (noteErr) noteErr.classList.add('d-none');
 
+    const boxApprove = document.getElementById('decisionBoxApprove');
+    const boxRev = document.getElementById('decisionBoxRevision');
     if (decision === 'approve') {
+        if (boxApprove) { boxApprove.classList.add('selected'); boxApprove.classList.remove('decision-revision'); }
+        if (boxRev) { boxRev.classList.remove('selected', 'decision-revision'); }
         if (optApprove) optApprove.classList.add('active-approve');
         if (optRequestMore) optRequestMore.classList.remove('active-request');
         if (asterisk) asterisk.style.display = 'none';
@@ -3226,6 +3365,8 @@ function selectProofDecision(decision) {
             confirmBtn.innerHTML = '<i class="bi bi-check-lg"></i><span>Xác nhận duyệt</span>';
         }
     } else {
+        if (boxRev) { boxRev.classList.add('selected', 'decision-revision'); }
+        if (boxApprove) { boxApprove.classList.remove('selected'); }
         if (optRequestMore) optRequestMore.classList.add('active-request');
         if (optApprove) optApprove.classList.remove('active-approve');
         if (asterisk) asterisk.style.display = 'inline';
@@ -3283,24 +3424,26 @@ async function confirmFacilityProofVerification() {
         formData.append('assignment_id', currentFacilityAssignmentId);
         formData.append('decision', currentProofDecision);
         formData.append('note', noteVal);
+        formData.append('csrf_token', window.POLYMEE_CSRF_TOKEN || window.POLYMEE_WORKSPACE_DATA?.csrfToken || '');
 
         const response = await fetch('/dashboard/verifyLecturerAcceptance', {
             method: 'POST',
-            body: formData
+            body: formData,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
         });
         const data = await response.json();
 
         if (data.success) {
-            showToast(data.message, currentProofDecision === 'approve' ? 'success' : 'info');
+            showToast(data.message, currentProofDecision === 'approve' ? 'success' : 'warning');
 
-            // Cập nhật local state
-            const acc = (typeof rawAccountingList !== 'undefined')
-                ? rawAccountingList.find(a => parseInt(a.assignment_id) === currentFacilityAssignmentId)
-                : null;
+            const approverName = data.lecturer_name || (window.currentUser?.full_name || '');
+            const acc = getVfAccountingRows().find(a => Number(a.assignment_id) === Number(currentFacilityAssignmentId)) || null;
 
             if (acc) {
+                acc.lecturer_name = approverName || acc.lecturer_name;
                 if (currentProofDecision === 'approve') {
                     acc.lecturer_verified = 1;
+                    acc.lecturer_verified_at = data.lecturer_verified_at || acc.lecturer_verified_at;
                     acc.contract_code = data.contract_code || ('HDNT-2026-FPLY-' + String(currentFacilityAssignmentId).padStart(3, '0'));
                     acc.accounting_status = 'Approved';
                 } else {
@@ -3310,36 +3453,31 @@ async function confirmFacilityProofVerification() {
                 }
             }
 
-            // Đóng modal
             const modalEl = document.getElementById('modalVerifyFacilityProof');
             if (modalEl) {
                 const modalInstance = bootstrap.Modal.getInstance(modalEl);
                 if (modalInstance) modalInstance.hide();
             }
 
-            // Cập nhật UI bảng
             const verCol = document.getElementById(`accVerificationCol_${currentFacilityAssignmentId}`);
             if (verCol) {
                 if (currentProofDecision === 'approve') {
                     verCol.innerHTML = `
-                        <span class="badge bg-success-subtle text-success border border-success-subtle d-inline-block mb-1">
-                            <i class="bi bi-patch-check-fill me-1"></i>Đã duyệt nghiệm thu
+                        <span class="badge rounded-pill px-2.5 py-1 text-nowrap d-inline-flex align-items-center gap-1" style="background: #EFF6FF; color: #2563EB; border: 1px solid #BFDBFE; font-size: 11px; font-weight: 500;">
+                            <i class="bi bi-hourglass-split"></i> Chờ ký duyệt
                         </span>
-                        <div>
-                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace" style="font-size: 10.5px;">
-                                ${data.contract_code || ''}
-                            </span>
-                        </div>
+                        ${approverName ? `<div class="text-muted text-truncate mt-0.5" style="font-size: 10.5px; max-width: 155px;" title="Người duyệt: ${escapeHtmlSafe(approverName)}">Duyệt: ${escapeHtmlSafe(approverName)}</div>` : ''}
                     `;
                 } else {
                     verCol.innerHTML = `
-                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-inline-block mb-1">
-                            <i class="bi bi-arrow-repeat me-1"></i>Yêu cầu bổ sung
+                        <span class="badge rounded-pill px-2.5 py-1 text-nowrap d-inline-flex align-items-center gap-1" style="background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-size: 11px; font-weight: 500;">
+                            <i class="bi bi-arrow-repeat"></i> Cần bổ sung
                         </span>
                     `;
                 }
             }
 
+            if (typeof renderSubmissionsMasterList === 'function') renderSubmissionsMasterList();
             if (typeof renderMyShiftsTable === 'function') renderMyShiftsTable();
         } else {
             showToast(data.message || 'Lỗi khi xác nhận nghiệm thu.', 'danger');
@@ -3350,16 +3488,24 @@ async function confirmFacilityProofVerification() {
 }
 
 function downloadAllProofPhotos() {
-    showToast('Bắt đầu tải xuống bộ 8 ảnh minh chứng độ phân giải cao (.zip)...', 'info');
+    const first = currentVfProofMedia[0];
+    if (first && first.url) {
+        window.open(first.url, '_blank', 'noopener');
+    } else {
+        showToast('Chưa có ảnh hoặc link minh chứng để tải.', 'info');
+    }
 }
 
 function expandProofFullscreen() {
-    openProofZoomModal(0);
+    const idx = currentVfProofMedia.findIndex(i => !i.isDrive);
+    if (idx >= 0) openProofZoomModal(idx);
 }
 
 function openProofZoomModal(photoIndex) {
-    const photo = sampleFacilityPhotos[photoIndex] || sampleFacilityPhotos[0];
-    previewProofModal('Hoàng Minh Luận', 'Ca 2: Kỹ thuật trình chiếu & Micro (' + (photoIndex + 1) + '/8)', photo.url, photo.title);
+    const photo = currentVfProofMedia[photoIndex];
+    if (!photo || photo.isDrive) return;
+    const acc = getVfAccountingRows().find(a => Number(a.assignment_id) === Number(currentFacilityAssignmentId));
+    previewProofModal(acc?.full_name || 'CTV', acc?.shift_name || 'Ca trực', photo.url, acc?.proof_note || '');
 }
 
 /**
@@ -3630,8 +3776,57 @@ function openContractModal(assignmentId) {
 
 async function verifyCurrentModalLecturer() {
     if (!currentContractAssignmentId) return;
-    await verifyLecturerInCard(currentContractAssignmentId);
-    openContractModal(currentContractAssignmentId);
+    if (!(await showPolymeeConfirm('Xác nhận duyệt nghiệm thu minh chứng và cấp mã hợp đồng cho hồ sơ này?', { title: 'Duyệt nghiệm thu', confirmText: 'Duyệt ngay', variant: 'primary' }))) {
+        return;
+    }
+
+    const btn = document.getElementById('btnVerifyInModal');
+    if (btn) btn.disabled = true;
+
+    try {
+        const fd = new FormData();
+        fd.append('assignment_id', currentContractAssignmentId);
+        fd.append('decision', 'approve');
+        fd.append('csrf_token', window.POLYMEE_CSRF_TOKEN || window.POLYMEE_WORKSPACE_DATA?.csrfToken || '');
+
+        const res = await fetch('/dashboard/verifyLecturerAcceptance', {
+            method: 'POST',
+            body: fd,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await res.json();
+        showToast(data.message || 'Đã cập nhật nghiệm thu.', data.success ? 'success' : 'danger');
+
+        if (data.success) {
+            const approverName = data.lecturer_name || (window.currentUser?.full_name || '');
+            const acc = getVfAccountingRows().find(a => Number(a.assignment_id) === Number(currentContractAssignmentId));
+            if (acc) {
+                acc.lecturer_verified = 1;
+                acc.lecturer_name = approverName || acc.lecturer_name;
+                acc.lecturer_verified_at = data.lecturer_verified_at || acc.lecturer_verified_at;
+                acc.contract_code = data.contract_code || acc.contract_code;
+                acc.accounting_status = 'Approved';
+            }
+
+            const verCol = document.getElementById(`accVerificationCol_${currentContractAssignmentId}`);
+            if (verCol) {
+                verCol.innerHTML = `
+                    <span class="badge rounded-pill px-2.5 py-1 text-nowrap d-inline-flex align-items-center gap-1" style="background: #EFF6FF; color: #2563EB; border: 1px solid #BFDBFE; font-size: 11px; font-weight: 500;">
+                        <i class="bi bi-hourglass-split"></i> Chờ ký duyệt
+                    </span>
+                    ${approverName ? `<div class="text-muted text-truncate mt-0.5" style="font-size: 10.5px; max-width: 155px;" title="Người duyệt: ${escapeHtmlSafe(approverName)}">Duyệt: ${escapeHtmlSafe(approverName)}</div>` : ''}
+                `;
+            }
+
+            if (typeof renderSubmissionsMasterList === 'function') renderSubmissionsMasterList();
+            if (typeof renderMyShiftsTable === 'function') renderMyShiftsTable();
+            openContractModal(currentContractAssignmentId);
+        }
+    } catch (e) {
+        showToast('Lỗi kết nối máy chủ khi duyệt nghiệm thu.', 'danger');
+    } finally {
+        if (btn) btn.disabled = false;
+    }
 }
 
 /**
@@ -4243,10 +4438,10 @@ function openCtvEyeModal(ctv) {
     `;
 
     const ctvIdx = (window.ctvRosterData || []).findIndex(item => item && Number(item.id) === Number(ctv.id));
-    const canManage = typeof userPermissions !== 'undefined' && (userPermissions.canManageCtvProfiles || userPermissions.canDeleteCtvProfile);
+    const canDeleteCtv = typeof userPermissions !== 'undefined' && Boolean(userPermissions.canDeleteCtvProfile);
     const footerHtml = `
         <button type="button" class="btn btn-sm btn-light border px-3" style="border-radius: 8px; height: 34px;" onclick="closeSaasDrawer()">Đóng</button>
-        ${(canManage && ctvIdx >= 0) ? `
+        ${(canDeleteCtv && ctvIdx >= 0) ? `
         <button type="button" class="btn btn-sm btn-outline-danger px-3 fw-semibold" style="border-radius: 8px; height: 34px;" onclick="closeSaasDrawer(); deleteCtvProfileByIndex(${ctvIdx});">
             <i class="bi bi-trash3 me-1"></i>Xóa hồ sơ
         </button>` : ''}
@@ -4384,7 +4579,7 @@ function selectCtvInspectorRow(idx) {
             <button type="button" class="btn btn-sm btn-light border fw-semibold d-inline-flex align-items-center justify-content-center gap-1.5 flex-1" style="border-radius:8px; font-size:12px; height:32px; white-space:nowrap;" onclick="openCtvEyeModalByIndex(${idx})">
                 <i class="bi bi-eye"></i> Xem hồ sơ
             </button>
-            ${(typeof userPermissions !== 'undefined' && (userPermissions.canDeleteCtvProfile || userPermissions.canManageCtvProfiles)) ? `
+            ${(typeof userPermissions !== 'undefined' && userPermissions.canDeleteCtvProfile) ? `
             <button type="button" class="btn btn-sm btn-outline-danger fw-semibold d-inline-flex align-items-center justify-content-center gap-1.5 flex-1" style="border-radius:8px; font-size:12px; height:32px; white-space:nowrap;" onclick="deleteCtvProfileByIndex(${idx})">
                 <i class="bi bi-trash3"></i> Xóa hồ sơ
             </button>` : ''}
@@ -4720,18 +4915,7 @@ function toggleCriterion(el) {
     }
 }
 
-function selectProofDecision(type) {
-    currentProofDecision = type;
-    const boxApprove = document.getElementById('decisionBoxApprove');
-    const boxRev = document.getElementById('decisionBoxRevision');
-    if (type === 'approve') {
-        if (boxApprove) { boxApprove.classList.add('selected'); boxApprove.classList.remove('decision-revision'); }
-        if (boxRev) { boxRev.classList.remove('selected', 'decision-revision'); }
-    } else {
-        if (boxRev) { boxRev.classList.add('selected', 'decision-revision'); }
-        if (boxApprove) { boxApprove.classList.remove('selected'); }
-    }
-}
+// selectProofDecision() đã được hợp nhất tại phiên bản chính phía trên (hỗ trợ cả #modalVerifyFacilityProof và #panelProofDetail)
 
 function updateProofNoteCounter(el) {
     const counter = document.getElementById('proofNoteCounter');
@@ -4826,7 +5010,7 @@ function selectMyShiftRow(row, id) {
     if (footerEl) {
         if (payload.isVerifier) {
             footerEl.innerHTML = `
-                <button type="button" class="btn btn-light border flex-1 rounded-pill fw-medium py-2 text-muted" onclick="verifyAssignmentFromWorkspace(${aid}, 'reject')" style="font-size: 12.5px;">
+                <button type="button" class="btn btn-light border flex-1 rounded-pill fw-medium py-2 text-muted" onclick="verifyAssignmentFromWorkspace(${aid}, 'request_more')" style="font-size: 12.5px;">
                     <i class="bi bi-file-earmark-text me-1"></i> Yêu cầu bổ sung
                 </button>
                 <button type="button" class="btn btn-studio-obsidian flex-1 rounded-pill fw-semibold py-2" onclick="verifyAssignmentFromWorkspace(${aid}, 'approve')" style="height: 36px; font-size: 12.5px;">
@@ -4838,7 +5022,7 @@ function selectMyShiftRow(row, id) {
             const shiftArg = JSON.stringify(item.shift_name || 'Ca trực').replace(/"/g, '&quot;');
             const timeArg = JSON.stringify(stStart).replace(/"/g, '&quot;');
             const secondaryBtn = isVerified
-                ? `<button type="button" class="btn btn-light border rounded-pill fw-medium py-2 px-3" onclick="if(typeof openContractModalById==='function'){openContractModalById(${aid});}" style="font-size: 12.5px;">Xem hợp đồng</button>`
+                ? `<button type="button" class="btn btn-light border rounded-pill fw-medium py-2 px-3" onclick="openContractModal(${aid})" style="font-size: 12.5px;">Xem hợp đồng</button>`
                 : (eid > 0 ? `<button type="button" class="btn btn-light border rounded-pill fw-medium py-2 px-3" onclick="openEventWorkspace(${eid}, 3)" style="font-size: 12.5px;">Chi tiết</button>` : '');
             footerEl.innerHTML = `
                 <button type="button" class="btn btn-studio-obsidian flex-1 rounded-pill fw-semibold py-2" onclick="openSubmitProofModal(${aid}, ${shiftArg}, ${timeArg}, ${isMedia ? 'true' : 'false'})" style="height: 36px; font-size: 12.5px;">
@@ -5288,8 +5472,11 @@ function updateWorkspaceDescCount() {
     const len = (ta.value || '').length;
     cnt.textContent = `${len.toLocaleString('vi-VN')} / 10.000`;
     ta.style.height = 'auto';
-    const nextH = len === 0 ? 180 : Math.min(340, Math.max(180, ta.scrollHeight + 4));
+    const minH = window.innerHeight <= 760 ? 92 : 96;
+    const maxH = window.innerHeight <= 760 ? 180 : 220;
+    const nextH = len === 0 ? minH : Math.min(maxH, Math.max(minH, ta.scrollHeight + 2));
     ta.style.height = nextH + 'px';
+    ta.style.overflowY = ta.scrollHeight > maxH ? 'auto' : 'hidden';
 }
 
 function resetWorkspaceEventForm() {
@@ -8182,11 +8369,11 @@ function isCompetitionEvent(title) {
 }
 
 function getSubmissionBucket(row) {
-    const hasProof = !!(row && row.proof_image_url);
+    const hasProof = !!(row && (row.proof_image_url || row.proof_drive_url));
     const isVerified = Number(row?.lecturer_verified || 0) === 1;
-    const st = String(row?.status || '').toLowerCase();
+    const st = `${row?.accounting_status || ''} ${row?.status || ''}`.toLowerCase();
     if (isVerified) return 'approved';
-    if (st.includes('reject') || st.includes('supplement') || st.includes('needs')) return 'needs_more';
+    if (st.includes('revision') || st.includes('reject') || st.includes('supplement') || st.includes('needs')) return 'needs_more';
     if (hasProof) return 'pending';
     return 'unsubmitted';
 }
@@ -8449,9 +8636,12 @@ function renderSubmissionsInspector() {
                     </div>
                 </div>
                 <div class="d-flex gap-2.5 align-items-start">
-                    <span class="rounded-circle ${bucket === 'approved' ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning'} d-grid place-items-center flex-shrink-0" style="width:24px; height:24px; font-size:11px;"><i class="bi bi-shield-check"></i></span>
+                    <span class="rounded-circle ${bucket === 'approved' ? 'bg-success-subtle text-success' : (bucket === 'needs_more' ? 'bg-primary-subtle text-primary' : 'bg-warning-subtle text-warning')} d-grid place-items-center flex-shrink-0" style="width:24px; height:24px; font-size:11px;"><i class="bi ${bucket === 'needs_more' ? 'bi-arrow-repeat' : 'bi-shield-check'}"></i></span>
                     <div style="font-size:12px;">
-                        <div class="fw-semibold text-dark">${bucket === 'approved' ? 'Đã duyệt nghiệm thu' : 'Đang chờ Giảng viên thẩm định'}</div>
+                        <div class="fw-semibold text-dark">${bucket === 'approved' ? 'Đã duyệt nghiệm thu' : (bucket === 'needs_more' ? 'Yêu cầu bổ sung minh chứng' : 'Đang chờ thẩm định')}</div>
+                        ${(bucket === 'approved' && a.lecturer_name) ? `<div class="text-dark" style="font-size:11.5px;">Người duyệt: <strong>${escapeHtmlSafe(a.lecturer_name)}</strong></div>` : ''}
+                        ${(bucket === 'needs_more' && a.lecturer_name) ? `<div class="text-dark" style="font-size:11.5px;">Người yêu cầu: <strong>${escapeHtmlSafe(a.lecturer_name)}</strong></div>` : ''}
+                        ${(bucket === 'needs_more' && a.accounting_note) ? `<div class="text-muted" style="font-size:11.5px;">Lý do: ${escapeHtmlSafe(a.accounting_note)}</div>` : ''}
                         <div class="text-muted">${escapeHtmlSafe(a.contract_code || 'Chưa xuất mã hợp đồng')}</div>
                     </div>
                 </div>
@@ -8460,7 +8650,7 @@ function renderSubmissionsInspector() {
 
     const footerHtml = canVerify ? `
         <div class="p-3 border-top d-flex gap-2 flex-shrink-0 bg-white" style="border-color:#E2E8F0 !important;">
-            <button type="button" class="btn btn-sm btn-outline-secondary flex-1 fw-semibold" style="border-radius:10px; height:36px;" onclick="submitSubmissionsInspectorDecision(${aid}, 'reject')">
+            <button type="button" class="btn btn-sm btn-outline-secondary flex-1 fw-semibold" style="border-radius:10px; height:36px;" onclick="submitSubmissionsInspectorDecision(${aid}, 'request_more')">
                 <i class="bi bi-pencil-square me-1"></i> Yêu cầu bổ sung
             </button>
             <button type="button" class="btn btn-sm text-white flex-1 fw-semibold" style="background:#6D28D9; border-color:#6D28D9; border-radius:10px; height:36px;" onclick="submitSubmissionsInspectorDecision(${aid}, 'approve')">
@@ -8510,20 +8700,25 @@ async function submitSubmissionsInspectorDecision(assignmentId, decision) {
     fd.append('assignment_id', assignmentId);
     fd.append('decision', decision);
     if (note) fd.append('note', note);
-    fd.append('csrf_token', window.POLYMEE_WORKSPACE_DATA?.csrfToken || '');
+    fd.append('csrf_token', window.POLYMEE_CSRF_TOKEN || window.POLYMEE_WORKSPACE_DATA?.csrfToken || '');
     try {
         const res = await fetch('/dashboard/verifyLecturerAcceptance', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
         const data = await res.json();
-        showToast(data.message || 'Đã cập nhật nghiệm thu.', data.success ? 'success' : 'danger');
+        showToast(data.message || 'Đã cập nhật nghiệm thu.', data.success ? (decision === 'approve' ? 'success' : 'warning') : 'danger');
         if (data.success && Array.isArray(rawAccountingList)) {
             const row = rawAccountingList.find(r => Number(r.assignment_id) === Number(assignmentId));
             if (row) {
+                const approverName = data.lecturer_name || (window.currentUser?.full_name || '');
+                if (approverName) row.lecturer_name = approverName;
                 if (decision === 'approve') {
                     row.lecturer_verified = 1;
-                    row.status = 'Verified';
+                    row.lecturer_verified_at = data.lecturer_verified_at || row.lecturer_verified_at;
+                    row.accounting_status = 'Approved';
+                    row.contract_code = data.contract_code || row.contract_code;
                 } else {
                     row.lecturer_verified = 0;
-                    row.status = 'Rejected';
+                    row.accounting_status = 'Revision_Required';
+                    row.accounting_note = note || 'Cần bổ sung thêm minh chứng rõ nét hơn';
                 }
             }
             renderSubmissionsMasterList();

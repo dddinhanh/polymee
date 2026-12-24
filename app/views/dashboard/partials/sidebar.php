@@ -221,7 +221,7 @@
                                 </div>
                                 <div class="overflow-hidden">
                                     <strong class="d-block text-truncate" style="color: #1D1D1F; font-size: 13.5px;"><?= htmlspecialchars($currentUser['full_name'] ?? 'User') ?></strong>
-                                    <span class="badge px-2 py-0.5 rounded-pill font-monospace" style="font-size: 10px; background: #F4F4F6; color: #1D1D1F; border: 1px solid rgba(0,0,0,0.08);"><?= htmlspecialchars($currentUser['role_name'] ?? 'Sinh viên') ?> • <?= htmlspecialchars($currentUser['student_code'] ?? 'CTV') ?></span>
+                                    <span class="badge px-2 py-0.5 rounded-pill font-monospace" style="font-size: 10px; background: #F4F4F6; color: #1D1D1F; border: 1px solid rgba(0,0,0,0.08);"><?= htmlspecialchars($snpRoleLabel ?? ($currentUser['role_name'] ?? 'Cộng tác viên')) ?> • <?= htmlspecialchars($currentUser['student_code'] ?? 'CTV') ?></span>
                                 </div>
                             </div>
                         </div>

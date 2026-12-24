@@ -576,7 +576,7 @@ class DashboardController extends BaseController
         }
 
         // Xử lý khi Giảng viên chọn "Yêu cầu bổ sung"
-        if ($decision === 'request_more') {
+        if (in_array(strtolower($decision), ['request_more', 'reject', 'revision_required'], true)) {
             $stmt = $db->prepare("UPDATE shift_assignments SET 
                                     lecturer_verified = 0, 
                                     lecturer_name = :lname, 
@@ -600,7 +600,8 @@ class DashboardController extends BaseController
             $this->json([
                 'success' => true,
                 'message' => 'Đã gửi yêu cầu bổ sung minh chứng thành công! CTV sẽ nhận được thông báo để cập nhật.',
-                'decision' => 'request_more'
+                'decision' => 'request_more',
+                'lecturer_name' => $lecturerName
             ]);
             return;
         }
@@ -638,9 +639,10 @@ class DashboardController extends BaseController
 
         $this->json([
             'success' => true,
-            'message' => 'Giảng viên đã xác nhận nghiệm thu và khởi tạo Hợp đồng điện tử ' . $contractCode . '! Đã chuyển tiếp đến Nhà trường / Hành chính ký duyệt.',
+            'message' => 'Đã xác nhận nghiệm thu và khởi tạo Hợp đồng điện tử ' . $contractCode . '! Đã chuyển tiếp đến Nhà trường / Hành chính ký duyệt.',
             'contract_code' => $contractCode,
-            'lecturer_name' => $lecturerName
+            'lecturer_name' => $lecturerName,
+            'lecturer_verified_at' => date('Y-m-d H:i:s')
         ]);
     }
 
@@ -1302,7 +1304,7 @@ class DashboardController extends BaseController
         }
 
         $perms = RolePermissionHelper::getPermissions($this->currentUser);
-        if (empty($perms["canDeleteCtvProfile"]) && empty($perms["canManageCtvProfiles"])) {
+        if (empty($perms["canDeleteCtvProfile"])) {
             $this->json(["success" => false, "message" => "Bạn không có quyền xóa hồ sơ CTV."], 403);
             return;
         }

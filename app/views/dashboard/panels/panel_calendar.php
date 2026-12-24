@@ -80,13 +80,13 @@
                             <div class="calendar-context-popover" id="calDayPopover" style="display: none;"></div>
                         </div>
 
-                        <!-- TIER 2: LỊCH TUẦN (7 CỘT THỨ 2 -> CN) -->
+                        <!-- TIER 2: LỊCH TUẦN (7 HÀNG NGANG THỨ 2 -> CN, CUỘN NGANG CA TRỰC) -->
                         <div id="tierWeekView" style="display:none;">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
+                            <div class="d-flex justify-content-between align-items-center px-3 pt-3 pb-2 border-bottom flex-shrink-0" style="border-color: rgba(17, 17, 17, 0.06) !important;">
                                 <button class="btn-fpt-secondary btn-fpt-sm" onclick="changeCalendarView('month')">
                                     <i class="bi bi-arrow-left me-1"></i> Quay lại Lịch Tháng
                                 </button>
-                                <span class="badge bg-light text-dark border px-3 py-2 fw-bold" id="weekRangeLabel">Tuần 46 • Tháng 11/2026</span>
+                                <span class="badge bg-light text-dark border px-3 py-2 fw-bold num-tabular" id="weekRangeLabel">Tuần này</span>
                             </div>
                             <div class="week-columns-grid" id="weekColumnsContainer">
                                 <!-- Nạp động -->

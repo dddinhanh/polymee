@@ -125,6 +125,81 @@ class AiAssistantController extends BaseController
     }
 
     /**
+     * POST /aiAssistant/confirmDriveSubmission — Xác nhận nộp link Google Drive cho đúng sự kiện & ca trực đã chọn
+     */
+    public function confirmDriveSubmission(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Yêu cầu phương thức POST'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        if (!SessionHelper::isLoggedIn() && php_sapi_name() !== 'cli') {
+            $this->json(['success' => false, 'message' => 'Vui lòng đăng nhập lại.'], 401);
+            return;
+        }
+
+        $userId = (int)($this->currentUser['id'] ?? 0);
+        $user = $this->userModel->findById($userId) ?: $this->currentUser;
+        $perms = RolePermissionHelper::getPermissions($user);
+        if (empty($perms['canSubmitProof'])) {
+            $this->json(['success' => false, 'message' => 'Vai trò của bạn không có quyền nộp minh chứng ca trực.'], 403);
+            return;
+        }
+
+        $input = json_decode(file_get_contents('php://input'), true) ?: [];
+        $assignmentId = (int)($input['assignment_id'] ?? 0);
+        $driveUrl = trim((string)($input['drive_url'] ?? ''));
+        $summary = trim((string)($input['summary'] ?? 'Nộp minh chứng qua AI Copilot'));
+
+        if ($assignmentId <= 0) {
+            $this->json(['success' => false, 'message' => 'Vui lòng chọn sự kiện / ca trực cần nộp minh chứng.'], 422);
+            return;
+        }
+        if (!preg_match('/^https:\/\/(?:drive|docs)\.google\.com\/[^\s]+$/i', $driveUrl)) {
+            $this->json(['success' => false, 'message' => 'Link minh chứng phải là URL https://drive.google.com hoặc docs.google.com hợp lệ.'], 422);
+            return;
+        }
+
+        $pdo = Database::getInstance()->getConnection();
+        $stmt = $pdo->prepare("
+            SELECT sa.id, s.name AS shift_name, s.start_time, s.end_time, e.title AS event_title
+            FROM shift_assignments sa
+            INNER JOIN shifts s ON sa.shift_id = s.id
+            INNER JOIN events e ON s.event_id = e.id
+            WHERE sa.id = :aid AND sa.user_id = :uid
+            LIMIT 1
+        ");
+        $stmt->execute([':aid' => $assignmentId, ':uid' => $userId]);
+        $assign = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$assign) {
+            $this->json(['success' => false, 'message' => 'Không tìm thấy ca trực thuộc tài khoản của bạn.'], 404);
+            return;
+        }
+
+        $driveModel = new DriveSubmissionModel();
+        $driveModel->createSubmission($assignmentId, $driveUrl, $summary !== '' ? $summary : 'Nộp minh chứng qua AI Copilot');
+        $pdo->prepare("UPDATE shift_assignments SET proof_drive_url = :url, proof_image_url = COALESCE(NULLIF(proof_image_url, ''), :url2), proof_note = :note, proof_submitted_at = :dt WHERE id = :id")
+            ->execute([
+                ':url' => $driveUrl,
+                ':url2' => $driveUrl,
+                ':note' => $summary !== '' ? $summary : 'Nộp minh chứng qua AI Copilot',
+                ':dt' => date('Y-m-d H:i:s'),
+                ':id' => $assignmentId,
+            ]);
+
+        ActivityLogService::log($user, 'SUBMIT_DRIVE_PROOF', 'shift_assignments', $assignmentId, "Nộp link Google Drive cho ca '{$assign['shift_name']}' (Sự kiện: {$assign['event_title']}) qua AI Copilot");
+
+        $this->json([
+            'success' => true,
+            'message' => "Đã nộp link Google Drive thành công cho ca \"{$assign['shift_name']}\" — Sự kiện \"{$assign['event_title']}\"!",
+            'assignment' => $assign,
+        ]);
+    }
+
+    /**
      * POST /aiAssistant/confirmShiftRegistration — Xác nhận đăng ký ca trực từ thẻ xác nhận trong AI Copilot
      */
     public function confirmShiftRegistration(): void
@@ -1410,61 +1485,41 @@ class AiAssistantController extends BaseController
     }
 
     /**
-     * Tự động nộp link Google Drive minh chứng nghiệm thu sau sự kiện (Dành cho CTV Media)
+     * Chuẩn bị danh sách sự kiện & ca trực để người dùng tự chọn khi gửi link Google Drive (không tự ý nộp nhầm ca gần nhất)
      */
     private function handleDriveSubmission(int $userId, string $msg, string $driveUrl): array
     {
         $db = Database::getInstance()->getConnection();
-        $stmt = $db->prepare("SELECT sa.id as assignment_id, s.name as shift_name, e.title as event_title 
+        $stmt = $db->prepare("SELECT sa.id as assignment_id, s.name as shift_name, s.start_time, s.end_time, e.title as event_title
                              FROM shift_assignments sa
                              INNER JOIN shifts s ON sa.shift_id = s.id
                              INNER JOIN events e ON s.event_id = e.id
                              WHERE sa.user_id = :user_id AND sa.status = 'Approved'
-                             ORDER BY s.start_time DESC LIMIT 1");
+                             ORDER BY s.start_time DESC LIMIT 20");
         $stmt->execute([':user_id' => $userId]);
-        $assignment = $stmt->fetch(PDO::FETCH_ASSOC);
+        $assignments = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
-        if ($assignment) {
-            $assignmentId = (int)$assignment['assignment_id'];
-            $note = "Link Google Drive bộ ảnh sự kiện đã kèm Logo FPT Polytechnic và chỉnh sửa sáng (CTV Media " . $this->currentUser['full_name'] . ")";
-            $submissionId = $this->driveModel->createSubmission(
-                $assignmentId,
-                $driveUrl,
-                $note
-            );
-
-            // Đồng bộ sang shift_assignments proof_image_url
-            $nowSql = Database::nowExpr($db);
-            $upStmt = $db->prepare("UPDATE shift_assignments SET proof_image_url = :url, proof_note = :note, proof_submitted_at = {$nowSql} WHERE id = :id");
-            $upStmt->execute([':url' => $driveUrl, ':note' => $note, ':id' => $assignmentId]);
-
+        if (!empty($assignments)) {
+            $lines = [];
+            foreach ($assignments as $idx => $a) {
+                $dt = date('d/m/Y H:i', strtotime((string)$a['start_time']));
+                $lines[] = sprintf("%d. **%s** — %s (*%s*)", $idx + 1, $a['event_title'], $a['shift_name'], $dt);
+            }
             return [
-                'type' => 'DRIVE_SUBMISSION',
-                'text' => sprintf(
-                    "🎬 **ĐÃ NỘP LINK GOOGLE DRIVE MINH CHỨNG NGHIỆM THU (CTV MEDIA)!**\n\n" .
-                    "• **Sự kiện:** %s\n" .
-                    "• **Ca trực:** %s\n" .
-                    "• **Bộ ảnh Drive:** [%s](%s)\n" .
-                    "• **Tiêu chuẩn kỹ thuật:** Đã kiểm tra gắn **Logo FPT Polytechnic** và **chỉnh sửa sáng** chuẩn nhận diện.\n" .
-                    "• **Mã hồ sơ nghiệm thu:** #SUB-%04d\n\n" .
-                    "Hồ sơ đã được gửi đến **Giảng Viên phụ trách** để kiểm tra và duyệt đã đầy đủ minh chứng nghiệm thu làm cơ sở xuất hợp đồng thù lao.",
-                    $assignment['event_title'],
-                    $assignment['shift_name'],
-                    $driveUrl,
-                    $driveUrl,
-                    $submissionId
-                ),
+                'type' => 'DRIVE_SUBMISSION_PICKER',
+                'text' => "Tôi đã nhận link Google Drive: `{$driveUrl}`.\n\nĐể tránh nộp nhầm sự kiện, vui lòng mở **Trợ lý AI (AI Copilot)** hoặc vào mục **Minh chứng của tôi** để chọn đúng **ngày, sự kiện và ca trực** cần nộp:\n" . implode("\n", array_slice($lines, 0, 5)),
                 'data' => [
-                    'submission_id' => $submissionId,
-                    'drive_url' => $driveUrl
+                    'needs_selection' => true,
+                    'drive_url' => $driveUrl,
+                    'assignments' => $assignments,
                 ]
             ];
-        } else {
-            return [
-                'type' => 'GENERAL',
-                'text' => "Tôi nhận thấy bạn đã gửi link Google Drive: `{$driveUrl}`, nhưng hiện tại bạn chưa có ca trực nào được duyệt để liên kết minh chứng nghiệm thu. Vui lòng đăng ký ca trực trước nhé!"
-            ];
         }
+
+        return [
+            'type' => 'GENERAL',
+            'text' => "Tôi nhận thấy bạn đã gửi link Google Drive: `{$driveUrl}`, nhưng hiện tại bạn chưa có ca trực nào được duyệt để liên kết minh chứng nghiệm thu. Vui lòng đăng ký ca trực trước nhé!"
+        ];
     }
 
     /**

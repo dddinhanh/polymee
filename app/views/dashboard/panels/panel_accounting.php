@@ -119,9 +119,18 @@
                                                         <i class="bi bi-hourglass-split"></i> Chờ ký duyệt
                                                     </span>
                                                 <?php endif; ?>
+                                                <?php if (!empty($acc['lecturer_name'])): ?>
+                                                    <div class="text-muted text-truncate mt-0.5" style="font-size: 10.5px; max-width: 155px;" title="Người duyệt: <?= htmlspecialchars($acc['lecturer_name']) ?>">
+                                                        Duyệt: <?= htmlspecialchars($acc['lecturer_name']) ?>
+                                                    </div>
+                                                <?php endif; ?>
+                                            <?php elseif (($acc['accounting_status'] ?? '') === 'Revision_Required'): ?>
+                                                <span class="badge rounded-pill px-2.5 py-1 text-nowrap d-inline-flex align-items-center gap-1" style="background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-size: 11px; font-weight: 500;">
+                                                    <i class="bi bi-arrow-repeat"></i> Cần bổ sung
+                                                </span>
                                             <?php else: ?>
                                                 <span class="badge rounded-pill px-2.5 py-1 text-nowrap d-inline-flex align-items-center gap-1" style="background: #FFFBEB; color: #D97706; border: 1px solid #FDE68A; font-size: 11px; font-weight: 500;">
-                                                    <i class="bi bi-clock"></i> Chờ GV duyệt
+                                                    <i class="bi bi-clock"></i> Chờ duyệt
                                                 </span>
                                             <?php endif; ?>
                                         </div>

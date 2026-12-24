@@ -2448,69 +2448,129 @@
     }
 
     .week-columns-grid {
-        display: grid;
-        grid-template-columns: repeat(7, minmax(0, 1fr));
+        display: flex;
+        flex-direction: column;
         gap: 8px;
-        margin-top: 10px;
+        margin-top: 0;
+        padding: 10px 14px 14px 14px;
         width: 100%;
-        flex: 1;
+        flex: 1 1 0%;
         min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
         box-sizing: border-box;
     }
 
     .week-column {
         background: #FAFAFC;
-        border-radius: 14px;
-        padding: 8px;
-        min-height: 380px;
+        border-radius: 12px;
+        padding: 10px 12px;
+        min-height: 76px;
         min-width: 0;
         width: 100%;
         box-sizing: border-box;
         display: flex;
-        flex-direction: column;
-        border: 1px solid rgba(0, 0, 0, 0.08);
-        overflow: hidden;
+        flex-direction: row;
+        align-items: stretch;
+        gap: 12px;
+        border: 1px solid rgba(17, 17, 17, 0.08);
+        flex-shrink: 0;
+        transition: border-color 0.16s ease, background-color 0.16s ease;
+    }
+
+    .week-column.is-selected {
+        background: #FFFBF7;
+        border-color: rgba(234, 88, 12, 0.35);
+    }
+
+    .week-column.is-today .week-col-date-pill {
+        background: #2563EB;
+        color: #FFFFFF !important;
+        border-radius: 999px;
+        padding: 2px 10px;
     }
 
     .week-col-header {
-        text-align: center;
-        padding-bottom: 6px;
-        border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-        margin-bottom: 8px;
-        cursor: pointer;
+        width: 88px;
         flex-shrink: 0;
+        text-align: center;
+        padding: 4px 10px 4px 0;
+        border-right: 1px solid rgba(17, 17, 17, 0.08);
+        border-bottom: none;
+        margin-bottom: 0;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
     }
 
     .week-col-body {
-        flex: 1;
+        flex: 1 1 0%;
+        min-width: 0;
         min-height: 0;
-        overflow-y: auto !important;
-        overflow-x: hidden;
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
         display: flex;
-        flex-direction: column;
-        gap: 6px;
-        padding-right: 2px;
+        flex-direction: row;
+        align-items: stretch;
+        gap: 10px;
+        padding: 2px 2px 6px 2px;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(17, 17, 17, 0.22) rgba(17, 17, 17, 0.05);
     }
 
     .week-col-body::-webkit-scrollbar {
-        width: 4px;
+        height: 6px;
+    }
+
+    .week-col-body::-webkit-scrollbar-track {
+        background: rgba(17, 17, 17, 0.05);
+        border-radius: 999px;
     }
 
     .week-col-body::-webkit-scrollbar-thumb {
-        background: rgba(0, 0, 0, 0.18);
-        border-radius: 4px;
+        background: rgba(17, 17, 17, 0.22);
+        border-radius: 999px;
+    }
+
+    .week-col-body::-webkit-scrollbar-thumb:hover {
+        background: rgba(17, 17, 17, 0.36);
     }
 
     .week-card-shift {
-        background: var(--ux-surface);
-        border: 1px solid var(--ux-line);
+        background: var(--ux-surface, #FFFFFF);
+        border: 1px solid rgba(17, 17, 17, 0.09);
         border-radius: 12px;
-        padding: 10px;
-        margin-bottom: 8px;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+        padding: 10px 12px;
+        margin-bottom: 0;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
         cursor: pointer;
         transition: all .18s;
         border-left: 3.5px solid #EA580C;
+        flex: 0 0 245px;
+        min-width: 245px;
+        max-width: 270px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+
+    .week-card-shift:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(17, 17, 17, 0.08);
+    }
+
+    .week-card-note {
+        flex: 0 0 210px;
+        min-width: 210px;
+        max-width: 240px;
+        border-radius: 10px;
+        padding: 8px 10px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
     }
 
     [data-bs-theme="dark"] .week-card-shift {

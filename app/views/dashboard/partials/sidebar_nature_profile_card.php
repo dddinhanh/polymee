@@ -6,8 +6,16 @@
  */
 $snpLoggedIn = !empty($currentUser['id']) && (int)$currentUser['id'] > 0 && ($currentUser['role_name'] ?? '') !== 'Guest';
 $snpName = $snpLoggedIn ? (string)($currentUser['full_name'] ?? 'User') : 'Khách Vãng Lai';
+$snpRoleCode = $perms['role'] ?? RolePermissionHelper::normalizeRole((string)($currentUser['role_name'] ?? 'Student'), (int)($currentUser['role_id'] ?? 4));
+$snpRoleLabel = match ($snpRoleCode) {
+    'ADMIN' => 'Quản trị viên',
+    'LECTURER' => 'Giảng viên',
+    'STAFF' => 'Hành chính',
+    'MEDIA' => 'CTV Media',
+    default => 'Cộng tác viên',
+};
 $snpMeta = $snpLoggedIn
-    ? ((string)($currentUser['role_name'] ?? 'Sinh viên') . ' • ' . (string)($currentUser['student_code'] ?? 'CTV'))
+    ? ($snpRoleLabel . ' • ' . (string)($currentUser['student_code'] ?? 'CTV'))
     : 'Chưa đăng nhập • Nhấp để vào';
 $snpInitial = $snpLoggedIn ? mb_strtoupper(mb_substr($snpName, 0, 1, 'UTF-8'), 'UTF-8') : '';
 $snpTitleAttr = $snpLoggedIn ? ($snpName . ' (' . $snpMeta . ')') : 'Đăng nhập / Đăng ký';

@@ -52,69 +52,7 @@ function closeSaasDrawer() {
     if (backdropEl) backdropEl.classList.remove('is-open');
 }
 
-// 1. Chi tiết Sự Kiện Drawer
-function openEventDrawer(eventId) {
-    const ev = (typeof rawEvents !== 'undefined') ? rawEvents.find(e => parseInt(e.id) === parseInt(eventId)) : null;
-    if (!ev) return;
-
-    const evShifts = (typeof rawShifts !== 'undefined') ? rawShifts.filter(s => parseInt(s.event_id) === parseInt(eventId)) : [];
-
-    const bodyHtml = `
-        <div class="mb-3">
-            <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1 mb-2">
-                ${ev.department || 'Bộ môn CNTT'}
-            </span>
-            <h4 class="fw-bold text-dark mb-1">${ev.title}</h4>
-            <p class="text-muted small">${ev.description || 'Chương trình tọa đàm chuyên môn và hoạt động ngoại khóa dành cho sinh viên FPT Poly.'}</p>
-        </div>
-
-        <div class="saas-kv-grid mb-3">
-            <div class="saas-kv-item">
-                <span class="saas-kv-label">Địa Điểm</span>
-                <span class="saas-kv-val">${ev.location_name || 'Hội trường Trịnh Văn Bô'}</span>
-            </div>
-            <div class="saas-kv-item">
-                <span class="saas-kv-label">Người Phụ Trách</span>
-                <span class="saas-kv-val">${ev.lecturer_name || 'GV. Trưởng Bộ Môn'}</span>
-            </div>
-            <div class="saas-kv-item">
-                <span class="saas-kv-label">Tổng Số Ca</span>
-                <span class="saas-kv-val">${evShifts.length} Ca trực phân rã</span>
-            </div>
-            <div class="saas-kv-item">
-                <span class="saas-kv-label">Trạng Thái</span>
-                <span class="saas-kv-val text-success">Đã Công Bố</span>
-            </div>
-        </div>
-
-        <h5 class="fw-bold text-dark mb-2 pb-1 border-bottom" style="font-size:14px;">Danh Sách Ca Trực Phân Rã (${evShifts.length})</h5>
-        <div class="d-flex flex-column gap-2">
-            ${evShifts.map(s => `
-                <div class="saas-card p-2.5 border rounded-3 d-flex align-items-center justify-content-between" style="cursor:pointer;" onclick="openShiftDrawer(${s.id})">
-                    <div>
-                        <strong class="text-dark d-block" style="font-size:13px;">${s.name}</strong>
-                        <small class="text-muted">${s.start_time.substring(11, 16)} - ${s.end_time.substring(11, 16)} • ${s.start_time.substring(0, 10)}</small>
-                    </div>
-                    <div class="text-end">
-                        <span class="badge bg-light text-dark border font-monospace" style="font-size:11px;">${s.quota_assigned || 2}/${s.quota || 4} CTV</span>
-                        <div class="text-success font-monospace small fw-bold">${parseInt(s.remuneration_amount || 150000).toLocaleString('vi-VN')} đ</div>
-                    </div>
-                </div>
-            `).join('')}
-        </div>
-    `;
-
-    const footerHtml = `
-        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="closeSaasDrawer()">Đóng</button>
-        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" onclick="openCreateShiftModal(${ev.id})">
-            <i class="bi bi-plus-lg me-1"></i> Thêm Ca Mới
-        </button>
-    `;
-
-    openSaasDrawer('Chi Tiết Sự Kiện', ev.title, bodyHtml, footerHtml);
-}
-
-// 2. Chi tiết Ca Trực Drawer
+// 1. Chi tiết Ca Trực Drawer
 function openShiftDrawer(shiftId) {
     const s = (typeof rawShifts !== 'undefined') ? rawShifts.find(item => parseInt(item.id) === parseInt(shiftId)) : null;
     if (!s) return;
@@ -390,7 +328,7 @@ function openUserDrawer(userId) {
                     <strong class="text-dark d-block small">${isLocked ? 'Kích hoạt lại tài khoản' : 'Khóa tài khoản người dùng'}</strong>
                     <small class="text-muted">${isLocked ? 'Cho phép người dùng đăng nhập trở lại' : 'Ngăn người dùng đăng nhập và nhận ca'}</small>
                 </div>
-                <button type="button" class="btn btn-sm ${isLocked ? 'btn-success' : 'btn-danger'} rounded-pill px-3" onclick="promptToggleUser(${u.id}, ${isLocked ? 0 : 1}, '${u.full_name}')">
+                <button type="button" class="btn btn-sm ${isLocked ? 'btn-success' : 'btn-danger'} rounded-pill px-3" onclick="promptToggleUser(${Number(u.id)}, ${isLocked ? 1 : 0}, '${String(u.full_name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;')}')">
                     ${isLocked ? 'Mở Khóa' : 'Khóa Tài Khoản'}
                 </button>
             </div>
@@ -900,7 +838,6 @@ function openAuditLogDrawer(logId) {
     // Giữ nguyên global hooks cho inline HTML handlers & các module khác
     global.openSaasDrawer = openSaasDrawer;
     global.closeSaasDrawer = closeSaasDrawer;
-    global.openEventDrawer = openEventDrawer;
     global.openShiftDrawer = openShiftDrawer;
     global.toggleShiftDrawerEdit = toggleShiftDrawerEdit;
     global.saveShiftFromDrawer = saveShiftFromDrawer;
@@ -923,7 +860,6 @@ function openAuditLogDrawer(logId) {
         },
         openSaasDrawer,
         closeSaasDrawer,
-        openEventDrawer,
         openShiftDrawer,
         openUserDrawer,
         openCtvProfileDrawer,

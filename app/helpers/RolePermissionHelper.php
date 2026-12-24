@@ -150,9 +150,9 @@ class RolePermissionHelper
             'canSubmitSchoolSigning' => in_array($role, ['STAFF', 'ADMIN'], true),
             // Phê duyệt thanh toán / Quyết toán thù lao: Cán bộ Hành chính, Admin
             'canApproveAccounting' => in_array($role, ['STAFF', 'ADMIN'], true),
-            // Quản lý & xóa hồ sơ CTV: Giảng viên, Cán bộ Hành chính, Admin
+            // Quản lý hồ sơ & gán CTV: Giảng viên, Cán bộ Hành chính, Admin; xóa hồ sơ CTV chỉ Hành chính & Admin
             'canManageCtvProfiles' => in_array($role, ['LECTURER', 'STAFF', 'ADMIN'], true),
-            'canDeleteCtvProfile' => in_array($role, ['LECTURER', 'STAFF', 'ADMIN'], true),
+            'canDeleteCtvProfile' => in_array($role, ['STAFF', 'ADMIN'], true),
             // Xem danh bạ Giảng viên theo Bộ môn: Cán bộ Hành chính và Admin
             'canViewLecturersByDept' => in_array($role, ['STAFF', 'ADMIN'], true),
             // Xóa sự kiện: Cấp bậc từ Giảng viên trở lên

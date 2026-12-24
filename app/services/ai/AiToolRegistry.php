@@ -754,15 +754,17 @@ class AiToolRegistry
             'submit_drive_proof' => [
                 'name' => 'submit_drive_proof',
                 'group' => 'CTV',
-                'description' => 'Nộp link Google Drive minh chứng bàn giao sản phẩm Media / ca trực.',
+                'description' => 'Chuẩn bị thẻ chọn sự kiện & ca trực để nộp link Google Drive minh chứng bàn giao sản phẩm Media / ca trực. Không tự ý ghi đè vào ca gần nhất mà cho người dùng chọn đúng sự kiện/ngày và xác nhận.',
                 'required_capabilities' => ['canSubmitProof'],
-                'risk_level' => 'low',
+                'risk_level' => 'read',
                 'reversible' => false,
                 'parameters' => [
                     'type' => 'object',
                     'properties' => [
-                        'drive_url' => ['type' => 'string'],
-                        'summary' => ['type' => 'string'],
+                        'drive_url' => ['type' => 'string', 'description' => 'URL Google Drive / Google Docs hợp lệ'],
+                        'event_title' => ['type' => 'string', 'description' => 'Tên sự kiện người dùng nhắc tới (nếu có)'],
+                        'date' => ['type' => 'string', 'description' => 'Ngày diễn ra YYYY-MM-DD (nếu người dùng nhắc tới)'],
+                        'summary' => ['type' => 'string', 'description' => 'Ghi chú bàn giao (tùy chọn)'],
                     ],
                     'required' => ['drive_url'],
                 ],
@@ -774,30 +776,71 @@ class AiToolRegistry
                     $pdo = Database::getInstance()->getConnection();
                     $uid = (int)($actor['id'] ?? 0);
                     $stmt = $pdo->prepare("
-                        SELECT sa.id, s.name as shift_name, e.title as event_title
+                        SELECT sa.id AS assignment_id, sa.proof_drive_url, sa.lecturer_verified,
+                               s.id AS shift_id, s.name AS shift_name, s.start_time, s.end_time, s.shift_type,
+                               e.id AS event_id, e.title AS event_title,
+                               l.name AS location_name
                         FROM shift_assignments sa
                         INNER JOIN shifts s ON sa.shift_id = s.id
                         INNER JOIN events e ON s.event_id = e.id
-                        WHERE sa.user_id = :uid
-                        ORDER BY sa.assigned_at DESC
-                        LIMIT 1
+                        LEFT JOIN locations l ON e.location_id = l.id
+                        WHERE sa.user_id = :uid AND sa.status = 'Approved'
+                        ORDER BY s.start_time DESC
+                        LIMIT 20
                     ");
                     $stmt->execute([':uid' => $uid]);
-                    $assign = $stmt->fetch(PDO::FETCH_ASSOC);
-                    if (!$assign) {
+                    $assignments = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+                    if (empty($assignments)) {
                         return ['error' => 'Bạn chưa có ca trực nào được phân công để gắn link Google Drive.'];
                     }
 
-                    $driveModel = new DriveSubmissionModel();
-                    $driveModel->createSubmission((int)$assign['id'], $url, (string)($args['summary'] ?? 'Nộp qua AI Copilot'));
-                    $pdo->prepare("UPDATE shift_assignments SET proof_drive_url = :url, proof_submitted_at = :dt WHERE id = :id")
-                        ->execute([':url' => $url, ':dt' => date('Y-m-d H:i:s'), ':id' => (int)$assign['id']]);
+                    $kwTitle = mb_strtolower(trim((string)($args['event_title'] ?? '')), 'UTF-8');
+                    $kwDate = trim((string)($args['date'] ?? ''));
+                    $suggestedId = 0;
+
+                    // Chỉ gợi ý chọn sẵn nếu người dùng thực sự có nhắc tên sự kiện hoặc ngày diễn ra
+                    if ($kwTitle !== '' || $kwDate !== '') {
+                        foreach ($assignments as $a) {
+                            $titleMatch = $kwTitle !== '' && str_contains(mb_strtolower((string)$a['event_title'], 'UTF-8'), $kwTitle);
+                            $dateMatch = $kwDate !== '' && str_starts_with((string)$a['start_time'], $kwDate);
+                            if (($kwTitle !== '' && $kwDate !== '' && $titleMatch && $dateMatch)
+                                || ($kwTitle !== '' && $kwDate === '' && $titleMatch)
+                                || ($kwTitle === '' && $kwDate !== '' && $dateMatch)) {
+                                $suggestedId = (int)$a['assignment_id'];
+                                break;
+                            }
+                        }
+                    }
+
+                    $summary = trim((string)($args['summary'] ?? ''));
+                    if ($summary === '' || str_contains($summary, $url)) {
+                        $summary = 'Bàn giao minh chứng qua AI Copilot';
+                    }
 
                     return [
-                        'assignment_id' => (int)$assign['id'],
-                        'shift_name' => $assign['shift_name'],
-                        'event_title' => $assign['event_title'],
+                        'needs_selection' => true,
                         'drive_url' => $url,
+                        'summary' => $summary,
+                        'suggested_assignment_id' => $suggestedId,
+                        'assignments' => array_map(static function (array $a): array {
+                            $startTs = strtotime((string)$a['start_time']);
+                            $endTs = strtotime((string)$a['end_time']);
+                            return [
+                                'assignment_id' => (int)$a['assignment_id'],
+                                'event_id' => (int)$a['event_id'],
+                                'event_title' => (string)$a['event_title'],
+                                'shift_name' => (string)$a['shift_name'],
+                                'shift_type' => strtoupper((string)($a['shift_type'] ?? 'FACILITY')),
+                                'start_time' => (string)$a['start_time'],
+                                'end_time' => (string)$a['end_time'],
+                                'date_iso' => $startTs ? date('Y-m-d', $startTs) : substr((string)$a['start_time'], 0, 10),
+                                'date_vn' => $startTs ? date('d/m/Y', $startTs) : substr((string)$a['start_time'], 0, 10),
+                                'time_range' => ($startTs && $endTs) ? (date('H:i', $startTs) . ' - ' . date('H:i', $endTs)) : '',
+                                'location_name' => (string)($a['location_name'] ?? ''),
+                                'has_proof' => !empty($a['proof_drive_url']),
+                                'lecturer_verified' => !empty($a['lecturer_verified']),
+                            ];
+                        }, $assignments),
                     ];
                 },
             ],
