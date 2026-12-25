@@ -54,13 +54,30 @@ class AiEventAnalyticsService
                 $flags[] = 'Thiếu hồ sơ thanh toán: ' . implode(', ', $gate['missingFields']);
             }
 
+            $qualityReport = null;
+            try {
+                $auditSvc = new ProofQualityAuditService($this->db);
+                $qualityReport = $auditSvc->getLatestReport((int)$row['id']);
+                if ($qualityReport && ($qualityReport['status'] ?? '') !== 'PASS') {
+                    $flags[] = 'AI Quét ảnh: ' . ($qualityReport['summary_text'] ?? 'Cần kiểm tra chất lượng / Logo FPT');
+                }
+            } catch (\Throwable $e) {}
+
             $out[] = [
                 'assignment_id' => (int)$row['id'],
                 'full_name' => $row['full_name'],
                 'student_code' => $row['student_code'],
                 'shift_name' => $row['shift_name'],
                 'status' => empty($flags) ? 'PASS' : 'WARN',
-                'flags' => empty($flags) ? ['Hợp lệ: Đủ hồ sơ & minh chứng đúng quy chuẩn'] : $flags
+                'flags' => empty($flags) ? ['Hợp lệ: Đủ hồ sơ & minh chứng đúng quy chuẩn'] : $flags,
+                'quality_audit' => $qualityReport ? [
+                    'report_id' => (int)$qualityReport['id'],
+                    'total_images' => (int)$qualityReport['total_images'],
+                    'target_count' => (int)$qualityReport['target_count'],
+                    'logo_ok_count' => (int)$qualityReport['logo_ok_count'],
+                    'overall_score' => (int)$qualityReport['overall_score'],
+                    'status' => (string)$qualityReport['status'],
+                ] : null,
             ];
         }
         return $out;

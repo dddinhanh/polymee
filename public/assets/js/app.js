@@ -72,16 +72,18 @@ async function handleAiChatSubmit(e) {
     scrollChatToBottom();
 
     try {
+        const csrfToken = getCsrfToken();
         const response = await fetch('/aiAssistant/ask', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': csrfToken
             },
-            body: JSON.stringify({ message: msg })
+            body: JSON.stringify({ message: msg, csrf_token: csrfToken })
         });
 
-        const data = await response.json();
+        const data = await parseJsonSafe(response);
 
         if (typingIndicator) typingIndicator.classList.add('hidden');
         if (btnSend) btnSend.disabled = false;
@@ -152,6 +154,19 @@ function formatMarkdown(text) {
     return html;
 }
 
+function getCsrfToken() {
+    return window.POLYMEE_CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.content || '';
+}
+
+async function parseJsonSafe(res) {
+    const raw = await res.text();
+    try {
+        return JSON.parse(raw);
+    } catch (e) {
+        return { success: false, message: 'Phản hồi máy chủ không hợp lệ.' };
+    }
+}
+
 function escapeHtml(str) {
     const div = document.createElement('div');
     div.innerText = str;
@@ -167,18 +182,21 @@ async function registerShift(shiftId, shiftName) {
     }
 
     try {
+        const csrfToken = getCsrfToken();
         const formData = new FormData();
         formData.append('shift_id', shiftId);
+        formData.append('csrf_token', csrfToken);
 
         const response = await fetch('/shift/register', {
             method: 'POST',
             headers: {
-                'X-Requested-With': 'XMLHttpRequest'
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': csrfToken
             },
             body: formData
         });
 
-        const data = await response.json();
+        const data = await parseJsonSafe(response);
 
         if (response.status === 409 || data.is_conflict) {
             // Hiển thị Modal Cảnh Báo Xung Đột Lịch Trực (Interval Collision)

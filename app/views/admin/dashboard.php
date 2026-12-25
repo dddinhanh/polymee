@@ -146,6 +146,7 @@ declare(strict_types=1);
                                 </td>
                                 <td class="py-3.5 px-4 text-right">
                                     <form method="POST" action="/admin/reviewSubmission" class="inline-flex items-center gap-1.5">
+                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)($csrfToken ?? SessionHelper::getCsrfToken()), ENT_QUOTES, 'UTF-8') ?>">
                                         <input type="hidden" name="submission_id" value="<?= $sub['id'] ?>">
                                         <button type="submit" name="status" value="Accepted" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shadow-xs transition" title="Chấp nhận nghiệm thu và cộng điểm tích cực">
                                             <i class="fa-solid fa-check mr-1"></i>Duyệt

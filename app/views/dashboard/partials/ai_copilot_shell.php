@@ -55,7 +55,7 @@ $aiKillSwitch = !empty($aiNativeState['settings']['kill_switch']);
         <!-- Composer -->
         <form onsubmit="event.preventDefault(); PolyMeeAiNative.submitCopilot();" class="p-2.5 bg-white border-top flex-shrink-0" style="border-color: var(--color-border) !important;">
             <div class="pm-ai-composer-box d-flex flex-column gap-1.5">
-                <textarea id="aiCopilotInput" rows="1" class="form-control" placeholder="Hỏi AI hoặc ra lệnh (VD: Thống kê ca thiếu CTV, kiểm tra thanh toán)..." oninput="PolyMeeAiNative.autoResizeInput(this)" onkeydown="if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); PolyMeeAiNative.submitCopilot(); }"></textarea>
+                <textarea id="aiCopilotInput" rows="1" class="form-control" placeholder="Hỏi AI hoặc ra lệnh (VD: Thống kê ca thiếu CTV, kiểm tra thanh toán)..." oninput="PolyMeeAiNative.autoResizeInput(this)"></textarea>
                 <div class="d-flex align-items-center justify-content-between pt-1">
                     <div class="d-flex align-items-center gap-2">
                         <button type="button" id="aiCopilotVoiceBtn" onclick="PolyMeeAiNative.startVoiceInput()" class="btn btn-light btn-sm border d-inline-flex align-items-center justify-content-center" style="width: 30px; height: 30px; border-radius: 8px;" title="Nhập bằng giọng nói tiếng Việt">
@@ -80,7 +80,7 @@ $aiKillSwitch = !empty($aiNativeState['settings']['kill_switch']);
         <div class="modal-content border-0 shadow-lg overflow-hidden" style="border-radius: 18px;">
             <div class="p-3 border-bottom bg-white d-flex align-items-center gap-2.5">
                 <i class="bi bi-search text-muted fs-5"></i>
-                <input type="text" id="aiCommandBarInput" class="form-control border-0 shadow-none px-1" style="font-size: 14px;" placeholder="Nhập mục tiêu bằng tiếng Việt (VD: 'Thống kê ca thiếu CTV', 'Phòng nào đang trống?', 'Pre-Audit minh chứng')..." onkeydown="if (event.key === 'Enter') { event.preventDefault(); PolyMeeAiNative.submitCommandBar(); }">
+                <input type="text" id="aiCommandBarInput" class="form-control border-0 shadow-none px-1" style="font-size: 14px;" placeholder="Nhập mục tiêu bằng tiếng Việt (VD: 'Thống kê ca thiếu CTV', 'Phòng nào đang trống?', 'Pre-Audit minh chứng')...">
                 <kbd class="bg-light text-dark border px-2 py-1 rounded-2" style="font-size: 11px;">ESC</kbd>
                 <button type="button" class="btn btn-dark btn-sm rounded-pill px-3 fw-semibold" onclick="PolyMeeAiNative.submitCommandBar()">Thực thi</button>
             </div>

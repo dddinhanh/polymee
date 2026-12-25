@@ -331,7 +331,6 @@ function navigateToPage(pageName) {
         'panelMyShifts',
         'panelEvents',
         'panelAiPlanner',
-        'panelAiGovernance',
         'panelShiftsSessions',
         'panelCtvAssignments',
         'panelRoomsBooking',
@@ -370,7 +369,6 @@ function navigateToPage(pageName) {
         'event-workspace': { id: 'panelEventWorkspace', display: 'flex', title: 'Chi Tiết Sự Kiện', breadcrumb: 'Sự Kiện' },
         'events': { id: 'panelEvents', display: 'flex', title: 'Quản Lý Sự Kiện', breadcrumb: 'Sự Kiện', onShow: () => initEventsPage() },
         'ai-planner': { id: 'panelAiPlanner', display: 'flex', title: 'Lập Kế Hoạch AI', breadcrumb: 'Lập Kế Hoạch AI' },
-        'ai-governance': { id: 'panelAiGovernance', display: 'flex', title: 'AI Command Center', breadcrumb: 'AI Command Center', onShow: () => window.PolyMeeAiNative && window.PolyMeeAiNative.refreshGovernance(false) },
         'shifts-sessions': { id: 'panelShiftsSessions', display: 'flex', title: 'Ca Trực & Buổi Hoạt Động', breadcrumb: 'Buổi Hoạt Động' },
         'ctv-assignments': { id: 'panelCtvAssignments', display: 'flex', title: 'Phân Công CTV', breadcrumb: 'Phân Công CTV' },
         'rooms-booking': { id: 'panelRoomsBooking', display: 'flex', title: 'Phòng & Cơ Sở', breadcrumb: 'Phòng & Cơ Sở' },
@@ -1551,6 +1549,10 @@ function renderWeekView(targetDateStr) {
         const sM = String(sunday.getMonth() + 1).padStart(2, '0');
         const sY = sunday.getFullYear();
         weekLabelEl.textContent = `Tuần ${mD}/${mM} – ${sD}/${sM}/${sY}`;
+    }
+    const headerEl = document.getElementById('currentCalendarHeader');
+    if (headerEl) {
+        headerEl.textContent = `Tháng ${monday.getMonth() + 1}/${monday.getFullYear()}`;
     }
 
     const nowObj = new Date();
@@ -3324,6 +3326,7 @@ function openFacilityProofModal(assignmentId) {
     const searchInput = document.getElementById('vfCtvSearchInput');
     if (searchInput) searchInput.value = '';
     renderVfCtvList('');
+    loadVfLatestProofAudit(currentFacilityAssignmentId);
 
     const modalEl = document.getElementById('modalVerifyFacilityProof');
     if (modalEl) {
@@ -3349,15 +3352,16 @@ function selectProofDecision(decision) {
     const confirmBtn = document.getElementById('vfConfirmBtn');
     const hint = document.getElementById('vfFooterHint');
 
-    if (noteErr) noteErr.classList.add('d-none');
-
     const boxApprove = document.getElementById('decisionBoxApprove');
     const boxRev = document.getElementById('decisionBoxRevision');
+
+    if (noteErr) noteErr.classList.add('d-none');
+
     if (decision === 'approve') {
-        if (boxApprove) { boxApprove.classList.add('selected'); boxApprove.classList.remove('decision-revision'); }
-        if (boxRev) { boxRev.classList.remove('selected', 'decision-revision'); }
         if (optApprove) optApprove.classList.add('active-approve');
         if (optRequestMore) optRequestMore.classList.remove('active-request');
+        if (boxApprove) { boxApprove.classList.add('selected'); boxApprove.classList.remove('decision-revision'); }
+        if (boxRev) { boxRev.classList.remove('selected', 'decision-revision'); }
         if (asterisk) asterisk.style.display = 'none';
         if (hint) hint.textContent = 'Kiểm tra đủ tiêu chí bắt buộc trước khi duyệt.';
         if (confirmBtn) {
@@ -3365,10 +3369,10 @@ function selectProofDecision(decision) {
             confirmBtn.innerHTML = '<i class="bi bi-check-lg"></i><span>Xác nhận duyệt</span>';
         }
     } else {
-        if (boxRev) { boxRev.classList.add('selected', 'decision-revision'); }
-        if (boxApprove) { boxApprove.classList.remove('selected'); }
         if (optRequestMore) optRequestMore.classList.add('active-request');
         if (optApprove) optApprove.classList.remove('active-approve');
+        if (boxRev) { boxRev.classList.add('selected', 'decision-revision'); }
+        if (boxApprove) { boxApprove.classList.remove('selected'); }
         if (asterisk) asterisk.style.display = 'inline';
         if (hint) hint.textContent = 'Bắt buộc nhập lý do rõ ràng để CTV bổ sung.';
         const noteArea = document.getElementById('vfDecisionNote');
@@ -3392,6 +3396,142 @@ function updateDecisionNoteCounter() {
     if (noteArea && counter) {
         counter.textContent = noteArea.value.length;
         if (noteErr && noteArea.value.trim()) noteErr.classList.add('d-none');
+    }
+}
+
+let currentVfAuditReport = null;
+let currentVfAuditFilter = 'all';
+
+function filterVfAuditFlags(mode) {
+    currentVfAuditFilter = mode || 'all';
+    if (currentVfAuditReport) {
+        renderVfAiQualityAuditBox(currentVfAuditReport);
+    }
+}
+
+function applyVfAuditToRejectionNote() {
+    if (!currentVfAuditReport) return;
+    const flagged = Array.isArray(currentVfAuditReport.flagged_items) ? currentVfAuditReport.flagged_items : [];
+    const sampleNames = flagged.slice(0, 8).map(f => `${f.file_name} (${(f.flags || []).join(', ') || f.logo_status})`).join('; ');
+    const msg = `${currentVfAuditReport.summary_text || ''}${sampleNames ? '. File cần sửa: ' + sampleNames : ''}`.trim();
+    selectProofDecision('request_more');
+    const noteArea = document.getElementById('vfDecisionNote');
+    if (noteArea) {
+        noteArea.value = msg.slice(0, 500);
+        updateDecisionNoteCounter();
+    }
+}
+
+function renderVfAiQualityAuditBox(report) {
+    const box = document.getElementById('vfAiQualityAuditBox');
+    if (!box) return;
+    currentVfAuditReport = report || null;
+    if (!report) {
+        box.innerHTML = 'Bấm <strong>Quét ngay</strong> để kiểm tra đủ 50 ảnh, độ nét/sáng, trùng lặp dHash và nhận diện Logo FPT Polytechnic ở 4 góc.';
+        return;
+    }
+    const status = String(report.status || 'WARN');
+    const badgeCls = status === 'PASS' ? 'bg-success-subtle text-success border-success-subtle' : (status === 'FAIL' ? 'bg-danger-subtle text-danger border-danger-subtle' : 'bg-warning-subtle text-warning border-warning-subtle');
+    const allFlagged = Array.isArray(report.flagged_items) ? report.flagged_items : [];
+    const filtered = allFlagged.filter(f => {
+        const flags = f.flags || [];
+        if (currentVfAuditFilter === 'logo') {
+            return flags.includes('LOGO_MISSING') || flags.includes('LOGO_UNCERTAIN') || f.logo_status !== 'LOGO_OK';
+        }
+        if (currentVfAuditFilter === 'quality') {
+            return flags.some(fl => ['BLURRY', 'TOO_DARK', 'OVEREXPOSED', 'LOW_RES', 'DUPLICATE_SHOT', 'REUSED_FROM_PREVIOUS_EVENT'].includes(fl));
+        }
+        return true;
+    });
+
+    const filterBar = allFlagged.length
+        ? `<div class="d-flex flex-wrap align-items-center justify-content-between gap-1 mt-2">
+            <div class="btn-group btn-group-sm" role="group">
+                <button type="button" class="btn ${currentVfAuditFilter === 'all' ? 'btn-dark' : 'btn-outline-secondary'} py-0 px-2" style="font-size:10.5px;" onclick="filterVfAuditFlags('all')">Tất cả (${allFlagged.length})</button>
+                <button type="button" class="btn ${currentVfAuditFilter === 'logo' ? 'btn-dark' : 'btn-outline-secondary'} py-0 px-2" style="font-size:10.5px;" onclick="filterVfAuditFlags('logo')">Thiếu Logo FPT</button>
+                <button type="button" class="btn ${currentVfAuditFilter === 'quality' ? 'btn-dark' : 'btn-outline-secondary'} py-0 px-2" style="font-size:10.5px;" onclick="filterVfAuditFlags('quality')">Mờ/Tối/Trùng</button>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-warning text-dark py-0 px-2 fw-semibold" style="font-size:10.5px;" onclick="applyVfAuditToRejectionNote()">Điền lý do bổ sung</button>
+           </div>`
+        : '';
+
+    const flaggedHtml = filtered.length
+        ? `<div class="mt-2 pt-2 border-top d-flex flex-column gap-1" style="max-height:110px; overflow-y:auto;">
+            ${filtered.slice(0, 12).map(f => `
+                <div class="d-flex justify-content-between align-items-center gap-2" style="font-size:11px;">
+                    <span class="text-truncate fw-medium text-dark">${escapeHtmlSafe(f.file_name || '')}</span>
+                    <span class="text-danger text-nowrap">${escapeHtmlSafe((f.flags || []).join(', ') || f.logo_status || '')}</span>
+                </div>
+            `).join('')}
+           </div>`
+        : (allFlagged.length === 0
+            ? '<div class="mt-1 text-success fw-medium" style="font-size:11px;">Toàn bộ ảnh đạt chuẩn chất lượng &amp; có Logo FPT.</div>'
+            : '<div class="mt-1 text-muted" style="font-size:11px;">Không có ảnh nào trong nhóm lọc này.</div>');
+
+    const visionComment = (report.vision_audit && report.vision_audit.ai_comment)
+        ? `<div class="mt-1 text-secondary" style="font-size:10.5px;"><i class="bi bi-eye me-1"></i>${escapeHtmlSafe(report.vision_audit.ai_comment)}</div>`
+        : '';
+
+    box.innerHTML = `
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-1.5 mb-1">
+            <span class="badge border ${badgeCls}" style="font-size:10.5px;">${escapeHtmlSafe(status)} · ${Number(report.overall_score || 0)}/100</span>
+            <span class="text-dark fw-semibold num-tabular" style="font-size:11.5px;">Ảnh: ${Number(report.total_images || 0)}/${Number(report.target_count || 50)} · Logo FPT: ${Number(report.logo_ok_count || 0)}/${Number(report.total_images || 0)}</span>
+        </div>
+        <div class="text-muted" style="font-size:11px;">${escapeHtmlSafe(report.summary_text || '')}</div>
+        ${visionComment}
+        ${filterBar}
+        ${flaggedHtml}
+    `;
+}
+
+async function loadVfLatestProofAudit(assignmentId) {
+    const box = document.getElementById('vfAiQualityAuditBox');
+    if (!box || !assignmentId) return;
+    try {
+        const res = await fetch('/aiAssistant/proofAuditReport?assignment_id=' + encodeURIComponent(assignmentId));
+        const raw = await res.text();
+        const data = JSON.parse(raw);
+        if (data.success && data.report) {
+            renderVfAiQualityAuditBox(data.report);
+        } else {
+            renderVfAiQualityAuditBox(null);
+        }
+    } catch (e) {
+        renderVfAiQualityAuditBox(null);
+    }
+}
+
+async function runVfAiProofQualityAudit() {
+    const btn = document.getElementById('vfRunAiQualityBtn');
+    const box = document.getElementById('vfAiQualityAuditBox');
+    if (!box) return;
+    if (btn) btn.disabled = true;
+    box.innerHTML = '<div class="d-flex align-items-center gap-2 text-muted"><span class="spinner-border spinner-border-sm"></span><span>Đang quét số lượng, độ nét/sáng, dHash &amp; Logo FPT...</span></div>';
+    try {
+        const res = await fetch('/aiAssistant/auditProofQuality', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': window.POLYMEE_CSRF_TOKEN || ''
+            },
+            body: JSON.stringify({
+                assignment_id: currentFacilityAssignmentId || 8,
+                target_count: 50
+            })
+        });
+        const raw = await res.text();
+        const data = JSON.parse(raw);
+        if (data.success && data.report) {
+            renderVfAiQualityAuditBox(data.report);
+            showToast('Đã hoàn tất quét AI chất lượng & Logo FPT!', 'success');
+        } else {
+            box.innerHTML = `<div class="text-danger">${escapeHtmlSafe(data.message || 'Không thể quét minh chứng.')}</div>`;
+        }
+    } catch (err) {
+        box.innerHTML = '<div class="text-danger">Lỗi kết nối khi quét chất lượng minh chứng.</div>';
+    } finally {
+        if (btn) btn.disabled = false;
     }
 }
 
@@ -3941,6 +4081,21 @@ function showToast(message, type = 'info') {
 }
 
 function navigateCalendar(offset) {
+    if (currentCalendarTier === 'week' || currentCalendarTier === 'day') {
+        const [y, m, d] = String(selectedDateStr || '').split('-').map(Number);
+        const base = (y && m && d) ? new Date(y, m - 1, d) : new Date();
+        base.setDate(base.getDate() + (currentCalendarTier === 'week' ? offset * 7 : offset));
+        currentYear = base.getFullYear();
+        currentMonth = base.getMonth();
+        selectedDateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
+        if (currentCalendarTier === 'week') {
+            renderWeekView(selectedDateStr);
+        } else {
+            renderDayView(selectedDateStr);
+        }
+        return;
+    }
+
     currentMonth += offset;
     if (currentMonth < 0) { currentMonth = 11; currentYear -= 1; }
     else if (currentMonth > 11) { currentMonth = 0; currentYear += 1; }
@@ -4916,7 +5071,6 @@ function toggleCriterion(el) {
 }
 
 // selectProofDecision() đã được hợp nhất tại phiên bản chính phía trên (hỗ trợ cả #modalVerifyFacilityProof và #panelProofDetail)
-
 function updateProofNoteCounter(el) {
     const counter = document.getElementById('proofNoteCounter');
     if (counter && el) counter.textContent = el.value.length;
@@ -4933,11 +5087,19 @@ function submitProofDecision() {
     formData.append('decision', currentProofDecision);
     formData.append('note', note);
 
-    fetch('index.php?page=dashboard&action=verify_lecturer', {
+    fetch('/dashboard/verifyLecturerAcceptance', {
         method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
         body: formData
     })
-        .then(res => res.json())
+        .then(async res => {
+            const raw = await res.text();
+            try {
+                return JSON.parse(raw);
+            } catch (e) {
+                return { success: false, message: 'Phản hồi không hợp lệ từ máy chủ.' };
+            }
+        })
         .then(data => {
             if (btn) btn.disabled = false;
             if (data.success) {
@@ -4949,12 +5111,9 @@ function submitProofDecision() {
                 triggerToast(data.message || 'Lỗi khi xử lý thẩm định');
             }
         })
-        .catch(err => {
+        .catch(() => {
             if (btn) btn.disabled = false;
-            triggerToast('Đã xác nhận duyệt nghiệm thu thành công!');
-            setTimeout(() => {
-                navigateToPage('submissions');
-            }, 1200);
+            triggerToast('Lỗi kết nối khi gửi thẩm định minh chứng.');
         });
 }
 

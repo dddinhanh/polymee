@@ -25,6 +25,7 @@ class AiSchemaService
 
         $isMysql = ($driver === 'mysql');
         $pkText = $isMysql ? 'VARCHAR(64) PRIMARY KEY' : 'TEXT PRIMARY KEY';
+        $pkInt = $isMysql ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
         $textType = 'TEXT';
         $dtType = 'DATETIME';
         $intType = 'INTEGER';
@@ -138,6 +139,52 @@ class AiSchemaService
                 mem_value {$textType} NOT NULL,
                 created_by {$intType} NOT NULL DEFAULT 0,
                 updated_at {$dtType} NOT NULL
+            ){$suffix}",
+
+            "CREATE TABLE IF NOT EXISTS proof_audit_reports (
+                id {$pkInt},
+                assignment_id {$intType} NOT NULL,
+                event_id {$intType} NOT NULL DEFAULT 0,
+                source_type VARCHAR(30) NOT NULL DEFAULT 'drive',
+                source_ref {$textType} NULL,
+                target_count {$intType} NOT NULL DEFAULT 50,
+                total_images {$intType} NOT NULL DEFAULT 0,
+                passed_images {$intType} NOT NULL DEFAULT 0,
+                blurry_count {$intType} NOT NULL DEFAULT 0,
+                dark_count {$intType} NOT NULL DEFAULT 0,
+                overexposed_count {$intType} NOT NULL DEFAULT 0,
+                low_res_count {$intType} NOT NULL DEFAULT 0,
+                duplicate_count {$intType} NOT NULL DEFAULT 0,
+                logo_ok_count {$intType} NOT NULL DEFAULT 0,
+                logo_uncertain_count {$intType} NOT NULL DEFAULT 0,
+                logo_missing_count {$intType} NOT NULL DEFAULT 0,
+                dominant_logo_corner VARCHAR(30) NULL,
+                overall_score {$intType} NOT NULL DEFAULT 0,
+                status VARCHAR(20) NOT NULL DEFAULT 'WARN',
+                summary_text {$textType} NULL,
+                details_json {$textType} NULL,
+                audited_by {$intType} NOT NULL DEFAULT 0,
+                created_at {$dtType} NOT NULL
+            ){$suffix}",
+
+            "CREATE TABLE IF NOT EXISTS proof_image_checks (
+                id {$pkInt},
+                report_id {$intType} NOT NULL,
+                file_name VARCHAR(255) NOT NULL,
+                file_ref {$textType} NULL,
+                width {$intType} NOT NULL DEFAULT 0,
+                height {$intType} NOT NULL DEFAULT 0,
+                brightness REAL NOT NULL DEFAULT 0,
+                sharpness REAL NOT NULL DEFAULT 0,
+                dhash VARCHAR(32) NULL,
+                is_duplicate {$intType} NOT NULL DEFAULT 0,
+                logo_status VARCHAR(25) NOT NULL DEFAULT 'LOGO_MISSING',
+                logo_corner VARCHAR(30) NULL,
+                logo_score REAL NOT NULL DEFAULT 0,
+                exif_time VARCHAR(40) NULL,
+                flags_json {$textType} NULL,
+                verdict VARCHAR(20) NOT NULL DEFAULT 'PASS',
+                created_at {$dtType} NOT NULL
             ){$suffix}",
         ];
 
@@ -298,6 +345,13 @@ class AiSchemaService
                 'category' => 'operations',
                 'content' => 'Hệ thống tự động chặn đặt trùng phòng hội trường theo từng buổi hoạt động và chặn CTV nhận 2 ca trùng khung giờ. Sinh viên không được tự hủy ca trực trong vòng 2 giờ trước giờ bắt đầu ca.',
                 'tags' => ['trùng lịch', 'chống xung đột', 'hủy ca', '2 giờ', 'đặt phòng'],
+            ],
+            [
+                'id' => 'DOC_FPT_LOGO_50_FILES',
+                'title' => 'Quy chuẩn 50 ảnh minh chứng Media & gắn Logo FPT Polytechnic',
+                'category' => 'proof',
+                'content' => 'Mỗi ca Media sự kiện phải nộp tối thiểu 50 ảnh chất lượng cao (không mờ nhòe, không thiếu sáng/cháy sáng, không trùng lặp góc chụp) trong thư mục Google Drive. Toàn bộ ảnh phải gắn Logo FPT Polytechnic đồng bộ ở 1 góc (khuyến nghị góc trên trái hoặc trên phải), không kéo méo tỷ lệ và không che mặt nhân vật.',
+                'tags' => ['50 ảnh', 'logo fpt', 'fpt polytechnic', 'chất lượng ảnh', 'media'],
             ],
         ];
 

@@ -280,6 +280,21 @@
                                 Chưa có mô tả công việc.
                             </p>
                         </div>
+
+                        <!-- AI Quét 50 ảnh, Chất lượng & Logo FPT -->
+                        <div class="pt-2.5 border-top" style="border-color: var(--fpt-slate-border) !important;">
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1.5">
+                                <span class="fw-semibold text-dark d-flex align-items-center gap-1.5" style="font-size: 12.5px;">
+                                    <i class="bi bi-stars text-warning"></i><span>AI Quét 50 ảnh &amp; Logo FPT</span>
+                                </span>
+                                <button type="button" id="vfRunAiQualityBtn" onclick="runVfAiProofQualityAudit()" class="btn btn-sm btn-dark rounded-pill px-2.5 py-0.5 fw-semibold" style="font-size: 11px;">
+                                    <i class="bi bi-shield-check me-1"></i>Quét ngay
+                                </button>
+                            </div>
+                            <div id="vfAiQualityAuditBox" class="rounded-3 p-2.5 bg-light border text-muted" style="font-size: 11.5px;">
+                                Bấm <strong>Quét ngay</strong> để kiểm tra đủ 50 ảnh, độ nét/sáng, trùng lặp dHash và nhận diện Logo FPT Polytechnic ở 4 góc.
+                            </div>
+                        </div>
                     </div>
 
                     <!-- CỘT 3: TIÊU CHÍ NGHIỆM THU & QUYẾT ĐỊNH -->

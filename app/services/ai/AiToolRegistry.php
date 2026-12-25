@@ -1148,6 +1148,40 @@ class AiToolRegistry
                     return ['query' => (string)($args['query'] ?? ''), 'docs' => $docs];
                 },
             ],
+
+            'audit_proof_images_quality' => [
+                'name' => 'audit_proof_images_quality',
+                'group' => 'Acceptance',
+                'description' => 'Quét tự động số lượng (đủ 50 files), chất lượng ảnh (nét/sáng/độ phân giải/trùng góc dHash) và kiểm tra gắn Logo FPT Polytechnic ở 4 góc cho hồ sơ minh chứng.',
+                'required_capabilities' => ['anyOf' => ['canVerifyLecturer', 'canCreateEvent', 'canManageCtvProfiles']],
+                'risk_level' => 'read',
+                'reversible' => false,
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'assignment_id' => ['type' => 'integer'],
+                        'drive_url' => ['type' => 'string'],
+                        'target_count' => ['type' => 'integer'],
+                    ],
+                ],
+                'execute' => static function (array $args, array $actor): array {
+                    $pdo = Database::getInstance()->getConnection();
+                    $aid = (int)($args['assignment_id'] ?? 0);
+                    if ($aid <= 0) {
+                        $aid = (int)$pdo->query("SELECT id FROM shift_assignments WHERE COALESCE(proof_drive_url, '') != '' OR COALESCE(proof_image_url, '') != '' ORDER BY id DESC LIMIT 1")->fetchColumn();
+                    }
+                    if ($aid <= 0 && empty($args['drive_url']) && empty($args['local_dir'])) {
+                        return ['error' => 'Chưa có hồ sơ nộp minh chứng nào để quét.'];
+                    }
+                    $svc = new ProofQualityAuditService($pdo);
+                    return $svc->auditAssignment($aid, [
+                        'drive_url' => $args['drive_url'] ?? '',
+                        'local_dir' => $args['local_dir'] ?? '',
+                        'target_count' => (int)($args['target_count'] ?? ProofQualityAuditService::DEFAULT_TARGET_COUNT),
+                        'audited_by' => (int)($actor['id'] ?? 0),
+                    ]);
+                },
+            ],
         ];
     }
 

@@ -653,11 +653,18 @@ async function submitProofVerificationFromDrawer(assignmentId) {
         formData.append('decision', currentReviewDecision);
         formData.append('note', noteVal);
 
-        const res = await fetch('index.php?page=dashboard&action=verify_lecturer', {
+        const res = await fetch('/dashboard/verifyLecturerAcceptance', {
             method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
             body: formData
         });
-        const data = await res.json();
+        const raw = await res.text();
+        let data;
+        try {
+            data = JSON.parse(raw);
+        } catch (e) {
+            data = { success: false, message: 'Phản hồi không hợp lệ từ máy chủ.' };
+        }
 
         if (data.success) {
             showToast(data.message || (currentReviewDecision === 'approve' ? 'Đã duyệt nghiệm thu thành công!' : 'Đã gửi yêu cầu bổ sung minh chứng!'), 'success');

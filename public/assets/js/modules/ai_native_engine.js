@@ -67,7 +67,12 @@
             },
             body: JSON.stringify(payload || {})
         });
-        return res.json();
+        const raw = await res.text();
+        try {
+            return JSON.parse(raw);
+        } catch (e) {
+            return { success: false, message: 'Phản hồi máy chủ không phải JSON hợp lệ (HTTP ' + res.status + ').' };
+        }
     }
 
     const PAGE_LABELS = {
@@ -76,7 +81,6 @@
         'event-workspace': 'Chi Tiết Sự Kiện',
         'events': 'Quản Lý Sự Kiện',
         'ai-planner': 'Lập Kế Hoạch AI',
-        'ai-governance': 'AI Command Center',
         'rooms-booking': 'Phòng & Cơ Sở',
         'submissions': 'Nghiệm Thu Minh Chứng',
         'accounting': 'Hợp Đồng & Quyết Toán',
@@ -93,6 +97,12 @@
         cmdModal: null,
         expanded: false,
         conversationHistory: [],
+        _shortcutsBound: false,
+        _copilotBusy: false,
+        _commandBarBusy: false,
+        _isComposing: false,
+        _lastSentGoal: '',
+        _lastSentAt: 0,
 
         init() {
             this.state = global.POLYMEE_AI_NATIVE_STATE || {
@@ -118,12 +128,37 @@
         },
 
         bindKeyboardShortcuts() {
+            if (this._shortcutsBound) return;
+            this._shortcutsBound = true;
+
             document.addEventListener('keydown', (e) => {
                 if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
                     e.preventDefault();
                     this.openCommandBar();
                 }
             });
+
+            const bindEnterSubmit = (el, onSubmit) => {
+                if (!el) return;
+                el.addEventListener('compositionstart', () => {
+                    this._isComposing = true;
+                });
+                el.addEventListener('compositionend', () => {
+                    this._isComposing = false;
+                });
+                el.addEventListener('keydown', (e) => {
+                    if (e.key !== 'Enter' || e.shiftKey) return;
+                    if (e.isComposing || e.keyCode === 229 || this._isComposing || e.repeat) {
+                        return;
+                    }
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onSubmit();
+                });
+            };
+
+            bindEnterSubmit(document.getElementById('aiCopilotInput'), () => this.submitCopilot());
+            bindEnterSubmit(document.getElementById('aiCommandBarInput'), () => this.submitCommandBar());
         },
 
         collectContext() {
@@ -194,11 +229,6 @@
                 'accounting': [
                     'Tổng hợp tình hình nghiệm thu và thù lao theo từng sự kiện',
                     'Thống kê hoạt động và điểm tích cực của sinh viên CTV'
-                ],
-                'ai-governance': [
-                    'Thống kê các ca trực đang thiếu CTV',
-                    'Kiểm tra danh sách phòng và tần suất sự kiện',
-                    'Đặt lịch sự kiện Hội Thảo AI ngày 28/12'
                 ]
             };
             return byPage[pageName] || [
@@ -346,10 +376,14 @@
         },
 
         submitCopilot() {
+            if (this._copilotBusy) return;
             const input = document.getElementById('aiCopilotInput');
             if (!input) return;
             const goal = input.value.trim();
             if (!goal) return;
+            if (goal === this._lastSentGoal && (Date.now() - this._lastSentAt) < 800) {
+                return;
+            }
             input.value = '';
             this.autoResizeInput(input);
             this.askCopilot(goal);
@@ -357,7 +391,13 @@
 
         async askCopilot(goal) {
             const box = document.getElementById('aiCopilotMessages');
-            if (!box || !goal) return;
+            if (!box || !goal || this._copilotBusy) return;
+
+            this._copilotBusy = true;
+            this._lastSentGoal = goal;
+            this._lastSentAt = Date.now();
+            const sendBtn = document.getElementById('aiCopilotSendBtn');
+            if (sendBtn) sendBtn.disabled = true;
 
             const userBubble = document.createElement('div');
             userBubble.className = 'd-flex justify-content-end';
@@ -398,9 +438,6 @@
                 if (res.policy_settings) {
                     this.syncSettingsBadges(res.policy_settings);
                 }
-                if (activePage === 'ai-governance') {
-                    this.refreshGovernance(false);
-                }
             } catch (err) {
                 loadingBubble.remove();
                 const errEl = document.createElement('div');
@@ -408,6 +445,9 @@
                 errEl.style.fontSize = '12px';
                 errEl.textContent = err.message || 'Lỗi kết nối AI Orchestrator.';
                 box.appendChild(errEl);
+            } finally {
+                this._copilotBusy = false;
+                if (sendBtn) sendBtn.disabled = false;
             }
         },
 
@@ -420,13 +460,15 @@
         },
 
         async submitCommandBar() {
+            if (this._commandBarBusy) return;
             const input = document.getElementById('aiCommandBarInput');
             const outBox = document.getElementById('aiCommandBarResult');
             if (!input || !outBox) return;
             const goal = input.value.trim();
             if (!goal) return;
 
-            outBox.innerHTML = '<div class="bg-white rounded-3 p-3 border text-muted" style="font-size: 12.5px;"><i class="bi bi-hourglass-split me-1"></i>Đang thực thi qua Tool Gateway...</div>';
+            this._commandBarBusy = true;
+            outBox.innerHTML = '<div class="pm-ai-card p-3 text-muted d-flex align-items-center gap-2" style="font-size: 12.5px;"><div class="pm-ai-typing-dots"><span></span><span></span><span></span></div><span>Đang thực thi qua Tool Gateway...</span></div>';
             try {
                 const res = await apiPost('/aiAssistant/task', {
                     goal: goal,
@@ -434,12 +476,14 @@
                     context: this.collectContext(),
                     source: 'command_bar_k'
                 });
-                outBox.innerHTML = `<div class="bg-white rounded-3 p-3 border shadow-2xs d-flex flex-column gap-2">${this.renderTaskEnvelope(res)}</div>`;
+                outBox.innerHTML = `<div class="pm-ai-card p-3 d-flex flex-column gap-2">${this.renderTaskEnvelope(res)}</div>`;
                 if (res.policy_settings) {
                     this.syncSettingsBadges(res.policy_settings);
                 }
             } catch (err) {
                 outBox.innerHTML = `<div class="alert alert-danger py-2 px-3 mb-0" style="font-size: 12.5px;">${esc(err.message || 'Lỗi thực thi lệnh')}</div>`;
+            } finally {
+                this._commandBarBusy = false;
             }
         },
 
@@ -1327,6 +1371,14 @@
                     return;
                 }
                 const r = res.result;
+                const chartHtml = (r.chart_spec && Array.isArray(r.chart_spec.labels) && r.chart_spec.labels.length && Array.isArray(r.chart_spec.values))
+                    ? this.renderOutputBlock({
+                        type: 'chart',
+                        title: r.chart_spec.title || 'Biểu đồ trực quan',
+                        labels: r.chart_spec.labels,
+                        values: r.chart_spec.values
+                    })
+                    : '';
                 const tableHtml = this.renderOutputBlock({
                     type: 'table',
                     title: `${r.explanation} (${r.mode})`,
@@ -1335,6 +1387,7 @@
                 });
                 box.innerHTML = `
                     <div class="mb-2 p-2 rounded-2 bg-white border font-monospace" style="font-size: 11.5px; color: #0F172A;">${esc(r.sql)}</div>
+                    ${chartHtml}
                     ${tableHtml}
                 `;
             } catch (err) {
@@ -1566,11 +1619,30 @@
                 <div class="border rounded-3 p-2.5 bg-light">
                     <div class="d-flex justify-content-between align-items-start gap-2">
                         <strong class="text-dark" style="font-size: 12.5px;">${esc(d.title)}</strong>
-                        ${d.score !== undefined ? `<span class="badge bg-dark-subtle text-dark" style="font-size: 10px;">Score ${esc(d.score)}</span>` : ''}
+                        <div class="d-flex align-items-center gap-1.5 flex-shrink-0">
+                            ${d.score !== undefined ? `<span class="badge bg-dark-subtle text-dark" style="font-size: 10px;">Score ${esc(d.score)}</span>` : ''}
+                            <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2 py-0" style="font-size: 11px;" title="Xóa tài liệu quy chế" onclick="PolyMeeAiNative.deleteKnowledgeDoc(${Number(d.id)})"><i class="bi bi-trash"></i></button>
+                        </div>
                     </div>
                     <div class="text-muted mt-1" style="font-size: 12px;">${esc(d.content)}</div>
                 </div>
             `).join('');
+        },
+
+        async deleteKnowledgeDoc(id) {
+            if (!id) return;
+            if (!global.confirm('Bạn có chắc muốn xóa tài liệu quy chế này khỏi RAG?')) return;
+            try {
+                const res = await apiPost('/aiAssistant/knowledge', { action: 'delete', id: Number(id) });
+                if (res.success) {
+                    this.renderKnowledgeDocs(res.docs || []);
+                    if (typeof global.showToast === 'function') global.showToast('Đã xóa tài liệu quy chế.', 'success');
+                } else {
+                    if (typeof global.showToast === 'function') global.showToast(res.message || 'Không thể xóa tài liệu.', 'warning');
+                }
+            } catch (err) {
+                if (typeof global.showToast === 'function') global.showToast(err.message || 'Lỗi xóa tài liệu quy chế.', 'danger');
+            }
         },
 
         async searchKnowledge() {

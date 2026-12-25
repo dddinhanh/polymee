@@ -68,7 +68,6 @@ $ctvRoster = array_values(array_filter($allUsers ?? [], fn($u) => (int)($u['is_a
             <?php require __DIR__ . '/panels/panel_my_shifts.php'; ?>
             <?php require __DIR__ . '/panels/panel_events.php'; ?>
             <?php require __DIR__ . '/panels/panel_ai_planner.php'; ?>
-            <?php require __DIR__ . '/panels/panel_ai_governance.php'; ?>
             <?php require __DIR__ . '/panels/panel_submissions.php'; ?>
             <?php require __DIR__ . '/panels/panel_proof_detail.php'; ?>
             <?php require __DIR__ . '/panels/panel_contract_dossier.php'; ?>

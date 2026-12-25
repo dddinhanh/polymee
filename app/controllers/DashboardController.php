@@ -1659,16 +1659,16 @@ class DashboardController extends BaseController
             $stmtDel = $db->prepare("DELETE FROM shift_assignments WHERE id = :id");
             $stmtDel->execute([':id' => $assignmentId]);
 
-            // Cập nhật số lượng đã tuyển trong shifts nếu có cột quota_assigned
+            // Cập nhật số lượng đã duyệt trong shifts (approved_qty)
             try {
-                $stmtCount = $db->prepare("SELECT COUNT(*) FROM shift_assignments WHERE shift_id = :sid");
+                $stmtCount = $db->prepare("SELECT COUNT(*) FROM shift_assignments WHERE shift_id = :sid AND status = 'Approved'");
                 $stmtCount->execute([':sid' => $assignment['shift_id']]);
                 $newCount = (int)$stmtCount->fetchColumn();
 
-                $stmtUpdateShift = $db->prepare("UPDATE shifts SET quota_assigned = :cnt WHERE id = :sid");
+                $stmtUpdateShift = $db->prepare("UPDATE shifts SET approved_qty = :cnt WHERE id = :sid");
                 $stmtUpdateShift->execute([':cnt' => $newCount, ':sid' => $assignment['shift_id']]);
             } catch (\Throwable $e2) {
-                // column might not exist in sqlite, ignore
+                // ignore if schema differs
             }
 
             $this->logActivity('CANCEL_ASSIGNMENT', 'SHIFT_ASSIGNMENT', $assignmentId, "Đã hủy phân công ca [{$assignment['shift_name']}] của CTV [{$assignment['user_name']}].");

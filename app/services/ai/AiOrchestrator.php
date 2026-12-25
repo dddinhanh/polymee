@@ -794,6 +794,182 @@ class AiOrchestrator
                 }
                 break;
 
+            case 'draft_event_from_document':
+                $evt = $data['event'] ?? [];
+                $shifts = $data['shifts'] ?? [];
+                $title = (string)($evt['title'] ?? 'Bản nháp sự kiện');
+                $timeStr = trim((string)($evt['start_time'] ?? '') . ' → ' . (string)($evt['end_time'] ?? ''));
+                $locName = (string)($evt['location_name'] ?? 'Chưa xác định');
+                $text = "Đã phác thảo sự kiện '{$title}' tại {$locName} ({$timeStr}) với " . count($shifts) . " ca trực.";
+                $outputs[] = ['type' => 'alert', 'severity' => 'info', 'title' => 'Bản nháp sự kiện từ AI', 'message' => $text];
+                if (!empty($shifts)) {
+                    $outputs[] = [
+                        'type' => 'table',
+                        'title' => 'Ca trực đề xuất (' . count($shifts) . ')',
+                        'columns' => ['Tên ca', 'Số CTV', 'Thù lao (đ)'],
+                        'rows' => array_map(static fn($s) => [
+                            $s['name'] ?? '-',
+                            $s['target_qty'] ?? 0,
+                            number_format((float)($s['remuneration_amount'] ?? 0), 0, ',', '.'),
+                        ], $shifts),
+                    ];
+                }
+                break;
+
+            case 'create_event_session':
+                $title = (string)($data['title'] ?? 'Phiên làm việc');
+                $eventId = (int)($data['event_id'] ?? 0);
+                $timeStr = trim((string)($data['start_time'] ?? '') . ' → ' . (string)($data['end_time'] ?? ''));
+                $text = "Đã tạo phiên '{$title}' cho sự kiện #{$eventId} ({$timeStr}).";
+                $outputs[] = ['type' => 'alert', 'severity' => 'success', 'title' => 'Đã tạo phiên sự kiện', 'message' => $text];
+                break;
+
+            case 'check_schedule_collisions':
+                $hasConflict = !empty($data['has_conflict']);
+                $msg = (string)($data['message'] ?? ($hasConflict ? 'Phát hiện xung đột lịch trình.' : 'Không có xung đột lịch trình.'));
+                $text = $msg;
+                $outputs[] = [
+                    'type' => 'alert',
+                    'severity' => $hasConflict ? 'warning' : 'success',
+                    'title' => $hasConflict ? 'Cảnh báo xung đột lịch' : 'Lịch trình hợp lệ',
+                    'message' => $msg,
+                ];
+                break;
+
+            case 'bulk_assign_ctvs_to_shift':
+                $assigned = $data['assigned'] ?? [];
+                $assignedCnt = (int)($data['assigned_count'] ?? count($assigned));
+                $skippedCnt = (int)($data['skipped_count'] ?? 0);
+                $text = "Đã phân công {$assignedCnt} CTV vào ca trực" . ($skippedCnt > 0 ? " (bỏ qua {$skippedCnt} CTV trùng lịch/thiếu hồ sơ)." : '.');
+                $outputs[] = ['type' => 'alert', 'severity' => $assignedCnt > 0 ? 'success' : 'warning', 'title' => 'Phân công CTV hàng loạt', 'message' => $text];
+                if (!empty($assigned) && is_array($assigned)) {
+                    $outputs[] = [
+                        'type' => 'table',
+                        'title' => 'CTV vừa phân công',
+                        'columns' => ['Họ tên', 'MSSV', 'Trạng thái'],
+                        'rows' => array_map(static fn($a) => [
+                            $a['full_name'] ?? ('CTV #' . ($a['user_id'] ?? '')),
+                            $a['student_code'] ?? '-',
+                            $a['status'] ?? 'Approved',
+                        ], array_slice($assigned, 0, 10)),
+                    ];
+                }
+                break;
+
+            case 'bulk_invite_ctvs_to_shift':
+                $invitedCnt = (int)($data['invited_count'] ?? 0);
+                $dispatchCode = (string)($data['dispatch_code'] ?? '');
+                $text = "Đã gửi lời mời tham gia ca trực tới {$invitedCnt} CTV" . ($dispatchCode ? " (mã {$dispatchCode})." : '.');
+                $outputs[] = ['type' => 'alert', 'severity' => 'success', 'title' => 'Gửi lời mời CTV hàng loạt', 'message' => $text];
+                break;
+
+            case 'verify_lecturer_acceptance':
+                $decision = (string)($data['decision'] ?? 'approve');
+                $contractCode = (string)($data['contract_code'] ?? '');
+                $assignId = (int)($data['assignment_id'] ?? 0);
+                $isApproved = $decision === 'approve';
+                $text = $isApproved
+                    ? "Đã duyệt nghiệm thu hồ sơ #{$assignId}" . ($contractCode ? " (Hợp đồng {$contractCode})." : '.')
+                    : "Đã gửi yêu cầu bổ sung minh chứng cho hồ sơ #{$assignId}.";
+                $outputs[] = [
+                    'type' => 'alert',
+                    'severity' => $isApproved ? 'success' : 'info',
+                    'title' => $isApproved ? 'Đã duyệt nghiệm thu' : 'Yêu cầu bổ sung minh chứng',
+                    'message' => $text,
+                ];
+                $outputs[] = ['type' => 'navigation', 'label' => 'Xem Nghiệm thu', 'page' => 'submissions'];
+                break;
+
+            case 'remind_proof_submission':
+                $sentCnt = (int)($data['reminded_count'] ?? ($data['count'] ?? 0));
+                $text = (string)($data['message'] ?? "Đã gửi nhắc nhở nộp minh chứng tới {$sentCnt} CTV.");
+                $outputs[] = ['type' => 'alert', 'severity' => 'success', 'title' => 'Đã gửi nhắc nhở minh chứng', 'message' => $text];
+                break;
+
+            case 'submit_school_signing':
+                $assignId = (int)($data['assignment_id'] ?? 0);
+                $contractCode = (string)($data['contract_code'] ?? '');
+                $text = (string)($data['message'] ?? ("Đã trình hồ sơ #{$assignId}" . ($contractCode ? " ({$contractCode})" : '') . " lên Nhà trường ký duyệt."));
+                $outputs[] = ['type' => 'alert', 'severity' => 'success', 'title' => 'Đã trình ký Nhà trường', 'message' => $text];
+                $outputs[] = ['type' => 'navigation', 'label' => 'Mở Thanh toán', 'page' => 'accounting'];
+                break;
+
+            case 'approve_accounting_payout':
+                $status = (string)($data['status'] ?? 'Approved');
+                $assignId = (int)($data['assignment_id'] ?? 0);
+                $amount = (float)($data['amount'] ?? ($data['remuneration_amount'] ?? 0));
+                $amountText = $amount > 0 ? (' · ' . number_format($amount, 0, ',', '.') . 'đ') : '';
+                $text = "Đã cập nhật trạng thái thanh toán hồ sơ #{$assignId} thành '{$status}'{$amountText}.";
+                $outputs[] = [
+                    'type' => 'alert',
+                    'severity' => $status === 'Rejected' ? 'warning' : 'success',
+                    'title' => 'Cập nhật quyết toán thù lao',
+                    'message' => $text,
+                ];
+                $outputs[] = ['type' => 'navigation', 'label' => 'Mở Thanh toán', 'page' => 'accounting'];
+                break;
+
+            case 'generate_post_event_report':
+                $eventTitle = (string)($data['event_title'] ?? ($data['title'] ?? 'Sự kiện'));
+                $totalShifts = (int)($data['total_shifts'] ?? 0);
+                $totalCtvs = (int)($data['total_ctvs'] ?? ($data['assigned_ctvs'] ?? 0));
+                $totalBudget = (float)($data['total_budget'] ?? ($data['total_remuneration'] ?? 0));
+                $text = "Đã tổng hợp báo cáo sau sự kiện '{$eventTitle}'.";
+                $outputs[] = [
+                    'type' => 'kpi_grid',
+                    'items' => [
+                        ['label' => 'Sự kiện', 'value' => $eventTitle],
+                        ['label' => 'Tổng ca trực', 'value' => $totalShifts],
+                        ['label' => 'CTV tham gia', 'value' => $totalCtvs],
+                        ['label' => 'Tổng thù lao', 'value' => number_format($totalBudget, 0, ',', '.') . 'đ'],
+                    ],
+                ];
+                $outputs[] = ['type' => 'navigation', 'label' => 'Xem Báo cáo', 'page' => 'reports'];
+                break;
+
+            case 'audit_proof_images_quality':
+                if (!empty($data['error'])) {
+                    $text = (string)$data['error'];
+                    $outputs[] = ['type' => 'alert', 'severity' => 'warning', 'title' => 'Chưa thể quét minh chứng', 'message' => $text];
+                    break;
+                }
+                $tot = (int)($data['total_images'] ?? 0);
+                $tgt = (int)($data['target_count'] ?? 50);
+                $logoOk = (int)($data['logo_ok_count'] ?? 0);
+                $score = (int)($data['overall_score'] ?? 0);
+                $st = (string)($data['status'] ?? 'WARN');
+                $text = (string)($data['summary_text'] ?? "Đã quét {$tot}/{$tgt} ảnh minh chứng (Logo FPT: {$logoOk}/{$tot}, Điểm: {$score}/100).");
+                $outputs[] = [
+                    'type' => 'kpi_grid',
+                    'items' => [
+                        ['label' => 'Số lượng ảnh', 'value' => "{$tot} / {$tgt}"],
+                        ['label' => 'Đủ Logo FPT', 'value' => "{$logoOk} / {$tot}"],
+                        ['label' => 'Ảnh mờ / Tối / Trùng', 'value' => (int)($data['blurry_count'] ?? 0) . ' / ' . (int)($data['dark_count'] ?? 0) . ' / ' . (int)($data['duplicate_count'] ?? 0)],
+                        ['label' => 'Điểm AI Audit', 'value' => "{$score}/100 ({$st})"],
+                    ],
+                ];
+                $outputs[] = [
+                    'type' => 'alert',
+                    'severity' => $st === 'PASS' ? 'success' : ($st === 'FAIL' ? 'warning' : 'info'),
+                    'title' => 'Kết quả quét chất lượng & Logo FPT',
+                    'message' => $text,
+                ];
+                $flagged = $data['flagged_items'] ?? [];
+                if (!empty($flagged) && is_array($flagged)) {
+                    $outputs[] = [
+                        'type' => 'table',
+                        'title' => 'Ảnh cần kiểm tra (' . count($flagged) . ')',
+                        'columns' => ['Tên file', 'Kích thước', 'Logo FPT', 'Cảnh báo'],
+                        'rows' => array_map(static fn($f) => [
+                            $f['file_name'] ?? '-',
+                            ((int)($f['width'] ?? 0)) . '×' . ((int)($f['height'] ?? 0)),
+                            $f['logo_status'] ?? '-',
+                            implode(', ', $f['flags'] ?? []),
+                        ], array_slice($flagged, 0, 12)),
+                    ];
+                }
+                break;
+
             default:
                 $text = 'Yêu cầu đã được xử lý qua AI Tool Gateway.';
                 $outputs[] = ['type' => 'text', 'content' => $text];

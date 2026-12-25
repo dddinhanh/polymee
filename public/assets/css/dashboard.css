@@ -2447,6 +2447,12 @@
         margin-bottom: 12px;
     }
 
+    #tierWeekView {
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+    }
+
     .week-columns-grid {
         display: flex;
         flex-direction: column;
@@ -2459,6 +2465,15 @@
         overflow-y: auto;
         overflow-x: hidden;
         box-sizing: border-box;
+    }
+
+    .week-columns-grid::-webkit-scrollbar {
+        height: 6px;
+    }
+
+    .week-columns-grid::-webkit-scrollbar-thumb {
+        background: rgba(0, 0, 0, 0.16);
+        border-radius: 6px;
     }
 
     .week-column {
@@ -2488,6 +2503,11 @@
         color: #FFFFFF !important;
         border-radius: 999px;
         padding: 2px 10px;
+    }
+
+    .week-column.is-today {
+        background: #FFFBF7;
+        border-color: rgba(234, 88, 12, 0.35);
     }
 
     .week-col-header {
@@ -2571,6 +2591,12 @@
         display: flex;
         flex-direction: column;
         justify-content: center;
+    }
+
+    .week-card-shift:hover {
+        border-color: rgba(234, 88, 12, 0.45);
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+        transform: translateY(-1px);
     }
 
     [data-bs-theme="dark"] .week-card-shift {

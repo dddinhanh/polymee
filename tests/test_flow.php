@@ -190,7 +190,8 @@ $stmtInsertLog->execute([
     ':tid' => $ctvUser['id'],
     ':details' => "Kiểm thử tự động cấp quyền thành công cho {$ctvUser['full_name']}"
 ]);
-assertTest("Ghi nhận sự kiện GRANT_ROLE vào Audit Trail thành công", (int)$db->lastInsertId() > 0);
+$grantLogId = (int)$db->lastInsertId();
+assertTest("Ghi nhận sự kiện GRANT_ROLE vào Audit Trail thành công", $grantLogId > 0);
 
 // 7.5. Mô phỏng chức năng CTV xóa tài khoản cá nhân (is_active = 0 & audit log)
 $tempCtvEmail = "test_delete_" . time() . "@fpt.edu.vn";
@@ -206,6 +207,7 @@ $stmtCheckDel->execute([':uid' => $tempUid]);
 $delStatus = (int)$stmtCheckDel->fetchColumn();
 
 $db->prepare("INSERT INTO activity_logs (user_id, user_name, user_role, action, target_type, target_id, details, ip_address, created_at) VALUES (:uid1, 'CTV Test Xóa', 'Student', 'DELETE_ACCOUNT', 'USER', :uid2, 'Xóa tài khoản cá nhân CTV thành công', '127.0.0.1', {$nowExpr})")->execute([':uid1' => $tempUid, ':uid2' => $tempUid]);
+$delLogId = (int)$db->lastInsertId();
 
 assertTest("Xóa tài khoản cá nhân CTV thành công (Vô hiệu hóa is_active=0 và lưu log DELETE_ACCOUNT)", $delStatus === 0);
 
@@ -257,6 +259,29 @@ assertTest("AI Pre-Audit kiểm tra minh chứng & hồ sơ CTV của Sự kiệ
 
 assertTest("DashboardController hỗ trợ commitAiEventDraft giao dịch nguyên tử", method_exists(DashboardController::class, 'commitAiEventDraft'));
 echo "\n";
+
+// -------------------------------------------------------------
+// DỌN DẸP DỮ LIỆU KIỂM THỬ TẠM THỜI (IDEMPOTENCY CLEANUP)
+// -------------------------------------------------------------
+try {
+    if (!empty($subId)) {
+        $db->prepare("DELETE FROM drive_submissions WHERE id = :id")->execute([':id' => (int)$subId]);
+    }
+    $createdEventId = (int)($resEvent['data']['event_id'] ?? 0);
+    if ($createdEventId > 0) {
+        $db->prepare("DELETE FROM shifts WHERE event_id = :eid")->execute([':eid' => $createdEventId]);
+        $db->prepare("DELETE FROM event_sessions WHERE event_id = :eid")->execute([':eid' => $createdEventId]);
+        $db->prepare("DELETE FROM events WHERE id = :eid")->execute([':eid' => $createdEventId]);
+    }
+    if (!empty($tempUid)) {
+        $db->prepare("DELETE FROM users WHERE id = :uid")->execute([':uid' => (int)$tempUid]);
+    }
+    foreach ([$grantLogId ?? 0, $delLogId ?? 0, $remindLogId ?? 0] as $lid) {
+        if ((int)$lid > 0) {
+            $db->prepare("DELETE FROM activity_logs WHERE id = :id")->execute([':id' => (int)$lid]);
+        }
+    }
+} catch (\Throwable $e) {}
 
 // -------------------------------------------------------------
 // TỔNG KẾT

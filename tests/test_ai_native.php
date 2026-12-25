@@ -59,7 +59,7 @@ try {
 
     // 1b. Verify 24 tools & openAiSchemas RBAC filtering
     $allTools = AiToolRegistry::all();
-    aiAssert('1b. Tool Registry có đủ 24 domain tools', count($allTools) === 24, 'Actual: ' . count($allTools));
+    aiAssert('1b. Tool Registry có đủ 25 domain tools', count($allTools) === 25, 'Actual: ' . count($allTools));
 
     // Load Admin & Student users
     $admin = $pdo->query("SELECT u.*, r.name as role_name FROM users u JOIN roles r ON u.role_id = r.id WHERE u.role_id = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
@@ -126,7 +126,7 @@ try {
     // 6. High-risk mutation -> Approval Center -> Approve -> Rollback
     $evTask = AiOrchestrator::runTask(
         'Đặt lịch sự kiện Workshop AI Native Test ngày 29/12/2026',
-        ['current_page' => 'ai-governance'],
+        ['current_page' => 'overview-report'],
         $admin,
         $adminPerms,
         'cli_test'
@@ -162,12 +162,12 @@ try {
     $dash = new DashboardController();
     $dash->index();
     $html = ob_get_clean();
-    $hasUi = str_contains($html, 'panelAiGovernance')
+    $hasUi = !str_contains($html, 'panelAiGovernance')
         && str_contains($html, 'aiCopilotDrawer')
         && str_contains($html, 'aiCommandBarModal')
         && str_contains($html, 'POLYMEE_AI_NATIVE_STATE')
         && str_contains($html, 'ai_native_engine.js');
-    aiAssert('9. Dashboard render đầy đủ AI Command Center, Copilot Drawer & ⌘K Bar', $hasUi);
+    aiAssert('9. Dashboard render đầy đủ Copilot Drawer & ⌘K Bar (không còn AI Command Center)', $hasUi);
 
     // 10. RAG Knowledge Hybrid Search
     $ragDocs = AiKnowledgeService::search('quy chuẩn link drive media');

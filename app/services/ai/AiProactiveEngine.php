@@ -109,14 +109,35 @@ class AiProactiveEngine
             $title = "AI Policy Guard đã chặn yêu cầu bất thường";
             $analysis = (string)($payload['reason'] ?? 'Phát hiện mẫu Prompt Injection hoặc vượt quyền RBAC.');
             $recommended = 'Kiểm tra AI Audit Trail để rà soát nguồn phát sinh.';
-            $targetPage = 'ai-governance';
+            $targetPage = 'audit-trail';
         } elseif ($type === 'proof.submitted') {
             $shiftName = (string)($payload['shift_name'] ?? 'Ca trực');
+            $assignId = (int)($payload['assignment_id'] ?? 0);
             $severity = 'info';
             $title = "CTV vừa nộp minh chứng cho {$shiftName}";
             $analysis = 'Hệ thống đã ghi nhận minh chứng mới và sẵn sàng chạy Pre-Audit kiểm tra tính hợp lệ.';
             $recommended = 'Mở Duyệt Minh Chứng để chạy Pre-Audit & nghiệm thu.';
             $targetPage = 'submissions';
+
+            if ($assignId > 0 && class_exists('ProofQualityAuditService')) {
+                try {
+                    $auditSvc = new ProofQualityAuditService($pdo);
+                    $rep = !empty($payload['run_quality_audit'])
+                        ? $auditSvc->auditAssignment($assignId, [
+                            'local_dir' => $payload['local_dir'] ?? '',
+                            'drive_url' => $payload['drive_url'] ?? '',
+                            'target_count' => (int)($payload['target_count'] ?? ProofQualityAuditService::DEFAULT_TARGET_COUNT),
+                        ])
+                        : $auditSvc->getLatestReport($assignId);
+
+                    if ($rep && in_array($rep['status'] ?? '', ['FAIL', 'WARN'], true)) {
+                        $severity = ($rep['status'] === 'FAIL') ? 'warning' : 'info';
+                        $title = "Minh chứng {$shiftName} cần kiểm tra ({$rep['total_images']}/{$rep['target_count']} ảnh · Logo FPT: {$rep['logo_ok_count']})";
+                        $analysis = (string)($rep['summary_text'] ?? $analysis);
+                        $recommended = 'Yêu cầu CTV bổ sung đủ 50 ảnh đạt chuẩn hoặc gắn lại Logo FPT Polytechnic.';
+                    }
+                } catch (\Throwable $e) {}
+            }
         } elseif ($type === 'lecturer.verified') {
             $ccode = (string)($payload['contract_code'] ?? 'Hợp đồng');
             $severity = 'info';
@@ -129,8 +150,8 @@ class AiProactiveEngine
             $severity = 'warning';
             $title = "Tác vụ AI '{$tName}' đang chờ phê duyệt";
             $analysis = 'Policy Engine tạm giữ thao tác ghi theo chế độ Safe/Balanced.';
-            $recommended = 'Mở Approval Center trong AI Command Center để phê duyệt hoặc từ chối.';
-            $targetPage = 'ai-governance';
+            $recommended = 'Mở Trợ lý AI để xem và xử lý yêu cầu chờ duyệt.';
+            $targetPage = 'overview-report';
         } else {
             return null;
         }

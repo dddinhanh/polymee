@@ -2653,6 +2653,71 @@ class AiAssistantController extends BaseController
     }
 
     /**
+     * Quét số lượng (50 files), chất lượng ảnh & Logo FPT cho 1 hồ sơ nghiệm thu
+     * POST /aiAssistant/auditProofQuality
+     */
+    public function auditProofQuality(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Yêu cầu phương thức POST'], 405);
+            return;
+        }
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canVerifyLecturer']) && empty($perms['canCreateEvent'])) {
+            $this->json(['success' => false, 'message' => 'Bạn không có quyền quét chất lượng minh chứng.'], 403);
+            return;
+        }
+
+        $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+        $assignmentId = (int)($input['assignment_id'] ?? 0);
+        $driveUrl = trim((string)($input['drive_url'] ?? ''));
+        $targetCount = max(1, (int)($input['target_count'] ?? ProofQualityAuditService::DEFAULT_TARGET_COUNT));
+
+        if ($assignmentId <= 0 && $driveUrl === '') {
+            $this->json(['success' => false, 'message' => 'Thiếu mã hồ sơ hoặc link Drive cần quét.'], 422);
+            return;
+        }
+
+        $svc = new ProofQualityAuditService(Database::getInstance()->getConnection());
+        $report = $svc->auditAssignment($assignmentId, [
+            'drive_url' => $driveUrl,
+            'target_count' => $targetCount,
+            'audited_by' => (int)($this->currentUser['id'] ?? 0),
+        ]);
+
+        if (empty($report['success'])) {
+            $this->json(['success' => false, 'message' => $report['error'] ?? 'Không thể quét minh chứng.'], 422);
+            return;
+        }
+
+        $this->json(['success' => true, 'report' => $report]);
+    }
+
+    /**
+     * Lấy báo cáo quét ảnh gần nhất của 1 hồ sơ phân công
+     * GET /aiAssistant/proofAuditReport?assignment_id=...
+     */
+    public function proofAuditReport(): void
+    {
+        $perms = RolePermissionHelper::getPermissions($this->currentUser);
+        if (empty($perms['canVerifyLecturer']) && empty($perms['canCreateEvent'])) {
+            $this->json(['success' => false, 'message' => 'Không có quyền xem báo cáo quét ảnh.'], 403);
+            return;
+        }
+        $assignmentId = (int)($_GET['assignment_id'] ?? 0);
+        if ($assignmentId <= 0) {
+            $this->json(['success' => false, 'message' => 'Thiếu assignment_id.'], 422);
+            return;
+        }
+        $svc = new ProofQualityAuditService(Database::getInstance()->getConnection());
+        $report = $svc->getLatestReport($assignmentId);
+        $this->json(['success' => true, 'report' => $report]);
+    }
+
+    /**
      * AI Tổng hợp Báo cáo Sau Sự kiện (1-Click Post-Event Report)
      * POST /aiAssistant/generatePostEventReport
      */
