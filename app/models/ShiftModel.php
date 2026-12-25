@@ -82,21 +82,25 @@ class ShiftModel extends BaseModel
                     return ['success' => false, 'message' => 'Bạn đã đăng ký ca trực này rồi (Trạng thái: ' . $existing['status'] . ').'];
                 }
 
-                // 2b. Kiểm tra lại xung đột giờ trực của chính CTV ngay trong vùng khóa (chặn double-submit 2 ca trùng giờ)
+                // 2b. Kiểm tra lại xung đột giờ trực của chính CTV ngay trong vùng khóa (chuẩn hóa T -> khoảng trắng)
+                $normStart = date('Y-m-d H:i:s', strtotime(str_replace('T', ' ', (string)$shift['start_time'])) ?: time());
+                $normEnd = date('Y-m-d H:i:s', strtotime(str_replace('T', ' ', (string)$shift['end_time'])) ?: time());
                 $sqlOverlap = "SELECT s.id, s.name
                                FROM shift_assignments sa
                                INNER JOIN shifts s ON sa.shift_id = s.id
+                               INNER JOIN events e ON s.event_id = e.id
                                WHERE sa.user_id = :user_id
                                  AND sa.shift_id != :shift_id
-                                 AND sa.status IN ('Approved', 'Waitlist')
-                                 AND s.start_time < :end_time
-                                 AND s.end_time > :start_time";
+                                 AND sa.status IN ('Approved', 'Pending')
+                                 AND e.status != 'Cancelled'
+                                 AND REPLACE(s.start_time, 'T', ' ') < :end_time
+                                 AND REPLACE(s.end_time, 'T', ' ') > :start_time";
                 $stmtOverlap = $this->db->prepare($sqlOverlap);
                 $stmtOverlap->execute([
                     ':user_id' => $userId,
                     ':shift_id' => $shiftId,
-                    ':start_time' => $shift['start_time'],
-                    ':end_time' => $shift['end_time'],
+                    ':start_time' => $normStart,
+                    ':end_time' => $normEnd,
                 ]);
                 $overlap = $stmtOverlap->fetch(PDO::FETCH_ASSOC);
                 if ($overlap) {
@@ -104,19 +108,29 @@ class ShiftModel extends BaseModel
                     return [
                         'success' => false,
                         'is_conflict' => true,
-                        'message' => 'Bạn đã có ca trực trùng khung giờ (' . $overlap['name'] . ').'
+                        'message' => 'Xung đột lịch trực! Bạn đã có ca trực trùng khung giờ (' . $overlap['name'] . ').'
                     ];
                 }
 
-                // 3. Đếm số lượng CTV hiện tại đã duyệt dưới khóa độc quyền
+                // 3. Đếm số lượng CTV hiện tại đã duyệt dưới khóa độc quyền — TỪ CHỐI TUYỆT ĐỐI nếu đã đủ chỉ tiêu
                 $sqlCount = "SELECT COUNT(*) FROM shift_assignments WHERE shift_id = :shift_id AND status = 'Approved'";
                 $stmtCount = $this->db->prepare($sqlCount);
                 $stmtCount->execute([':shift_id' => $shiftId]);
                 $currentApproved = (int)$stmtCount->fetchColumn();
-                $targetQty = (int)$shift['target_qty'];
+                $targetQty = max(1, (int)$shift['target_qty']);
 
-                // Quyết định trạng thái: Approved (nếu còn chỗ) hoặc Waitlist (nếu đủ chỉ tiêu)
-                $newStatus = ($currentApproved < $targetQty) ? 'Approved' : 'Waitlist';
+                if ($currentApproved >= $targetQty) {
+                    $this->rollbackTx($startedManualSqliteTx);
+                    return [
+                        'success' => false,
+                        'is_full' => true,
+                        'approved_qty' => $currentApproved,
+                        'target_qty' => $targetQty,
+                        'message' => "Ca trực đã đủ chỉ tiêu ({$currentApproved}/{$targetQty} CTV), không thể đăng ký thêm."
+                    ];
+                }
+
+                $newStatus = 'Approved';
 
                 // 4. Lưu bản ghi phân công
                 $sqlInsert = "INSERT INTO shift_assignments (shift_id, user_id, status, assigned_at) VALUES (:shift_id, :user_id, :status, :assigned_at)";
@@ -129,15 +143,13 @@ class ShiftModel extends BaseModel
                 ]);
                 $assignmentId = (int)$this->db->lastInsertId();
 
-                // 5. Đồng bộ chính xác approved_qty trên bảng shifts (không vượt quá target_qty)
-                if ($newStatus === 'Approved') {
-                    $sqlUpdate = "UPDATE shifts SET approved_qty = :new_qty WHERE id = :shift_id";
-                    $stmtUpdate = $this->db->prepare($sqlUpdate);
-                    $stmtUpdate->execute([
-                        ':new_qty' => $currentApproved + 1,
-                        ':shift_id' => $shiftId
-                    ]);
-                }
+                // 5. Đồng bộ chính xác approved_qty trên bảng shifts (không bao giờ vượt quá target_qty)
+                $sqlUpdate = "UPDATE shifts SET approved_qty = :new_qty WHERE id = :shift_id";
+                $stmtUpdate = $this->db->prepare($sqlUpdate);
+                $stmtUpdate->execute([
+                    ':new_qty' => $currentApproved + 1,
+                    ':shift_id' => $shiftId
+                ]);
 
                 $this->commitTx($startedManualSqliteTx);
 
@@ -145,11 +157,9 @@ class ShiftModel extends BaseModel
                     'success' => true,
                     'status' => $newStatus,
                     'assignment_id' => $assignmentId,
-                    'approved_qty' => $newStatus === 'Approved' ? ($currentApproved + 1) : $currentApproved,
+                    'approved_qty' => $currentApproved + 1,
                     'target_qty' => $targetQty,
-                    'message' => $newStatus === 'Approved'
-                        ? 'Đăng ký ca trực thành công! Bạn đã được duyệt vào danh sách chính thức.'
-                        : 'Ca trực đã đủ chỉ tiêu. Bạn đã được tự động thêm vào Danh sách dự phòng (Waitlist).'
+                    'message' => 'Đăng ký ca trực thành công! Bạn đã được duyệt vào danh sách chính thức.'
                 ];
 
             } catch (PDOException $e) {

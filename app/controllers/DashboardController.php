@@ -1931,7 +1931,8 @@ class DashboardController extends BaseController
         if (!empty($res['success'])) {
             $this->logActivity('ASSIGN_CTV', 'SHIFT', $shiftId, "Phân công CTV [{$targetUser['full_name']}] vào ca [{$shift['name']}].");
         }
-        $this->json($res, !empty($res['success']) ? 200 : 400);
+        $httpCode = !empty($res['success']) ? 200 : ((!empty($res['is_full']) || !empty($res['is_conflict'])) ? 409 : 400);
+        $this->json($res, $httpCode);
     }
 
     /**

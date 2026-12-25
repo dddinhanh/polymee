@@ -22,6 +22,11 @@ class CollisionService
      */
     public function checkStudentShiftConflict(int $userId, string $newStart, string $newEnd, ?int $excludeShiftId = null): array
     {
+        $tsStart = strtotime(str_replace('T', ' ', trim($newStart)));
+        $tsEnd = strtotime(str_replace('T', ' ', trim($newEnd)));
+        $normStart = $tsStart !== false ? date('Y-m-d H:i:s', $tsStart) : str_replace('T', ' ', trim($newStart));
+        $normEnd = $tsEnd !== false ? date('Y-m-d H:i:s', $tsEnd) : str_replace('T', ' ', trim($newEnd));
+
         $sql = "SELECT s.*, e.title as event_title, es.title as session_title
                 FROM shift_assignments sa
                 INNER JOIN shifts s ON sa.shift_id = s.id
@@ -31,7 +36,7 @@ class CollisionService
                   AND sa.status IN ('Approved', 'Pending')
                   AND e.status != 'Cancelled'
                   AND COALESCE(es.status, 'Scheduled') != 'Cancelled'
-                  AND (:new_start < s.end_time AND :new_end > s.start_time)";
+                  AND (:new_start < REPLACE(s.end_time, 'T', ' ') AND :new_end > REPLACE(s.start_time, 'T', ' '))";
 
         if ($excludeShiftId !== null) {
             $sql .= " AND s.id != :exclude_id";
@@ -41,8 +46,8 @@ class CollisionService
 
         $stmt = $this->db->prepare($sql);
         $stmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
-        $stmt->bindValue(':new_start', $newStart, PDO::PARAM_STR);
-        $stmt->bindValue(':new_end', $newEnd, PDO::PARAM_STR);
+        $stmt->bindValue(':new_start', $normStart, PDO::PARAM_STR);
+        $stmt->bindValue(':new_end', $normEnd, PDO::PARAM_STR);
         if ($excludeShiftId !== null) {
             $stmt->bindValue(':exclude_id', $excludeShiftId, PDO::PARAM_INT);
         }

@@ -132,7 +132,8 @@ class ShiftController extends BaseController
         $result = $this->shiftModel->registerUserForShift($shiftId, $userId);
 
         if ($isAjax) {
-            $this->json($result, $result['success'] ? 200 : 400);
+            $httpCode = !empty($result['success']) ? 200 : ((!empty($result['is_full']) || !empty($result['is_conflict'])) ? 409 : 400);
+            $this->json($result, $httpCode);
         }
 
         SessionHelper::setFlash($result['success'] ? 'success' : 'error', $result['message']);

@@ -70,25 +70,34 @@ try {
     $r1 = json_decode(trim((string)$out1), true) ?: [];
     $r2 = json_decode(trim((string)$out2), true) ?: [];
 
-    $statuses = [$r1['status'] ?? null, $r2['status'] ?? null];
-    sort($statuses);
+    $successCount = (!empty($r1['success']) ? 1 : 0) + (!empty($r2['success']) ? 1 : 0);
+    $fullRejectedCount = (!empty($r1['is_full']) ? 1 : 0) + (!empty($r2['is_full']) ? 1 : 0);
 
+    $totalAssignments = (int)$db->query("SELECT COUNT(*) FROM shift_assignments WHERE shift_id = {$testShiftId}")->fetchColumn();
     $approvedCount = (int)$db->query("SELECT COUNT(*) FROM shift_assignments WHERE shift_id = {$testShiftId} AND status = 'Approved'")->fetchColumn();
-    $waitlistCount = (int)$db->query("SELECT COUNT(*) FROM shift_assignments WHERE shift_id = {$testShiftId} AND status = 'Waitlist'")->fetchColumn();
     $shiftApprovedQty = (int)$db->query("SELECT approved_qty FROM shifts WHERE id = {$testShiftId}")->fetchColumn();
 
-    $pass1 = (!empty($r1['success']) && !empty($r2['success']));
-    $pass2 = ($statuses === ['Approved', 'Waitlist']);
-    $pass3 = ($approvedCount === 1 && $waitlistCount === 1 && $shiftApprovedQty === 1);
+    $pass1 = ($successCount === 1 && $fullRejectedCount === 1);
+    $pass2 = ($totalAssignments === 1 && $approvedCount === 1 && $shiftApprovedQty === 1);
 
-    echo ($pass1 ? "[PASS]" : "[FAIL]") . " Cả 2 tiến trình CTV xử lý hoàn tất không lỗi khóa DB\n";
-    echo ($pass2 ? "[PASS]" : "[FAIL]") . " 1 CTV vào chính thức (Approved), 1 CTV vào dự phòng (Waitlist): " . json_encode($statuses) . "\n";
-    echo ($pass3 ? "[PASS]" : "[FAIL]") . " Không bị overbooking (approved={$approvedCount}, waitlist={$waitlistCount}, shifts.approved_qty={$shiftApprovedQty}, target=1)\n";
+    echo ($pass1 ? "[PASS]" : "[FAIL]") . " Đúng 1 CTV đăng ký thành công, 1 CTV bị từ chối do đủ chỉ tiêu (success={$successCount}, is_full={$fullRejectedCount})\n";
+    echo ($pass2 ? "[PASS]" : "[FAIL]") . " Tuyệt đối không overbooking (total_rows={$totalAssignments}, approved={$approvedCount}, shifts.approved_qty={$shiftApprovedQty}, target=1)\n";
 
-    // Kiểm tra thêm: CTV bấm đúp cùng 1 ca lần nữa bị chặn an toàn
-    $dupRes = (new ShiftModel())->registerUserForShift($testShiftId, $u1);
-    $pass4 = empty($dupRes['success']);
-    echo ($pass4 ? "[PASS]" : "[FAIL]") . " Chặn đăng ký trùng lặp cùng 1 CTV: " . ($dupRes['message'] ?? '') . "\n";
+    // Kiểm tra thêm: CTV đã đăng ký bấm đúp cùng 1 ca bị chặn
+    $winnerUid = !empty($r1['success']) ? $u1 : $u2;
+    $dupRes = (new ShiftModel())->registerUserForShift($testShiftId, $winnerUid);
+    $pass3 = empty($dupRes['success']);
+    echo ($pass3 ? "[PASS]" : "[FAIL]") . " Chặn đăng ký trùng lặp cùng 1 CTV: " . ($dupRes['message'] ?? '') . "\n";
+
+    // Kiểm tra thêm: CTV đã có ca 08:00-11:00 đăng ký ca khác trùng giờ (kể cả định dạng có ký tự T) phải bị chặn
+    $stmt2 = $db->prepare("INSERT INTO shifts (event_id, name, start_time, end_time, target_qty, approved_qty, shift_type) VALUES (:eid, 'Ca Test Trung Gio', '2029-05-01T09:00', '2029-05-01T12:00', 5, 0, 'FACILITY')");
+    $stmt2->execute([':eid' => $eventId]);
+    $overlapShiftId = (int)$db->lastInsertId();
+    $overlapRes = (new ShiftModel())->registerUserForShift($overlapShiftId, $winnerUid);
+    $db->prepare("DELETE FROM shift_assignments WHERE shift_id = :sid")->execute([':sid' => $overlapShiftId]);
+    $db->prepare("DELETE FROM shifts WHERE id = :sid")->execute([':sid' => $overlapShiftId]);
+    $pass4 = (empty($overlapRes['success']) && !empty($overlapRes['is_conflict']));
+    echo ($pass4 ? "[PASS]" : "[FAIL]") . " Chặn CTV đăng ký ca thứ 2 trùng khung giờ (kể cả định dạng ISO T): " . ($overlapRes['message'] ?? '') . "\n";
 
     $ok = $pass1 && $pass2 && $pass3 && $pass4;
 } finally {

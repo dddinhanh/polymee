@@ -102,7 +102,11 @@
                                 <?php if ($isMine): ?>
                                 <button type="button" class="btn btn-sm btn-success rounded-pill flex-1 fw-semibold" onclick="navigateToPage('my-shifts')" style="height: 32px; font-size: 12px;"><i class="bi bi-check2 me-1"></i>Đã đăng ký</button>
                                 <?php else: ?>
-                                <button type="button" class="btn btn-sm btn-studio-obsidian rounded-pill flex-1 fw-semibold" onclick="registerShiftFromWorkspace(<?= $shiftId ?>)" style="height: 32px; font-size: 12px;"><?= $isFull ? 'Đăng ký dự phòng' : 'Đăng ký ca' ?></button>
+                                <?php if ($isFull): ?>
+                                <button type="button" class="btn btn-sm btn-light border rounded-pill flex-1 fw-semibold text-muted" disabled style="height: 32px; font-size: 12px;">Đã đủ CTV</button>
+                                <?php else: ?>
+                                <button type="button" class="btn btn-sm btn-studio-obsidian rounded-pill flex-1 fw-semibold" onclick="registerShiftFromWorkspace(<?= $shiftId ?>)" style="height: 32px; font-size: 12px;">Đăng ký ca</button>
+                                <?php endif; ?>
                                 <?php endif; ?>
                             </div>
                         </div>

@@ -2323,7 +2323,7 @@ function openEventShiftsModal(eventId) {
                     ? `<span class="badge bg-success px-2.5 py-1.5 fw-semibold"><i class="bi bi-check2 me-1"></i>Bạn đã đăng ký</span>`
                     : (userPermissions.canRegisterShift
                         ? `<button type="button" class="btn btn-sm btn-fpt-secondary shadow-2xs" onclick="event.stopPropagation(); openShiftDetail(${s.id}, ${ev.id})"><i class="bi bi-info-circle me-1"></i>Chi tiết</button>
-                               <button type="button" class="btn btn-sm btn-fpt-primary shadow-2xs" id="regShiftBtn_${s.id}" onclick="event.stopPropagation(); registerShiftDirectly(${s.id}, ${ev.id})">${isFull ? '<i class="bi bi-clock-history me-1"></i>Đăng Ký Dự Phòng' : '<i class="bi bi-check2 me-1"></i>Đăng Ký'}</button>`
+                               ${isFull ? `<button type="button" class="btn btn-sm btn-light border text-muted" disabled><i class="bi bi-people-fill me-1"></i>Đã đủ CTV</button>` : `<button type="button" class="btn btn-sm btn-fpt-primary shadow-2xs" id="regShiftBtn_${s.id}" onclick="event.stopPropagation(); registerShiftDirectly(${s.id}, ${ev.id})"><i class="bi bi-check2 me-1"></i>Đăng Ký</button>`}`
                         : `<button type="button" class="btn btn-sm btn-fpt-secondary shadow-2xs" onclick="event.stopPropagation(); openShiftDetail(${s.id}, ${ev.id})"><i class="bi bi-eye me-1"></i>Chi tiết</button>`)}
                 </div>
             `;
@@ -2873,7 +2873,9 @@ function renderExploreJobs(cat) {
         const barWidth = approvedQty === 0 ? 12 : pct;
         const actionBtn = isMine
             ? `<button type="button" class="btn btn-sm btn-success rounded-pill flex-1 fw-semibold" onclick="navigateToPage('my-shifts')" style="height: 32px; font-size: 12px;"><i class="bi bi-check2 me-1"></i>Đã đăng ký</button>`
-            : `<button type="button" class="btn btn-sm btn-studio-obsidian rounded-pill flex-1 fw-semibold" onclick="registerShiftFromWorkspace(${shiftId})" style="height: 32px; font-size: 12px;">${isFull ? 'Đăng ký dự phòng' : 'Đăng ký ca'}</button>`;
+            : (isFull
+                ? `<button type="button" class="btn btn-sm btn-light border rounded-pill flex-1 fw-semibold text-muted" disabled style="height: 32px; font-size: 12px;">Đã đủ CTV</button>`
+                : `<button type="button" class="btn btn-sm btn-studio-obsidian rounded-pill flex-1 fw-semibold" onclick="registerShiftFromWorkspace(${shiftId})" style="height: 32px; font-size: 12px;">Đăng ký ca</button>`);
 
         return `
             <div class="saas-job-card" data-category="${esc(meta.cat)}" data-shift-id="${shiftId}">
