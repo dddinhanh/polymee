@@ -63,9 +63,15 @@
                         </button>
                     </li>
                     <li>
-                        <button class="u040-it" type="button" data-page="user-roles" onclick="navigateToPage('user-roles')" title="Phân quyền tài khoản & Nhật ký Audit">
+                        <button class="u040-it" type="button" data-page="user-roles" onclick="navigateToPage('user-roles')" title="Phân quyền tài khoản hệ thống">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="11" r="3"/></svg>
                             <span>Phân Quyền</span>
+                        </button>
+                    </li>
+                    <li>
+                        <button class="u040-it" type="button" data-page="audit-trail" onclick="navigateToPage('audit-trail')" title="Nhật ký kiểm toán & lịch sử thao tác hệ thống">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>
+                            <span>Nhật Ký Hệ Thống</span>
                         </button>
                     </li>
                     <li>
