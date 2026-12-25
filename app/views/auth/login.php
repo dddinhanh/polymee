@@ -61,7 +61,7 @@
         align-items: center;
         justify-content: flex-end;
         padding: 24px clamp(20px, 4.5vw, 64px);
-        background: url('/assets/images/login_campus_bg.jpg?v=2') left center / cover no-repeat fixed;
+        background: url('/assets/images/login_campus_bg.jpg?v=3') center center / cover no-repeat fixed;
         overflow-x: hidden;
     }
 

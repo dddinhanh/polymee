@@ -63,9 +63,21 @@
                         </button>
                     </li>
                     <li>
-                        <button class="u040-it" type="button" data-page="user-roles" onclick="navigateToPage('user-roles')" title="Phân quyền tài khoản & Nhật ký Audit">
+                        <button class="u040-it" type="button" data-page="user-roles" onclick="navigateToPage('user-roles')" title="Phân quyền tài khoản hệ thống">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="11" r="3"/></svg>
                             <span>Phân Quyền</span>
+                        </button>
+                    </li>
+                    <li>
+                        <button class="u040-it" type="button" data-page="audit-trail" onclick="navigateToPage('audit-trail')" title="Nhật ký kiểm toán & lịch sử thao tác hệ thống">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>
+                            <span>Nhật Ký Hệ Thống</span>
+                        </button>
+                    </li>
+                    <li>
+                        <button class="u040-it" type="button" data-page="ai-governance" onclick="navigateToPage('ai-governance')" title="AI Command Center, Text-to-SQL & Phê duyệt AI">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+                            <span>AI Command Center</span>
                         </button>
                     </li>
 
@@ -116,6 +128,12 @@
                             <span>Báo Cáo Sự Kiện</span>
                         </button>
                     </li>
+                    <li>
+                        <button class="u040-it" type="button" data-page="ai-governance" onclick="navigateToPage('ai-governance')" title="AI Command Center, Text-to-SQL & Cảnh báo">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+                            <span>AI Command Center</span>
+                        </button>
+                    </li>
 
                     <?php elseif ($roleCode === 'STAFF'): ?>
                     <!-- ================= ROLE STAFF / HÀNH CHÍNH (5 MỤC TINH GỌN) ================= -->
@@ -150,6 +168,12 @@
                         <button class="u040-it" type="button" data-page="accounting" onclick="navigateToPage('accounting')" title="Hợp đồng nghiệm thu & Quyết toán chi trả">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7h6M9 11h6M9 15h4M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></svg>
                             <span>Hợp Đồng &amp; Quyết Toán</span>
+                        </button>
+                    </li>
+                    <li>
+                        <button class="u040-it" type="button" data-page="ai-governance" onclick="navigateToPage('ai-governance')" title="AI Command Center, Text-to-SQL & Phê duyệt AI">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+                            <span>AI Command Center</span>
                         </button>
                     </li>
 
