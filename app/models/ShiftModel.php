@@ -31,75 +31,177 @@ class ShiftModel extends BaseModel
     }
 
     /**
-     * Đăng ký ca trực cho sinh viên với cơ chế giao dịch an toàn (Transaction)
+     * Đăng ký ca trực cho sinh viên với cơ chế khóa dòng (Pessimistic Locking) chống Race Condition / Overbooking:
+     * - MySQL/MariaDB: SELECT ... FOR UPDATE khóa độc quyền dòng shifts.id trong Transaction
+     * - SQLite: PRAGMA busy_timeout + BEGIN IMMEDIATE khóa ghi ngay từ đầu
+     * - SQL Server: WITH (UPDLOCK, ROWLOCK)
      */
     public function registerUserForShift(int $shiftId, int $userId): array
     {
-        try {
-            $this->db->beginTransaction();
+        $driver = (string)$this->db->getAttribute(PDO::ATTR_DRIVER_NAME);
+        $maxAttempts = 3;
 
-            // 1. Khóa và lấy thông tin ca trực
-            $shift = $this->find($shiftId);
-            if (!$shift) {
-                $this->db->rollBack();
-                return ['success' => false, 'message' => 'Ca trực không tồn tại.'];
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            $startedManualSqliteTx = false;
+
+            try {
+                if ($driver === 'sqlite') {
+                    $this->db->exec('PRAGMA busy_timeout = 5000;');
+                    $this->db->exec('BEGIN IMMEDIATE;');
+                    $startedManualSqliteTx = true;
+                } else {
+                    $this->db->beginTransaction();
+                }
+
+                // 1. Khóa dòng ca trực tương ứng với hệ quản trị CSDL để tuần tự hóa các yêu cầu đồng thời
+                if ($driver === 'mysql') {
+                    $sqlLock = "SELECT * FROM shifts WHERE id = :id LIMIT 1 FOR UPDATE";
+                } elseif ($driver === 'sqlsrv') {
+                    $sqlLock = "SELECT TOP (1) * FROM shifts WITH (UPDLOCK, ROWLOCK) WHERE id = :id";
+                } else {
+                    $sqlLock = "SELECT * FROM shifts WHERE id = :id LIMIT 1";
+                }
+                $stmtLock = $this->db->prepare($sqlLock);
+                $stmtLock->bindValue(':id', $shiftId, PDO::PARAM_INT);
+                $stmtLock->execute();
+                $shift = $stmtLock->fetch(PDO::FETCH_ASSOC) ?: null;
+
+                if (!$shift) {
+                    $this->rollbackTx($startedManualSqliteTx);
+                    return ['success' => false, 'message' => 'Ca trực không tồn tại.'];
+                }
+
+                // 2. Kiểm tra xem user đã đăng ký ca này chưa
+                $sqlCheck = "SELECT id, status FROM shift_assignments WHERE shift_id = :shift_id AND user_id = :user_id";
+                $stmtCheck = $this->db->prepare($sqlCheck);
+                $stmtCheck->execute([':shift_id' => $shiftId, ':user_id' => $userId]);
+                $existing = $stmtCheck->fetch(PDO::FETCH_ASSOC);
+
+                if ($existing) {
+                    $this->rollbackTx($startedManualSqliteTx);
+                    return ['success' => false, 'message' => 'Bạn đã đăng ký ca trực này rồi (Trạng thái: ' . $existing['status'] . ').'];
+                }
+
+                // 2b. Kiểm tra lại xung đột giờ trực của chính CTV ngay trong vùng khóa (chặn double-submit 2 ca trùng giờ)
+                $sqlOverlap = "SELECT s.id, s.name
+                               FROM shift_assignments sa
+                               INNER JOIN shifts s ON sa.shift_id = s.id
+                               WHERE sa.user_id = :user_id
+                                 AND sa.shift_id != :shift_id
+                                 AND sa.status IN ('Approved', 'Waitlist')
+                                 AND s.start_time < :end_time
+                                 AND s.end_time > :start_time";
+                $stmtOverlap = $this->db->prepare($sqlOverlap);
+                $stmtOverlap->execute([
+                    ':user_id' => $userId,
+                    ':shift_id' => $shiftId,
+                    ':start_time' => $shift['start_time'],
+                    ':end_time' => $shift['end_time'],
+                ]);
+                $overlap = $stmtOverlap->fetch(PDO::FETCH_ASSOC);
+                if ($overlap) {
+                    $this->rollbackTx($startedManualSqliteTx);
+                    return [
+                        'success' => false,
+                        'is_conflict' => true,
+                        'message' => 'Bạn đã có ca trực trùng khung giờ (' . $overlap['name'] . ').'
+                    ];
+                }
+
+                // 3. Đếm số lượng CTV hiện tại đã duyệt dưới khóa độc quyền
+                $sqlCount = "SELECT COUNT(*) FROM shift_assignments WHERE shift_id = :shift_id AND status = 'Approved'";
+                $stmtCount = $this->db->prepare($sqlCount);
+                $stmtCount->execute([':shift_id' => $shiftId]);
+                $currentApproved = (int)$stmtCount->fetchColumn();
+                $targetQty = (int)$shift['target_qty'];
+
+                // Quyết định trạng thái: Approved (nếu còn chỗ) hoặc Waitlist (nếu đủ chỉ tiêu)
+                $newStatus = ($currentApproved < $targetQty) ? 'Approved' : 'Waitlist';
+
+                // 4. Lưu bản ghi phân công
+                $sqlInsert = "INSERT INTO shift_assignments (shift_id, user_id, status, assigned_at) VALUES (:shift_id, :user_id, :status, :assigned_at)";
+                $stmtInsert = $this->db->prepare($sqlInsert);
+                $stmtInsert->execute([
+                    ':shift_id' => $shiftId,
+                    ':user_id' => $userId,
+                    ':status' => $newStatus,
+                    ':assigned_at' => date('Y-m-d H:i:s')
+                ]);
+                $assignmentId = (int)$this->db->lastInsertId();
+
+                // 5. Đồng bộ chính xác approved_qty trên bảng shifts (không vượt quá target_qty)
+                if ($newStatus === 'Approved') {
+                    $sqlUpdate = "UPDATE shifts SET approved_qty = :new_qty WHERE id = :shift_id";
+                    $stmtUpdate = $this->db->prepare($sqlUpdate);
+                    $stmtUpdate->execute([
+                        ':new_qty' => $currentApproved + 1,
+                        ':shift_id' => $shiftId
+                    ]);
+                }
+
+                $this->commitTx($startedManualSqliteTx);
+
+                return [
+                    'success' => true,
+                    'status' => $newStatus,
+                    'assignment_id' => $assignmentId,
+                    'approved_qty' => $newStatus === 'Approved' ? ($currentApproved + 1) : $currentApproved,
+                    'target_qty' => $targetQty,
+                    'message' => $newStatus === 'Approved'
+                        ? 'Đăng ký ca trực thành công! Bạn đã được duyệt vào danh sách chính thức.'
+                        : 'Ca trực đã đủ chỉ tiêu. Bạn đã được tự động thêm vào Danh sách dự phòng (Waitlist).'
+                ];
+
+            } catch (PDOException $e) {
+                $this->rollbackTx($startedManualSqliteTx);
+                $sqlState = (string)$e->getCode();
+                $msg = $e->getMessage();
+
+                // Chặn trùng đăng ký nếu 1 user bấm đúp liên tiếp (UNIQUE uk_shift_user)
+                if ($sqlState === '23000' || stripos($msg, 'UNIQUE constraint') !== false || stripos($msg, 'Duplicate entry') !== false) {
+                    return ['success' => false, 'message' => 'Bạn đã đăng ký ca trực này rồi.'];
+                }
+
+                // Tự động thử lại khi gặp tranh chấp khóa ngắn hạn (Deadlock / SQLITE_BUSY)
+                $isTransientLock = ($sqlState === '40001')
+                    || stripos($msg, 'database is locked') !== false
+                    || stripos($msg, 'Deadlock') !== false
+                    || stripos($msg, 'Lock wait timeout') !== false;
+                if ($isTransientLock && $attempt < $maxAttempts) {
+                    usleep(random_int(40000, 120000));
+                    continue;
+                }
+
+                error_log('[ShiftModel Concurrency Error] ' . $msg);
+                return ['success' => false, 'message' => 'Hệ thống đang xử lý lượt đăng ký khác, vui lòng thử lại sau giây lát.'];
+            } catch (Exception $e) {
+                $this->rollbackTx($startedManualSqliteTx);
+                error_log('[ShiftModel Error] ' . $e->getMessage());
+                return ['success' => false, 'message' => 'Đã xảy ra lỗi trong quá trình lưu dữ liệu: ' . $e->getMessage()];
             }
+        }
 
-            // 2. Kiểm tra xem user đã đăng ký ca này chưa
-            $sqlCheck = "SELECT id, status FROM shift_assignments WHERE shift_id = :shift_id AND user_id = :user_id";
-            $stmtCheck = $this->db->prepare($sqlCheck);
-            $stmtCheck->execute([':shift_id' => $shiftId, ':user_id' => $userId]);
-            $existing = $stmtCheck->fetch(PDO::FETCH_ASSOC);
+        return ['success' => false, 'message' => 'Hệ thống đang bận xử lý đăng ký đồng thời, vui lòng thử lại.'];
+    }
 
-            if ($existing) {
-                $this->db->rollBack();
-                return ['success' => false, 'message' => 'Bạn đã đăng ký ca trực này rồi (Trạng thái: ' . $existing['status'] . ').'];
-            }
-
-            // 3. Đếm số lượng CTV hiện tại đã duyệt
-            $sqlCount = "SELECT COUNT(*) FROM shift_assignments WHERE shift_id = :shift_id AND status = 'Approved'";
-            $stmtCount = $this->db->prepare($sqlCount);
-            $stmtCount->execute([':shift_id' => $shiftId]);
-            $currentApproved = (int)$stmtCount->fetchColumn();
-
-            // Quyết định trạng thái: Approved (nếu còn chỗ) hoặc Waitlist (nếu đủ chỉ tiêu)
-            $newStatus = ($currentApproved < (int)$shift['target_qty']) ? 'Approved' : 'Waitlist';
-
-            // 4. Lưu bản ghi phân công
-            $sqlInsert = "INSERT INTO shift_assignments (shift_id, user_id, status, assigned_at) VALUES (:shift_id, :user_id, :status, :assigned_at)";
-            $stmtInsert = $this->db->prepare($sqlInsert);
-            $stmtInsert->execute([
-                ':shift_id' => $shiftId,
-                ':user_id' => $userId,
-                ':status' => $newStatus,
-                ':assigned_at' => date('Y-m-d H:i:s')
-            ]);
-            $assignmentId = (int)$this->db->lastInsertId();
-
-            // 5. Cập nhật approved_qty trên bảng shifts nếu được Approved
-            if ($newStatus === 'Approved') {
-                $sqlUpdate = "UPDATE shifts SET approved_qty = approved_qty + 1 WHERE id = :shift_id";
-                $stmtUpdate = $this->db->prepare($sqlUpdate);
-                $stmtUpdate->execute([':shift_id' => $shiftId]);
-            }
-
+    private function commitTx(bool $manualSqlite): void
+    {
+        if ($manualSqlite) {
+            $this->db->exec('COMMIT;');
+        } elseif ($this->db->inTransaction()) {
             $this->db->commit();
+        }
+    }
 
-            return [
-                'success' => true,
-                'status' => $newStatus,
-                'assignment_id' => $assignmentId,
-                'message' => $newStatus === 'Approved' 
-                    ? 'Đăng ký ca trực thành công! Bạn đã được duyệt vào danh sách chính thức.'
-                    : 'Ca trực đã đủ chỉ tiêu. Bạn đã được tự động thêm vào Danh sách dự phòng (Waitlist).'
-            ];
-
-        } catch (Exception $e) {
-            if ($this->db->inTransaction()) {
+    private function rollbackTx(bool $manualSqlite): void
+    {
+        try {
+            if ($manualSqlite) {
+                $this->db->exec('ROLLBACK;');
+            } elseif ($this->db->inTransaction()) {
                 $this->db->rollBack();
             }
-            error_log('[ShiftModel Error] ' . $e->getMessage());
-            return ['success' => false, 'message' => 'Đã xảy ra lỗi trong quá trình lưu dữ liệu: ' . $e->getMessage()];
+        } catch (Throwable $ignore) {
         }
     }
 

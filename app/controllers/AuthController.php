@@ -46,7 +46,9 @@ class AuthController extends BaseController
                 SessionHelper::setFlash('error', 'Vui lòng điền đầy đủ Email/Mã sinh viên và Mật khẩu.');
                 $this->renderAuthView('auth/login', [
                     'pageTitle' => 'Đăng Nhập PolyMee - FPT Polytechnic',
-                    'oldAccount' => $account
+                    'oldAccount' => $account,
+                    'googleClientId' => defined('GOOGLE_CLIENT_ID') ? GOOGLE_CLIENT_ID : '',
+                    'pendingGoogleLink' => null
                 ]);
                 return;
             }
@@ -62,7 +64,9 @@ class AuthController extends BaseController
                 SessionHelper::setFlash('error', 'Thông tin đăng nhập không chính xác. Mật khẩu mặc định demo là: 123456');
                 $this->renderAuthView('auth/login', [
                     'pageTitle' => 'Đăng Nhập PolyMee - FPT Polytechnic',
-                    'oldAccount' => $account
+                    'oldAccount' => $account,
+                    'googleClientId' => defined('GOOGLE_CLIENT_ID') ? GOOGLE_CLIENT_ID : '',
+                    'pendingGoogleLink' => null
                 ]);
                 return;
             }

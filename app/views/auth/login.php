@@ -857,9 +857,11 @@
     }
 
     function initPolymeeGoogleSignIn() {
+        if (window.__polymeeGisInitialized) return;
         if (!POLYMEE_GOOGLE_CLIENT_ID || typeof google === 'undefined' || !google.accounts || !google.accounts.id) return;
         const container = document.getElementById('googleGisButtonContainer');
         if (!container) return;
+        window.__polymeeGisInitialized = true;
         google.accounts.id.initialize({
             client_id: POLYMEE_GOOGLE_CLIENT_ID,
             callback: handleGoogleCredentialResponse,
